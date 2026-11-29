@@ -3336,21 +3336,21 @@
           action: "#scopeGo",
           selector: "#scopeGo",
           title: "打开池子切换窗口",
-          html: `<p>请点击人格池右上角的<strong>方格按钮</strong>，打开池子切换窗口。</p><ul><li>这里不是去规则集页切换，而是在这个弹窗里选你要编辑的罪人。</li><li>点开后下一步会继续带你选择。</li></ul>`,
+          html: `<p>请点击人格池右上角的<strong>方格按钮</strong>，打开池子切换窗口。</p><ul><li>这里不是去规则集页切换；弹窗里可以选任意罪人的池子，不限于当前角色。</li><li>点开后下一步会继续带你选择。</li></ul>`,
         },
         {
           page: "pool",
           open: "picker",
-          action: '#rulePickerList .ruleset-card[data-id]',
-          selector: '#rulePickerList .ruleset-card[data-id]',
+          action: '#rulePickerList .ruleset-card',
+          selector: '#rulePickerList .ruleset-card',
           title: "在窗口里切换到你要编辑的罪人池",
-          html: `<p>请在弹窗里点击一张<strong>某人·全部人格</strong>的卡片，切换到对应罪人的对象池。</p><ul><li>切换后窗口会自动关闭，人格池会显示该罪人的内容。</li><li>只有选对池子，前面加的外观才会用到正确的角色身上。</li></ul>`,
+          html: `<p>请在弹窗里点击一张<strong>某人·全部人格</strong>的卡片，切换到对应罪人的对象池；你可以选任意其他罪人。</p><ul><li>切换后窗口会自动关闭，人格池会显示该罪人的内容。</li><li>只有选对池子，前面加的外观才会用到正确的角色身上。</li></ul>`,
         },
         {
           page: "rulesets",
-          action: '#rulesetList .ruleset-card.active',
+          action: '#rulesetList .ruleset-card',
           event: "mouseover",
-          selector: '#rulesetList .ruleset-card.active',
+          selector: '#rulesetList .ruleset-card',
           title: "规则集必须处于已启用状态",
           html: `<p>把鼠标移到当前规则集的<strong>头像</strong>上。卡片右上角出现“已启用”标记，它才会真正参与随机。</p><ul><li>未启用的规则集不会生效，添加再多外观也不会被抽到。</li><li>点击规则集卡片可以启用或停用；启用后卡片会显示“已启用”。</li></ul>`,
         },
@@ -3461,7 +3461,8 @@
         layer.classList.remove("hidden");
         if (step.page) selectPage(step.page);
         openTourModal(step);
-        const target = tourStepTarget(step);
+        const target = tourStepTarget(step) ||
+          (step.open === "picker" ? $("#rulePickerList") : null);
         if (target) {
           try {
             target.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
@@ -3474,7 +3475,8 @@
         let settleTries = 0;
         const settleTourPosition = () => {
           if (!tutorialOpen || tutorialIndex !== tourStepIndex) return;
-          const current = tourStepTarget(step);
+          const current = tourStepTarget(step) ||
+            (step.open === "picker" ? $("#rulePickerList") : null);
           const rect = current && current.getBoundingClientRect();
           if (rect && (rect.width || rect.height)) {
             positionTour(step, current);
