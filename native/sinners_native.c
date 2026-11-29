@@ -151,9 +151,17 @@ static void *ui_new(void *k){return k?((void *(*)(void *))api[API_OBJECT_NEW])(k
 static INIT_ONCE logOnce=INIT_ONCE_STATIC_INIT;
 static HANDLE logHandle=INVALID_HANDLE_VALUE;
 static BOOL CALLBACK open_runtime_log(PINIT_ONCE once,PVOID param,PVOID *context){
-  wchar_t path[32768];sr_data_path(g_self,path,32768,L"native_runtime.log");
+  wchar_t path[32768],previous[32768];sr_data_path(g_self,path,32768,L"native_runtime.log");
   if(!path[0])return FALSE;
-  logHandle=CreateFileW(path,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_ALWAYS,0,NULL);
+  /* 每个游戏实例只执行一次：把上一份日志留成 .previous，当前日志从空开始。
+   * 若旧文件被诊断工具占用而无法改名，CREATE_ALWAYS 会直接截断它。 */
+  int written=_snwprintf(previous,32768,L"%ls.previous",path);
+  if(written>0&&written<32768)MoveFileExW(path,previous,MOVEFILE_REPLACE_EXISTING);
+  logHandle=CreateFileW(path,FILE_APPEND_DATA|GENERIC_WRITE,
+    FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,CREATE_ALWAYS,0,NULL);
+  if(logHandle==INVALID_HANDLE_VALUE)
+    logHandle=CreateFileW(path,FILE_APPEND_DATA,
+      FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,NULL,OPEN_ALWAYS,0,NULL);
   return logHandle!=INVALID_HANDLE_VALUE;
 }
 static void bootlog(const char *line){

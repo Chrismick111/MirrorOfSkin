@@ -601,6 +601,23 @@
         overflow-wrap: anywhere;
         scrollbar-gutter: stable;
       }
+      .run-log .log-tag {
+        color: #7ee787;
+        font-weight: 700;
+      }
+      .run-log .log-time {
+        color: #79c0ff;
+      }
+      .run-log .log-key {
+        color: #d2a8ff;
+      }
+      .run-log .log-num {
+        color: #ffd479;
+      }
+      .run-log .log-warn {
+        color: #ff7b72;
+        font-weight: 700;
+      }
       .scheme-tip {
         position: fixed;
         z-index: 50;
@@ -5291,11 +5308,32 @@
           status(e.message);
         }
       }
+      function highlightRunLog(line) {
+        let s = esc(line);
+        s = s.replace(
+          /^(\[MOS\]) (\[[^\]]+\])/,
+          '<span class="log-tag">$1</span> <span class="log-time">$2</span>',
+        );
+        s = s.replace(
+          /([\u4e00-\u9fa5][\u4e00-\u9fa5A-Za-z]*=)/g,
+          '<span class="log-key">$1</span>',
+        );
+        s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="log-num">$1</span>');
+        s = s.replace(
+          /(不可用|失败|被占用|错误|回退)/g,
+          '<span class="log-warn">$1</span>',
+        );
+        return s;
+      }
       function renderEvents() {
         const log = $("#eventLog");
-        log.textContent =
-          events.map((event) => event.raw).join("\n") || "暂无日志";
-        log.scrollTop = log.scrollHeight;
+        // 只有用户本来就停在底部时才跟随刷新；向上翻看历史时不打断。
+        const atBottom =
+          log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+        log.innerHTML =
+          events.map((event) => highlightRunLog(event.raw)).join("\n") ||
+          "暂无日志";
+        if (atBottom) log.scrollTop = log.scrollHeight;
       }
       async function loadEvents() {
         try {
