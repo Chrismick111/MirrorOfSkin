@@ -29,7 +29,7 @@ static void sr_ui_settings_apply(uint32_t flags,const char *source){
  if(sr_ui_loaded&&flags==sr_ui_flags)return;
  sr_ui_flags=flags;sr_ui_loaded=1;
  char line[160];
- snprintf(line,sizeof(line),"feature settings %s cosmetic_ui=0x%02x master=%d name=%d icon=%d portrait=%d buff=%d",
+ snprintf(line,sizeof(line),"功能设置 %s 装饰界面=0x%02x 总开关=%d 技能名=%d 图标=%d 立绘=%d 增益=%d",
           source,(unsigned)flags,sr_ui_on(SR_UI_MASTER),sr_ui_on(SR_UI_SKILL_NAME),
           sr_ui_on(SR_UI_SKILL_ICON),sr_ui_on(SR_UI_PORTRAIT),sr_ui_on(SR_UI_BUFF)!=0);
  bootlog(line);

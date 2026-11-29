@@ -3745,13 +3745,13 @@ static void reload_probabilities(void){
   startup_pool_changed(u);
  }
  g_cfg->reserved[1]=revision;
- bootlog("probability reload applied; membership and weights active for next decision");
+ bootlog("概率重载已应用；成员与权重将在下次决策生效");
 }
 static int resume_pending_cleanup(void){
  if(cleanup_pending&&enabled_now()){
   /* Disposal has not started while cleanup is pending. Re-enabling keeps
      the still-owned caches and resumes dispatch instead of locking forever. */
-  cleanup_pending=0;bootlog("pending cleanup cancelled: randomization re-enabled");return 1;
+  cleanup_pending=0;bootlog("待清理已取消：随机化重新启用");return 1;
  }
  return 0;
 }
@@ -3793,7 +3793,7 @@ static void tick(void){
     g_ready=1;
     say("罪人原生模块就绪：行数=%lu 角色=%d 钩子=8 模式=%lu",(unsigned long)g_rowCount,g_rowCount?1:0,(unsigned long)(g_cfg?g_cfg->mode:0));
     MemoryBarrier();g_cfg->state=1;g_cfg->error=0;
-    bootlog("ready");
+    bootlog("就绪");
   }
   resume_pending_cleanup();
   if(!enabled_now()){
@@ -3917,7 +3917,7 @@ static void cleanup_all(void){
     if(call_exc(m_releaseMeta,NULL,args)){ui_unroot(g_metaBoxRoot);ui_unroot(g_metaDBRoot);g_metaBox=NULL;g_metaBoxRoot=g_metaDBRoot=0;g_metadataDB=NULL;g_metadataPhase=0;}
     else bootlog("metadata release failed; roots retained");
   }
-  bootlog("cleanup complete");
+  bootlog("清理完成");
 }
 static _Thread_local int ur_in_canvas;
 static volatile LONG g_hooksReady;
@@ -4043,16 +4043,16 @@ static int install_hooks(void){
   add_hook(m_endTimeline,timeline_end_hook,&orig_endTimeline);
   add_hook(m_viewDestroy,view_destroy_hook,&orig_viewDestroy);
   if(m_die)add_hook(m_die,die_hook,&orig_die);
-  if(m_setViewVoice&&m_checkVoiceIndex&&add_hook(m_setViewVoice,voice_view_hook,&orig_setViewVoice))bootlog("battle voice view registered");
+  if(m_setViewVoice&&m_checkVoiceIndex&&add_hook(m_setViewVoice,voice_view_hook,&orig_setViewVoice))bootlog("战斗语音视图已注册");
   if(m_registerAppearanceVoice&&m_addMultiVoice&&add_hook(m_registerAppearanceVoice,voice_timeline_hook,&orig_registerAppearanceVoice))
-    bootlog("native appearance voice segments registered");
+    bootlog("原生外观语音片段已注册");
   if(m_printBubble && m_checkVoiceIndex && add_hook(m_checkVoiceIndex,voice_index_hook,&orig_checkVoiceIndex))
-    bootlog("battle voice resource lookup registered");
+    bootlog("战斗语音资源查询已注册");
   if(m_printBubble&&m_playMultiVoice&&m_addMultiVoice&&add_hook(m_addMultiVoice,voice_add_hook,&orig_addMultiVoice)){
     voicePairReady=add_hook(m_playMultiVoice,voice_multi_hook,&orig_multiVoice);
-    if(voicePairReady)bootlog("battle voice event ownership registered");
+    if(voicePairReady)bootlog("战斗语音事件所有权已注册");
   }
-  if(m_printBubble)bootlog(add_hook(m_printBubble,print_bubble_hook,&orig_printBubble)?"base bubble hook installed":"base bubble hook failed; native bubbles retained");
+  if(m_printBubble)bootlog(add_hook(m_printBubble,print_bubble_hook,&orig_printBubble)?"基础对话气泡钩子已安装":"基础对话气泡钩子失败；保留原生气泡");
   else bootlog("base bubble method unavailable; native bubbles retained");
   if(m_revive&&!add_hook(m_revive,revive_hook,&orig_revive))m_revive=NULL;
   if(m_formRound)add_hook(m_formRound,form_round_hook,&orig_formRound);
@@ -4069,7 +4069,7 @@ static int install_hooks(void){
    m_observeObjectName=object?find_method(object,"get_name",0):NULL;
    int unique=m_observeSpriteCallback&&m_observeGetSprite&&m_observeObjectName&&*(void**)m_observeSpriteCallback;
    for(int i=0;i<g_hookCount&&unique;i++)if(g_targets[i]==*(void**)m_observeSpriteCallback)unique=0;
-   if(unique&&add_hook(m_observeSpriteCallback,sprite_callback_observe,&orig_observeSpriteCallback))bootlog("sprite callback observation registered");
+   if(unique&&add_hook(m_observeSpriteCallback,sprite_callback_observe,&orig_observeSpriteCallback))bootlog("精灵回调观察已注册");
   }
   {
    void *k=((void *(*)(void *,const char *,const char *))api[API_CLASS])(g_game,"","LinkedSkillUnitBinding");
@@ -4077,8 +4077,8 @@ static int install_hooks(void){
    void *m=k?method_by_types_one(k,"Matches",mt,3):NULL,*r=k?method_by_types_one(k,"Resolve",rt,2):NULL;
    int distinct=m&&r&&*(void**)m&&*(void**)r&&*(void**)m!=*(void**)r;
    for(int i=0;i<g_hookCount&&distinct;i++)if(g_targets[i]==*(void**)m||g_targets[i]==*(void**)r)distinct=0;
-   int ms=m?linked_is_static(k,m):0,rs=r?linked_is_static(k,r):0; char dbg[160];snprintf(dbg,sizeof(dbg),"linked hook check class=%d matches=%d resolve=%d distinct=%d static=%d/%d used=%d cap=%d",k!=NULL,m!=NULL,r!=NULL,distinct,ms,rs,g_hookCount,HOOK_MAX);bootlog(dbg); if(distinct&&ms&&rs&&g_hookCount+2<=HOOK_MAX){
-    if(add_hook(m,linked_matches_hook,&orig_link_matches)&&add_hook(r,linked_resolve_hook,&orig_link_resolve))bootlog("matched Wedge appearance aliases registered");
+   int ms=m?linked_is_static(k,m):0,rs=r?linked_is_static(k,r):0; char dbg[160];snprintf(dbg,sizeof(dbg),"链接钩子检查 类=%d 匹配=%d 解析=%d 独立=%d 静态=%d/%d 已用=%d 上限=%d",k!=NULL,m!=NULL,r!=NULL,distinct,ms,rs,g_hookCount,HOOK_MAX);bootlog(dbg); if(distinct&&ms&&rs&&g_hookCount+2<=HOOK_MAX){
+    if(add_hook(m,linked_matches_hook,&orig_link_matches)&&add_hook(r,linked_resolve_hook,&orig_link_resolve))bootlog("已注册匹配的 Wedge 外观别名");
    }else bootlog("linked binding diagnostic hooks skipped: static ABI or capacity unavailable");
   }
 
@@ -4218,12 +4218,12 @@ static void *pick_generated_evade(void *klass){
    char *rt=ret?((char *(*)(void *))api[API_TYPE_NAME])(ret):NULL;
    int is_static=sr_method_is_static(m,k);
    int ok=sr_callback_match(name,n,pt,rt,is_static);
-   {char line[256];snprintf(line,sizeof(line),"resolve evade candidate %s argc=%u param=%s return=%s static=%d accepted=%d",name,n,pt?pt:"?",rt?rt:"?",is_static,ok);bootlog(line);}
+   {char line[256];snprintf(line,sizeof(line),"解析闪避候选 %s 参数=%u 参数类型=%s 返回=%s 静态=%d 已接受=%d",name,n,pt?pt:"?",rt?rt:"?",is_static,ok);bootlog(line);}
    if(pt)((void (*)(void *))api[API_FREE])(pt);if(rt)((void (*)(void *))api[API_FREE])(rt);
    if(ok){count=sr_callback_accumulate(count,1);found=m;}
   }
  }
- if(count!=1){char line[128];snprintf(line,sizeof(line),"resolve: evade callback candidates=%d; requires exactly one",count);bootlog(line);return NULL;}
+ if(count!=1){char line[128];snprintf(line,sizeof(line),"解析：闪避回调候选=%d；必须恰好一个",count);bootlog(line);return NULL;}
  return found;
 }
 
@@ -4269,19 +4269,19 @@ static int resolve_all(void){
       blood_flag_offset=offset(flag);blood_native_offset=offset(native);blood_view_offset=offset(view);
     }
     if(name)((void (*)(void *))api[API_FREE])(name);
-    bootlog(m_setDisableBlood?"resolve: character blood visual control ready":"resolve: character blood visual control unavailable");
+    bootlog(m_setDisableBlood?"解析：角色血液视觉控制就绪":"解析：角色血液视觉控制不可用");
   }
   {
     const char *initTypes[1]={"BattleUnitView"};
     m_init=pick_method(c_appearance,"Initialize",initTypes,1);
     if(!m_init)m_init=find_method(c_appearance,"Initialize",1);
-    bootlog(m_init?"resolve: Initialize typed":"resolve: Initialize arity-only");
+    bootlog(m_init?"解析：Initialize 已识别类型":"解析：Initialize 仅识别参数数量");
   }
   memset(defenseMotions,0,sizeof(defenseMotions));memset(defenseTypes,0,sizeof(defenseTypes));
   int motionKinds=bind_defense_enum(klass(g_game,"","MOTION_DETAIL"),defenseMotions,128);
   int defenseKinds=bind_defense_enum(klass(g_game,"","DEFENSE_TYPE"),defenseTypes,32);
   defenseMotions[2]=1; /* Previously verified Evade value. */
-  {char line[128];snprintf(line,sizeof(line),"defense form enum mapping motionKinds=%d defenseKinds=%d",motionKinds,defenseKinds);bootlog(line);}
+  {char line[128];snprintf(line,sizeof(line),"防御形态枚举映射 动作类型=%d 防御类型=%d",motionKinds,defenseKinds);bootlog(line);}
   if(!motionKinds){bootlog("defense enum metadata unavailable");return 0;}
   {const char *types[]={"System.Int32"};void *v=klass(g_game,"","BattleSkillViewer"),*b=klass(g_game,"View","BattleBehaviourViewer");
    if(!b)b=klass(g_game,"","BattleBehaviourViewer");
@@ -4291,7 +4291,7 @@ static int resolve_all(void){
    m_updateCointoss=pick_method(c_view,"Update_Cointoss",coinTypes,4);
    const char *animTypes[]={"MOTION_DETAIL","MOTION_DETAIL","System.Int32","System.Int32","System.Boolean"};
    m_motionAnimItem=pick_method(c_appearance,"GetMotionAnimItem",animTypes,5);
-   {char line[160];snprintf(line,sizeof(line),"resolve: evade callback=%d cointoss=%d motion-item=%d",!!m_evadeResult,!!m_updateCointoss,!!m_motionAnimItem);bootlog(line);}
+   {char line[160];snprintf(line,sizeof(line),"解析：闪避回调=%d 抛币=%d 动画项=%d",!!m_evadeResult,!!m_updateCointoss,!!m_motionAnimItem);bootlog(line);}
    if(!m_evadeResult||!m_updateCointoss||!m_motionAnimItem){bootlog("resolve: evade result or source projection interface unavailable");return 0;}
    if(!m_sourceCoin||!m_evadeEvent){char line[120];snprintf(line,sizeof(line),"resolve: sourceCoin=%d evadeEvent=%d",!!m_sourceCoin,!!m_evadeEvent);bootlog(line);return 0;}}
   m_changeMotion=find_method(c_appearance,"ChangeMotion",6);
@@ -4322,12 +4322,12 @@ static int resolve_all(void){
     const char *changeTypes[2]={"System.String","System.Boolean"};
     m_changeAppearance=pick_method(c_view,"ChangeAppearance",changeTypes,2);
     if(!m_changeAppearance)m_changeAppearance=find_method(c_view,"ChangeAppearance",2);
-    bootlog(m_changeAppearance?"resolve: ChangeAppearance typed":"resolve: ChangeAppearance arity-only");
+    bootlog(m_changeAppearance?"解析：ChangeAppearance 已识别类型":"解析：ChangeAppearance 仅识别参数数量");
   }
   m_viewDestroy=find_method(c_view,"OnDestroy",0);
   m_revive=find_method(c_view,"OnReviveView",1);
   m_die=find_method(c_view,"OnDie",8);
-  bootlog(m_die?"resolve: OnDie arity 8":"resolve: OnDie missing; boss death voice disabled");
+  bootlog(m_die?"解析：OnDie 参数数量 8":"解析：OnDie 缺失；首领死亡语音已禁用");
   {
     /* The class sits in a non-default namespace, so go through the raw lookup the
        probe used rather than the two-argument helper. */
@@ -4355,7 +4355,7 @@ static int resolve_all(void){
       if(m_addMultiVoice&&(!linked_is_static(vgk,m_addMultiVoice)||!team_returns(m_addMultiVoice,"VoiceEventClass")))m_addMultiVoice=NULL;
       if(m_checkVoiceIndex&&(!linked_is_static(vgk,m_checkVoiceIndex)||!team_returns(m_checkVoiceIndex,"FMOD.RESULT")))m_checkVoiceIndex=NULL;
     }
-    bootlog(m_playMultiVoice?"resolve: VoiceGenerator.PlayMultiVoice":"resolve: PlayMultiVoice missing; boss voice disabled");
+    bootlog(m_playMultiVoice?"解析：VoiceGenerator.PlayMultiVoice":"解析：PlayMultiVoice 缺失；首领语音已禁用");
   }
   m_formRound=find_method(c_view,"OnRoundStart",0);
   void *formModel=klass(g_game,"","BattleUnitModel");
@@ -4378,7 +4378,7 @@ static int resolve_all(void){
     const char *setParentTypes[2]={"UnityEngine.Transform","System.Boolean"};
     m_setParent=method_by_types(c_transform,"SetParent",setParentTypes,2);
     if(!m_setParent)m_setParent=find_method(c_transform,"SetParent",2);
-    bootlog(m_setParent?"resolve: SetParent bound":"resolve: SetParent missing");
+    bootlog(m_setParent?"解析：SetParent 已绑定":"解析：SetParent 缺失");
   }
   {
     const char *getComponentTypes[1]={"System.Type"};
@@ -4394,7 +4394,7 @@ static int resolve_all(void){
     m_findAll=resources?method_by_types(resources,"FindObjectsOfTypeAll",findTypes,1):NULL;
     if(!m_findAll)m_findAll=method_by_types(c_objectClass,"FindObjectsOfTypeAll",findTypes,1);
     if(!m_findAll)m_findAll=method_by_types(c_objectClass,"FindObjectsOfType",findTypes,1);
-    bootlog(m_findAll?"resolve: scene scan bound":"resolve: scene scan missing");
+    bootlog(m_findAll?"解析：场景扫描已绑定":"解析：场景扫描缺失");
   }
   t_appearance=((void *(*)(void *))api[API_TYPE_OBJECT])(((void *(*)(void *))api[API_CLASS_TYPE])(c_appearance));
   if(!t_appearance||!m_changeMotion||!m_init||!m_getMotion||!m_changeAppearance){
@@ -4419,9 +4419,9 @@ static int resolve_all(void){
       if(!tn||strcmp(tn,"MOTION_DETAIL"))playback_methods[i]=NULL;
       if(tn)((void (*)(void *))api[API_FREE])(tn);
     }
-    char line[160];snprintf(line,sizeof(line),"resolve playback %s bound=%d",special_names[i],!!playback_methods[i]);bootlog(line);
+    char line[160];snprintf(line,sizeof(line),"解析播放 %s 已绑定=%d",special_names[i],!!playback_methods[i]);bootlog(line);
   }
-  bootlog("resolve: bindings complete");
+  bootlog("解析：绑定完成");
   return 1;
 }
 
@@ -4447,13 +4447,13 @@ static void close_config_section(void){
 /* ---------------- worker ---------------- */
 static DWORD WINAPI run(void *unused){
   (void)unused;
-  char startup[80];snprintf(startup,sizeof(startup),"native worker started; protocol=%u",SR_PROTOCOL_VERSION);bootlog(startup);
+  char startup[80];snprintf(startup,sizeof(startup),"native worker started 原生工作线程已启动；协议=%u",SR_PROTOCOL_VERSION);bootlog(startup);
   wchar_t name[96];
   wsprintfW(name,SR_SESSION_TEMPLATE,GetCurrentProcessId());
   Config *c=open_config_section(name);
   if(!c)return 0;
-  bootlog("protocol validated");
-  bootlog(special_clash_disabled()?"special clash disabled":"special clash enabled");
+  bootlog("协议校验通过");
+  bootlog(special_clash_disabled()?"专用对抗已禁用":"专用对抗已启用");
   HMODULE game=GetModuleHandleW(L"GameAssembly.dll");
   if(!game){fatal("GameAssembly missing",1);return 0;}
   static void *table[37];
@@ -4501,7 +4501,7 @@ static DWORD WINAPI run(void *unused){
   }
   if(!install_hooks()){fatal("hook installation failed",4);detach(thread);return 0;}
   say("罪人原生模块：钩子已安装；等待战斗");
-  bootlog("hooks installed");
+  bootlog("hooks installed 钩子已安装");
   InterlockedExchange(&g_hooksReady,1);
   detach(thread);
   return 0;

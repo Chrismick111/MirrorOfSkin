@@ -175,7 +175,7 @@ static void discovery_tick(void){
  if(discoveryIndex==discoveryCount){
   DWORD done;int ok=WriteFile(discoveryFile,"]}",2,&done,NULL)&&done==2;CloseHandle(discoveryFile);discoveryFile=INVALID_HANDLE_VALUE;
   wchar_t from[32768],to[32768];auto_path(from,L"identity_catalog.json.tmp");auto_path(to,L"identity_catalog.json");
-  if(ok&&discoveryWritten&&MoveFileExW(from,to,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){discoveryDone=1;bootlog("authoritative identity snapshot exported; automatic discovery ready");}
+  if(ok&&discoveryWritten&&MoveFileExW(from,to,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){discoveryDone=1;bootlog("权威身份快照已导出；自动发现就绪");}
   discovery_abort();
  }
 }

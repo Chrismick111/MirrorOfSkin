@@ -422,15 +422,8 @@ class Store:
   path=self.root/'native_runtime.log'
   if not path.exists():return []
   with path.open('rb') as f:
-   f.seek(0,2);size=f.tell();f.seek(max(0,size-2*1024*1024));text=f.read().decode('utf8','replace')
-  keys=('币元数据','币播放','抽币','事件=','对抗镜头','对抗播放','投影 ','待机拦截','保留最后一次随机外观','clash camera','coin metadata','coin draw','event=','projection ','idle blocked','retained after')
-  latest=[]
-  for line in reversed(text.splitlines()):
-   if any(key in line for key in keys):
-    latest.append(parse_event(line))
-    if len(latest)==600:break
-  latest.reverse()
-  return latest
+   f.seek(0,2);size=f.tell();f.seek(max(0,size-8*1024*1024));text=f.read().decode('utf8','replace')
+  return [parse_event(line) for line in text.splitlines()]
 
 SCAN={'running':False,'started':None,'finished':None,'error':None,'log':None}
 SCAN_LOCK=threading.Lock()
