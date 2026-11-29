@@ -13,7 +13,10 @@ enum {
  SR_UI_SKILL_ICON = 1u << 2,
  SR_UI_PORTRAIT = 1u << 3,
  SR_UI_BUFF = 1u << 4,
- SR_UI_ALL = SR_UI_MASTER | SR_UI_SKILL_NAME | SR_UI_SKILL_ICON | SR_UI_PORTRAIT | SR_UI_BUFF
+ /* 全局禁用血迹：独立于外观覆盖总开关，优先于每个外观的血迹白名单。 */
+ SR_UI_BLOOD_OFF = 1u << 5,
+ SR_UI_ALL = SR_UI_MASTER | SR_UI_SKILL_NAME | SR_UI_SKILL_ICON |
+             SR_UI_PORTRAIT | SR_UI_BUFF | SR_UI_BLOOD_OFF
 };
 typedef struct {uint32_t magic,version,flags;} SrUiSettingsHeader;
 

@@ -26,6 +26,7 @@ DEFAULT = {
         'skill_icon': True,
         'portrait': True,
         'buff': True,
+        'blood_off': False,
     },
 }
 FLAG_BITS = (
@@ -34,6 +35,7 @@ FLAG_BITS = (
     ('skill_icon', 1 << 2),
     ('portrait', 1 << 3),
     ('buff', 1 << 4),
+    ('blood_off', 1 << 5),
 )
 
 

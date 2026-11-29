@@ -1181,6 +1181,7 @@ static void *app_go(void *app){
   int ok=1;return call_obj(getter,app,NULL,&ok);
 }
 #include "body_visibility.inc"
+#include "feature_settings.h"
 #include "appearance_blood.inc"
 /* CharacterState stores this as an ObscuredBool. Ask the game's own
    GetDecrypted method; never interpret the encrypted struct layout. */
@@ -3766,7 +3767,6 @@ static int resume_pending_cleanup(void){
  return 0;
 }
 #include "voice_dispatch.h"
-#include "feature_settings.h"
 #include "cosmetic_ui_data.inc"
 #include "cosmetic_ui_display.inc"
 

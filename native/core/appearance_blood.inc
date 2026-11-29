@@ -129,7 +129,8 @@ static void release_appearance_blood(AppearanceBlood *entry){
 static void update_appearance_blood(AppearanceBlood *entry,int refresh){
  if(refresh)entry->allow=bsearch(entry->identity,blood_allowed,blood_allowed_count,
                                sizeof(blood_allowed[0]),compare_blood_identity)!=NULL;
- if(entry->allow){
+ /* 全局禁血优先于按外观单独设置的白名单；关闭后自动恢复原有设置。 */
+ if(entry->allow && !sr_ui_on(SR_UI_BLOOD_OFF)){
   if(entry->blood)release_appearance_blood(entry);
   return;
  }

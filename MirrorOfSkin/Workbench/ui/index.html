@@ -2600,6 +2600,13 @@
               </div>
               <input type="checkbox" id="settingBuff" />
             </div>
+            <div class="setting-row">
+              <div>
+                <label for="settingBloodOff">全局禁用血迹</label>
+                <div class="muted">开启后无视每个角色单独设置的血迹效果，直接全局关闭；默认关闭。</div>
+              </div>
+              <input type="checkbox" id="settingBloodOff" />
+            </div>
           </div>
           <div class="bar" style="margin-top: 16px">
             <button id="settingSave" class="primary">保存设置</button>
@@ -5420,6 +5427,7 @@
         $("#settingSkillIcon").checked = ui.skill_icon !== false;
         $("#settingPortrait").checked = ui.portrait !== false;
         $("#settingBuff").checked = ui.buff !== false;
+        $("#settingBloodOff").checked = ui.blood_off === true;
         applyFeatureEnable();
         $("#settingStatus").textContent = ui.enabled
           ? "当前已启用外观覆盖"
@@ -5433,6 +5441,7 @@
             skill_icon: $("#settingSkillIcon").checked,
             portrait: $("#settingPortrait").checked,
             buff: $("#settingBuff").checked,
+          blood_off: $("#settingBloodOff").checked,
           },
         };
         try {
