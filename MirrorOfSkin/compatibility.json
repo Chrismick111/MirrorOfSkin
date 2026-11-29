@@ -155,7 +155,7 @@
   "Workbench/ui/open_workbench.cmd": "57cc17d1648ad92afcf2fdd0a0a940d76786a8b01e7f0fba292a6bf3d48ce12a",
   "Workbench/ui/open_workbench.ps1": "3e06fbac80c48b8fe30fc2e94fccad00fafa0a00acb1e36dcf8553b758b4147a",
   "Workbench/voice_binding.py": "d533d8dd6f07cb352cdb86e7dd3dbadc48fc12b061fcbecdaa62a9fe63956242",
-  "Workbench/workbench.py": "afbac8c250a3af5f27a1bc1d0d473c73023ac59c09476d0420c68176d7654feb",
+  "Workbench/workbench.py": "683d57228dea595a61c278a82d00fad044815551a6237904177fb20a1438f48c",
   "addon_info.json": "8bbc3f9d7d2760d7e1ef68032fb9bfc76516b841de9b4db2e7809ef03b189069",
   "auto_discovery.py": "a210acfbb12cafe54b8ca65d7d61ff88d640dc4a532b7f71f119f58bf6f28eac",
   "boss_chapters.json": "672d789f627f49321034845d00eaed8e5c0a4044186f4adc8d33b5f0e0ca40b8",

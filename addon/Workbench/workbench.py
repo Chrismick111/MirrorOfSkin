@@ -139,7 +139,7 @@ def read(path,default):
 
 def parse_event(line):
  fields=dict(re.findall(r'(\w+)=([^\s]+)',line));match=re.search(r'\]\s*([^=]+?)(?:\s+\w+=|$)',line)
- return {'raw':line,'kind':fields.get('event') or (match.group(1).strip() if match else '原生日志'),'fields':fields,'coin_type':{'unbreakable':'红色／不可摧毁','normal':'普通','unknown':'未确认'}.get(fields.get('coinType'),'未记录')}
+ return {'raw':line,'kind':fields.get('event') or fields.get('事件') or (match.group(1).strip() if match else '原生日志'),'fields':fields,'coin_type':{'unbreakable':'红色／不可摧毁','normal':'普通','unknown':'未确认'}.get(fields.get('coinType') or fields.get('类型'),'未记录')}
 
 def add_boss_members(profile,catalog,chapter=None):
  entries=[dict(e) for e in profile.get('entries',[])];seen={str(e['identity_id']) for e in entries}
@@ -423,7 +423,7 @@ class Store:
   if not path.exists():return []
   with path.open('rb') as f:
    f.seek(0,2);size=f.tell();f.seek(max(0,size-2*1024*1024));text=f.read().decode('utf8','replace')
-  keys=('coin metadata','coin play','coin draw','event=','clash camera','projection ','idle blocked','retained after')
+  keys=('币元数据','币播放','抽币','事件=','对抗镜头','对抗播放','投影 ','待机拦截','保留最后一次随机外观','clash camera','coin metadata','coin draw','event=','projection ','idle blocked','retained after')
   latest=[]
   for line in reversed(text.splitlines()):
    if any(key in line for key in keys):
