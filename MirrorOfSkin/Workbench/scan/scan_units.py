@@ -518,7 +518,7 @@ def main(argv=None):
         except (ValueError, OSError):
             run = None
     last_phase, last_time = None, 0
-    def progress(phase, done=0, total=0):
+    def progress(phase, done=0, total=0, message='', **extra):
         nonlocal last_phase, last_time
         if args.no_write:
             return
@@ -527,8 +527,12 @@ def main(argv=None):
             return
         last_phase, last_time = phase, now
         try:
+            payload = dict(run=run, phase=phase, done=done, total=total)
+            if message: payload['message'] = message
+            for key in ('added', 'revision'):
+                if key in extra: payload[key] = extra[key]
             atomic_write(addon/'Workbench/scan_progress.json',
-                         json.dumps(dict(run=run, phase=phase, done=done, total=total)))
+                         json.dumps(payload, ensure_ascii=False))
         except OSError:
             # A busy status file may drop a single frame of progress.
             pass

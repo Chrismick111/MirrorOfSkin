@@ -1119,11 +1119,11 @@
       .mini-progress {
         position: fixed;
         right: 22px;
-        bottom: 22px;
+        bottom: 0;
         width: 230px;
         background: #202329;
         border: 1px solid #565b66;
-        border-radius: 10px;
+        border-radius: 10px 10px 0 0;
         padding: 10px 12px;
         box-shadow: 0 14px 40px #000a;
         z-index: 90;
@@ -5632,6 +5632,8 @@
         chapters: "读取章节资料",
         images: "处理章节图片",
         portraits: "检查单位图片",
+        prefab: "检查外观 prefab",
+        chapter: "检查章节图片",
         finish: "保存扫描结果",
       };
       let lastScanState = {},
