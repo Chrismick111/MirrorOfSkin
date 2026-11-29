@@ -159,7 +159,7 @@ static BOOL CALLBACK open_runtime_log(PINIT_ONCE once,PVOID param,PVOID *context
 static void bootlog(const char *line){
   if(!InitOnceExecuteOnce(&logOnce,open_runtime_log,NULL,NULL))return;
   SYSTEMTIME t;GetLocalTime(&t);char prefix[96];
-  int len=snprintf(prefix,sizeof(prefix),"[%04u-%02u-%02u %02u:%02u:%02u.%03u pid=%lu v=%u] ",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds,(unsigned long)GetCurrentProcessId(),SR_PROTOCOL_VERSION);
+  int len=snprintf(prefix,sizeof(prefix),"[MOS] [%04u-%02u-%02u %02u:%02u:%02u.%03u pid=%lu v=%u] ",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond,t.wMilliseconds,(unsigned long)GetCurrentProcessId(),SR_PROTOCOL_VERSION);
   size_t body=strlen(line);if(len<0||len>=sizeof(prefix)||body>MAXDWORD-sizeof(prefix)-2)return;
   size_t size=(size_t)len+body+2;char local[1024];
   char *record=size<=sizeof(local)?local:HeapAlloc(GetProcessHeap(),0,size);
@@ -1328,8 +1328,8 @@ static void cache_ordinary_clips(void *app,uint32_t mask[128],Skin *donor){
     * 诊断日志打印真实名字，便于确认过滤规则是否覆盖实际命名。 */
    int ordinary=ok&&string_ascii(text,name,sizeof(name))&&sr_ordinary_timeline(name);
    int attack=ordinary&&sr_attack_timeline(name);
-   {char line[256];snprintf(line,sizeof(line),
-      "timeline clip look=%.63s detail=%d index=%d ordinary=%d attack=%d name=%.120s",
+   {char line[320];snprintf(line,sizeof(line),
+      "时间轴片段 外观=%.63s 组=%d 序号=%d 普通=%d 攻击=%d 名字=%.120s",
       donor?donor->look:"source",d,k,ordinary,attack,ordinary?name:"");
     bootlog(line);}
    if(!attack)continue;
@@ -2063,7 +2063,7 @@ static void decide_and_apply(void **pself,int *pdetail,int *pindex){
        is about to start. Only queue the choice here; the render callback applies
        it on a later frame when the unit is idle. */
     u->stageWanted=-1;u->wanted=row;
-    {char line[256];snprintf(line,sizeof(line),"decision detail=%d->%d index=%d->%d coinLast=%d tier=%d skillMotion=%d base=%.48s look=%.40s",detail,mappedDetail,index,mappedIndex,coin.last,coin.tier,coin.skillMotion,u?u->baseName:"",skin->look);bootlog(line);}
+    {char line[256];snprintf(line,sizeof(line),"换装判定 组=%d->%d 片段=%d->%d 尾币=%d 档位=%d 技能动作=%d 基准外观=%.48s 当前外观=%.40s",detail,mappedDetail,index,mappedIndex,coin.last,coin.tier,coin.skillMotion,u?u->baseName:"",skin->look);bootlog(line);}
     return;
   }
   /* idle: keep the currently shown appearance; nothing to do */
@@ -2277,8 +2277,8 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
         anchorCacheHit = 1;
         char line[224];
         snprintf(line, sizeof(line),
-                 "anchor cache hit look=%.63s tier=%d group=%d source=%d "
-                 "requested=%d",
+                 "锚点缓存命中 外观=%.63s 档位=%d 组=%d 规范源组=%d "
+                 "本次请求=%d",
                  skin->look, u->coinTier, cached, l->sourceDetail,
                  sourceDetail);
         bootlog(line);
@@ -2339,8 +2339,8 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
                       skin->look, u->coinTier, l->anchor, l->sourceDetail);
         char line[224];
         snprintf(line, sizeof(line),
-                 "anchor cache store look=%.63s tier=%d group=%d source=%d "
-                 "requested=%d",
+                 "锚点缓存记录 外观=%.63s 档位=%d 组=%d 规范源组=%d "
+                 "本次请求=%d",
                  skin->look, u->coinTier, l->anchor, l->sourceDetail,
                  sourceDetail);
         bootlog(line);
@@ -2349,17 +2349,17 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
 
     /*
      * 清单刚重建时打印一次顺序摘要：
-     *   segment plan look=<外观> anchor=<锚点组> source=<规范源组>
-     *                tier=<技能档位> cache=<是否命中跨施放缓存>
-     *                clips=<总数> order=组:数量 ...
+     *   补位方案 外观=<外观> 锚点=<锚点组> 规范源组=<源组>
+     *            档位=<技能档位> 命中缓存=<是否复用跨施放缓存>
+     *            片段数=<总数> 顺序=组:数量 ...
      * 便于从日志确认“先本组、后邻近组”的顺序是否符合预期。
      */
     if (l->builds != planBefore) {
       char msg[448];
       int used = 0;
       used += snprintf(msg + used, sizeof(msg) - used,
-                       "segment plan look=%.64s anchor=%d source=%d tier=%d "
-                       "cache=%d clips=%d order=",
+                       "补位方案 外观=%.64s 锚点=%d 规范源组=%d 档位=%d "
+                       "命中缓存=%d 片段数=%d 顺序=",
                        skin->look, l->anchor, l->sourceDetail, u->coinTier,
                        anchorCacheHit, l->planLength);
       int runStart = 0;
@@ -2420,9 +2420,9 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
       lastProjLog[slot] = now;
       char line[288];
       snprintf(line, sizeof(line),
-               "segment planner unavailable; using mapped detail for projection "
-               "look=%.63s detail=%d index=%d source=%d:%d sourceOrdinary=%d "
-               "sourceClips=%d coin=%d last=%d",
+               "补位规划器不可用；使用映射组投影 "
+               "外观=%.63s 组=%d 片段=%d 源=%d:%d 源普通片段=%d "
+               "源片段数=%d 币=%d 尾币=%d",
                skin->look, detail, index, sourceDetail, sourceIndex,
                sourceOrdinary,
                sr_segment_ordinary_count(sourceDetail, u->ordinarySourceClips),
@@ -2442,10 +2442,10 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
       is_skill_detail(sourceDetail)) {
     char msg[320];
     snprintf(msg, sizeof(msg),
-             "segment actual look=%.95s source=%d:%d coin=%d target=%d:%d "
-             "planned=%d plan=%d pos=%d why=%s last=%d",
+             "补位结果 外观=%.95s 源=%d:%d 币=%d 目标=%d:%d "
+             "已规划=%d 清单=%d 位置=%d 原因=%s 尾币=%d",
              skin->look, sourceDetail, sourceIndex, coin, detail, index, chosen,
-             segmentPlan, segmentPos, segmentWhy,
+             segmentPlan, segmentPos, sr_segment_why_cn(segmentWhy),
              u->coinKnown && u->coinLast);
     bootlog(msg);
   }
@@ -2755,7 +2755,7 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
     unsigned *seen=targetDetail!=requested?current_skin->motionMapped:current_skin->motionMissing;
     if((targetDetail!=requested||!current_skin->motionCounts[targetDetail])&&!(seen[word]&bit)){
       seen[word]|=bit;char line[224];
-      snprintf(line,sizeof(line),"attack playback %s look=%.63s detail=%d->%d index=%d->%d known=%d tier=%d",targetDetail!=requested?"fallback":"unavailable",current_skin->look,requested,targetDetail,index,targetIndex,current_unit->coinKnown,current_unit->coinTier);bootlog(line);
+      snprintf(line,sizeof(line),"攻击播放%s 外观=%.63s 组=%d->%d 片段=%d->%d 已识别=%d 档位=%d",targetDetail!=requested?"回退":"不可用",current_skin->look,requested,targetDetail,index,targetIndex,current_unit->coinKnown,current_unit->coinTier);bootlog(line);
     }
   }
   /* The game rejects a motion index past the donor's own hitdata ("character

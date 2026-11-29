@@ -23,6 +23,33 @@
 #define SR_ANCHOR_TIERS 4 /* 技能档位 0..3，其中 1..3 是真正的技能 */
 
 /* 授权攻击组为 7..16 与 24..34，共 21 组，每组最多 32 个片段。 */
+/* 把内部原因标记翻译成中文，仅用于日志；内部比较仍使用英文原值。 */
+static const char *sr_segment_why_cn(const char *why)
+{
+  if (!why) {
+    return "无";
+  }
+  if (!strcmp(why, "anchor")) {
+    return "锚点指定";
+  }
+  if (!strcmp(why, "advance")) {
+    return "顺序推进";
+  }
+  if (!strcmp(why, "fit")) {
+    return "时长匹配";
+  }
+  if (!strcmp(why, "group")) {
+    return "组内推进";
+  }
+  if (!strcmp(why, "donor")) {
+    return "借用邻组";
+  }
+  if (!strcmp(why, "cycle")) {
+    return "循环播放";
+  }
+  return "无";
+}
+
 #define SR_ATTACK_GROUP_COUNT 21
 #define SR_SEGMENT_PLAN_MAX 704 /* 21 * 32 + 32，含锚点组重复计入的余量 */
 

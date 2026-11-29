@@ -17,7 +17,7 @@ static int special_clash_available(Skin *skin,const char *where){
  if(skin_has_special_clash(skin))return 1;
  if(skin&&!skin->specialClashWarned){
   skin->specialClashWarned=1;
-  char line[192];snprintf(line,sizeof(line),"special clash assets unavailable; native clash retained look=%.63s where=%s",skin->look,where?where:"unknown");bootlog(line);
+  char line[192];snprintf(line,sizeof(line),"专用对抗资源不可用；保留原生对抗 外观=%.63s 位置=%s",skin->look,where?where:"未知");bootlog(line);
  }
  return 0;
 }
