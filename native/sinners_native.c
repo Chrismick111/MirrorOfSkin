@@ -3179,9 +3179,19 @@ static void die_hook(void *view,uint8_t real,uint8_t over,float ratio,void *skil
     for(int i=0;i<SR_UNIT_MAX;i++)if(g_units[i].used&&g_units[i].view==view){u=&g_units[i];break;}
         int active=enabled_now()&&!cleanup_pending;
     accepted=death_voice_accept(u,active,m_playMultiVoice!=NULL&&m_revive!=NULL);
-    /* Unverified boss scripts may gate death voice on a fake-death or other
-       state. Leave their native sound untouched until their rule is audited. */
-    char line[160];snprintf(line,sizeof(line),"死亡：视图=%p 首领=%u 结束=%d 比例=%.2f 替换=%d",view,u?u->voiceBoss:0,(int)over,(double)ratio,accepted);bootlog(line);
+    /* 普通杂兵死亡会高频回调，逐条记录会把运行日志刷满。
+     * 只立即记录首领死亡或语音被替换的事件；其余按 5 秒窗口折叠成一条。 */
+    static DWORD lastDeathLog;
+    static int deathFolded;
+    if(accepted||(u&&u->voiceBoss)){
+      char line[160];snprintf(line,sizeof(line),"死亡：视图=%p 首领=%u 结束=%d 比例=%.2f 替换=%d",view,u?u->voiceBoss:0,(int)over,(double)ratio,accepted);bootlog(line);
+    }else{
+      deathFolded++;DWORD now=GetTickCount();
+      if(now-lastDeathLog>=5000){
+        char line[128];snprintf(line,sizeof(line),"死亡事件已折叠=%d 次（未替换语音）",deathFolded);bootlog(line);
+        lastDeathLog=now;deathFolded=0;
+      }
+    }
   }
   ((void (*)(void *,uint8_t,uint8_t,float,void *,int,uint8_t,uint8_t,uint8_t,void *))orig_die)
     (view,real,over,ratio,skill,overrideDir,accepted?0:setVoice,noneMotion,noneEffect,mi);

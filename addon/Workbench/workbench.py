@@ -423,7 +423,7 @@ class Store:
   if not path.exists():return []
   with path.open('rb') as f:
    f.seek(0,2);size=f.tell();f.seek(max(0,size-8*1024*1024));text=f.read().decode('utf8','replace')
-  return [parse_event(line) for line in text.splitlines()]
+  return text.splitlines()
 
 SCAN={'running':False,'started':None,'finished':None,'error':None,'log':None}
 SCAN_LOCK=threading.Lock()

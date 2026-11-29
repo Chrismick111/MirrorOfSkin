@@ -565,6 +565,16 @@
         width: 20px;
         height: 20px;
       }
+      .event-older {
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 16px;
+      }
+      .event-range {
+        opacity: 0.65;
+        font-size: 12px;
+        align-self: center;
+      }
       .scheme-empty {
         grid-column: 1 / -1;
         width: 100%;
@@ -1049,7 +1059,7 @@
         display: none;
       }
       #confirmModal {
-        z-index: 200;
+        z-index: 10000;
       }
       .modal-backdrop:not(.hidden) {
         display: flex !important;
@@ -2452,6 +2462,10 @@
         </section>
         <section id="events" class="hidden">
           <div class="bar events-toolbar">
+            <span id="eventRange" class="event-range"></span>
+            <button id="loadOlderEvents" class="event-older hidden" title="加载更早日志">
+              加载更早
+            </button>
             <button
               id="exportEvents"
               class="event-export"
@@ -3181,6 +3195,7 @@
       let data,
         selected = new Map(),
         events = [],
+        eventLimit = 500,
         dirty = false,
         activeTarget = "101",
         pendingImport = null,
@@ -3298,76 +3313,46 @@
           page: "pool",
           action: "#poolGrid .pool-add",
           selector: "#poolGrid .pool-add",
-          title: "自己点一次“添加人格”",
-          html: `<p>先别急着往下翻。请点击高亮的“？？”加号卡片，亲自打开添加流程。</p><ul><li>不想动手也可以点“帮我点一下”。</li><li>这一步只打开窗口，不会改动你的外观池。</li></ul>`,
+          title: "打开添加幻化内容",
+          html: `<p>请点击高亮的“添加人格”加号卡片，亲自打开添加流程。</p><ul><li>不想动手也可以点“帮我点一下”。</li><li>这一步只打开窗口，不会改动你的外观池。</li></ul>`,
         },
         {
           page: "pool",
           open: "source",
           action: '#poolSourceModal .source-card[data-source="native"]',
           selector: '#poolSourceModal .source-card[data-source="native"]',
-          title: "第一步：先选角色来源",
-          html: `<p>这就是新版最容易踩坑的地方。请点击<strong>原版角色</strong>，看看接下来会发生什么。</p><ul><li><strong>原版角色</strong>：游戏内的角色、Boss 与异想体外观。</li><li><strong>Mod 角色</strong>：私服 bundle 导入的外观，会进入独立窗口。</li></ul><p>选“Mod 角色”可以随时重来，不会弄坏配置。</p>`,
+          title: "选择角色来源",
+          html: `<p>请点击<strong>原版角色</strong>，进入外观选择窗口。</p><ul><li><strong>原版角色</strong>：游戏内的角色、Boss 与异想体外观。</li><li><strong>Mod 角色</strong>：私服 bundle 导入的外观，会进入独立窗口。</li></ul>`,
         },
         {
           page: "pool",
           open: "identities",
           action: "#identityModal .identity-add",
           selector: "#identityModal .identity-add",
-          title: "加一个外观试试",
-          html: `<p>现在请点任意一行的<strong>加号</strong>，把一个外观加入当前池。</p><ul><li>加入后再点同一行的减号就能移出，随时可撤销。</li><li>卡片上的数字是权重，改完会自动保存。</li><li>这里已经不再混入导入按钮和章节管理。</li></ul>`,
+          title: "把一个幻化外观加入池子",
+          html: `<p>请点任意一行的<strong>加号</strong>，把一个外观加入当前池。</p><ul><li>加入后再点同一行的减号就能移出，随时可撤销。</li><li>卡片上的数字是权重，改完会自动保存。</li></ul>`,
           tryLabel: "帮我加一个",
-        },
-        {
-          page: "pool",
-          action: "#headerImportLocalSkin",
-          selector: "#headerImportLocalSkin",
-          title: "点顶部导入图标",
-          html: `<p>请点击右上角的<strong>导入外观</strong>图标，看看它现在打开的是什么。</p><ul><li>它不再混在添加人格里，而是打开独立的外来人格窗口。</li><li>支持多选 ZIP / 7z / RAR，某个包失败也不影响其他包。</li></ul>`,
-        },
-        {
-          page: "pool",
-          action: "#headerChapters",
-          selector: "#headerChapters",
-          title: "点书本打开章节管理",
-          html: `<p>请点击右上角的<strong>书本图标</strong>。章节管理现在是独立窗口，不再挤在添加人格里。</p><ul><li>可新建、改名、上传封面。</li><li>可搜索外观后批量归类。</li></ul>`,
         },
         {
           page: "rulesets",
           action: '#rulesetList .ruleset-card[data-kind="identity"]',
-          event: "mouseover",
           selector: '#rulesetList .ruleset-card[data-kind="identity"]',
-          title: "悬停看看删除按钮",
-          html: `<p>把鼠标移到一张<strong>自定义单人格规则集</strong>上，右上角会出现红色垃圾桶。</p><ul><li>默认规则集（所有角色、某某·全部人格）不会出现删除按钮。</li><li>只是看看，不要点垃圾桶；删除会二次确认。</li></ul>`,
-          tryLabel: "帮我指一下",
+          title: "切换到你要编辑的罪人池",
+          html: `<p>请点击一张<strong>单人格规则集</strong>卡片，切换到对应罪人的对象池。</p><ul><li>顶部会显示当前正在编辑的罪人。</li><li>只有选对池子，后面添加的外观才会用到正确的角色身上。</li></ul>`,
         },
         {
-          page: "pool",
-          action: "#poolGrid .pool-card[data-id]",
-          event: "contextmenu",
-          selector: "#poolGrid .pool-card[data-id]",
-          title: "右键卡片，找到血迹开关",
-          html: `<p>请在一张外观卡片上<strong>右键</strong>，打开它的菜单。</p><ul><li>菜单里有“仅抽中此人格”“显示受伤血迹”等按外观独立的设置。</li><li>血迹开关不会串到其他角色；按 Esc 或点空白处可关掉菜单。</li></ul>`,
-          tryLabel: "帮我打开菜单",
-        },
-        {
-          page: "schemes",
-          action: "#saveScheme",
-          selector: "#saveScheme",
-          title: "保存一套方案",
-          html: `<p>最后点一下<strong>软盘</strong>，体验保存整套配置。输入名字即可，也可以直接取消。</p><ul><li>方案包含人格池、规则集、演出编排和随机开关。</li><li>读取方案前会自动备份当前配置。</li></ul>`,
-        },
-        {
-          selector: ".header-actions",
-          title: "完成：随时重看",
-          html: `<p>你已经亲手走完了最重要的几步。以后右上角问号随时重开本教程。</p><p>教程只负责带路，不会替你做决定；所有操作都可以自己重来。</p>`,
+          page: "settings",
+          action: "#settingMaster",
+          selector: "#settingMaster",
+          title: "点启用，才算真正打开",
+          html: `<p>最后请勾选<strong>启用外观覆盖</strong>。勾选后会立即保存并生效。</p><ul><li>没勾选之前，插件只是在准备内容，游戏仍保持原生外观。</li><li>只有这里打开了，随机幻化才真正开始工作。</li></ul>`,
         },
       ];
       let tutorialOpen = false, tutorialIndex = -1;
       function tutorialIntro() {
         $("#tutorialTitle").textContent = "欢迎使用镜像幻化";
-        $("#tutorialBody").innerHTML = `<p>这次不是只看说明：教程会让你<strong>亲手点几次</strong>，重要的按钮会发光，点对了才继续；不想动手也可以点“帮我点一下”。</p><p>先学最容易踩坑的：添加人格前选<strong>原版角色 / Mod 角色</strong>；再试着添加外观、打开导入和章节窗口、悬停删除按钮、右键查看血迹开关。</p><p>添加外观再点一次就能移出，随时可撤销。</p>`;
-        $("#tutorialProgress").textContent = "动手试一遍 · 9 步";
+        $("#tutorialBody").innerHTML = `<p>这次只教三件事，而且每一步都要<strong>亲手点一遍</strong>：怎么添加角色幻化内容、怎么切换到你要编辑的罪人对象池、最后怎么真正启用。</p><p>重要按钮会发光，点对了才继续；不想动手也可以点“帮我点一下”。</p><p>添加的外观再点一次减号就能移出，随时可撤销。</p>`;
+        $("#tutorialProgress").textContent = "动手试一遍 · 5 步";
         $("#tutorialPrev").classList.add("hidden");
         $("#tutorialNext").textContent = "开始教程";
         tutorialIndex = -1;
@@ -5327,14 +5312,28 @@
       }
       function renderEvents() {
         const log = $("#eventLog");
+        // 只渲染最近一批，避免日志变长后一次性生成上万个高亮节点。
+        const start = Math.max(0, events.length - eventLimit);
+        const visible = events.slice(start);
         // 只有用户本来就停在底部时才跟随刷新；向上翻看历史时不打断。
         const atBottom =
           log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-        log.innerHTML =
-          events.map((event) => highlightRunLog(event.raw)).join("\n") ||
-          "暂无日志";
+        const beforeHeight = log.scrollHeight;
+        log.innerHTML = visible.map(highlightRunLog).join("\n") || "暂无日志";
+        $("#loadOlderEvents").classList.toggle("hidden", start === 0);
+        $("#eventRange").textContent = start
+          ? `显示最近 ${visible.length} / ${events.length} 行`
+          : `共 ${events.length} 行`;
         if (atBottom) log.scrollTop = log.scrollHeight;
+        else if (start !== lastEventStart)
+          log.scrollTop += log.scrollHeight - beforeHeight;
+        lastEventStart = start;
       }
+      let lastEventStart = events.length;
+      $("#loadOlderEvents").onclick = () => {
+        eventLimit += 500;
+        renderEvents();
+      };
       async function loadEvents() {
         try {
           events = await api("events");
@@ -5457,8 +5456,9 @@
           status(e.message);
         }
       }
-      $("#settingMaster").onchange = () => {
+      $("#settingMaster").onchange = async () => {
         applyFeatureEnable();
+        await saveSettings();
       };
       $("#settingSave").onclick = () => saveSettings();
       let scanPollAt = 0;
