@@ -91,6 +91,13 @@
         font-size: 20px;
         margin: 0;
       }
+      #brandIcon {
+        width: 28px;
+        height: 28px;
+        margin-right: 8px;
+        vertical-align: middle;
+        object-fit: contain;
+      }
       main {
         position: relative;
         z-index: 1;
@@ -2370,7 +2377,7 @@
       </symbol>
     </svg>
     <header>
-      <h1>镜像幻化</h1>
+      <h1><img id="brandIcon" src="api/icon" alt="">镜像幻化</h1>
       <div class="header-actions">
         <button id="headerRefreshResources" class="icon-btn" type="button" title="重新获取资源" aria-label="重新获取资源">
           <svg class="icon" aria-hidden="true"><use href="#i-resource-refresh"></use></svg>

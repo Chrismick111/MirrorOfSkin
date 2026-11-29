@@ -734,6 +734,9 @@ def main():
      roots=resource_catalog.resolve_roots()
      image=sprite_export.export_path(roots['index_dir'],unquote(route[len('effect-sprite-original/'):]))
      if image is not None:return self.send(image.read_bytes(),ctype='image/png',cache='no-store')
+    if route == 'icon':
+      path = store.addon_root/'icon.png'
+      if path.is_file(): return self.send(path.read_bytes(), ctype='image/png', cache='no-store')
     if route and route.startswith('portrait/'):
      image=store.portrait(unquote(route[len('portrait/'):]))
      if image is not None:return self.send(image,ctype='image/png',cache='no-store')
