@@ -2621,7 +2621,7 @@
           <p>
             插件会每周自动检测本地资源，首次进入工作台也会自动检测。扫描会读取本地章节资料、提取章节图片，并更新外观选择页的章节卡片；识别到的无攻击外观和动作缺失外观会加入可选目录。
           </p>
-          <div class="bar"><span id="discoveredMeta" class="muted"></span></div>
+          <div class="bar"><button id="portraitRestoreButton" class="event-older" type="button" title="下载头像资源">下载头像资源</button><span id="discoveredMeta" class="muted"></span></div>
           <div id="scanProgress" hidden>
             <label for="scanBar" id="scanLabel"></label>
             <progress
@@ -5263,7 +5263,18 @@
         } catch (e) {}
       }
       $("#portraitClose").onclick = () => portraitDismiss();
-      $("#headerRefreshResources").onclick = () => portraitShow(true);
+      async function searchResources() {
+        try {
+          selectPage("discovered");
+          const r = await api("scan", {});
+          status(r && r.already ? "资源搜索已在运行" : "已开始搜索资源");
+          await loadDiscovered();
+        } catch (e) {
+          status(e.message);
+        }
+      }
+      $("#headerRefreshResources").onclick = searchResources;
+      $("#portraitRestoreButton").onclick = () => portraitShow(true);
       $("#portraitHide").onclick = () => portraitHide();
       $("#portraitRetry").onclick = () => portraitBegin();
       $("#portraitMini").onclick = (e) => {
@@ -5794,7 +5805,7 @@
           const d = await api("discovered");
           const sc = d.scan || {};
           if (!sc.running) {
-            let stale = !d.available || !d.generated;
+            let stale = !d.available || !d.generated || sc.portraits_missing === true;
             if (sc.weekly?.status === "failed") {
               const failedAt = Date.parse(sc.weekly.finished || "");
               const generatedAt = Date.parse(d.generated || "");

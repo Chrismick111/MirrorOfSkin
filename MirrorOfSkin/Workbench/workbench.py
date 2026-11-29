@@ -522,6 +522,7 @@ class Store:
   if weekly_time > (manual.get('finished') or 0):
    error = '每周自动检测未完成，请查看检测记录' if weekly.get('status')=='failed' else None
   return dict(running=running,started=owner,progress=progress,error=None if running else error,
+     portraits_missing=_portraits_missing(self.root),
               weekly={k:weekly.get(k) for k in ('slot','status','finished')})
  def discovered(self):
   """New prefabs found by scan_units.py after a game update. The scan runs in a
@@ -910,7 +911,6 @@ def main():
  if not args.no_browser:webbrowser.open(url)
  host_lifetime.contain_descendants()
  resource_catalog.resource_tools.prepare_in_background()
- _first_portrait_start(data_root)
  try:server.serve_forever(poll_interval=.1)
  except KeyboardInterrupt:pass
  finally:

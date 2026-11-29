@@ -789,7 +789,8 @@ def main(argv=None):
             with FileLock(addon/'Workbench/image_resources.lock',timeout=1800):
                 report['artwork'] = auto_artwork.extract(
                     addon, root, UnityPy, game=game, index=seen, progress=progress,
-                    portraits=args.weekly, images=not (addon/'Workbench/images_disabled.flag').exists())
+                    portraits=not (addon/'Workbench/images_disabled.flag').exists(),
+                    images=not (addon/'Workbench/images_disabled.flag').exists())
             progress('finish')
             seen['__catalog__'] = hash_now
             seen['__version__'] = SCAN_VERSION
