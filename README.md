@@ -3,7 +3,9 @@
 适用于 [FaustLauncher](https://github.com/f0lkskill/FaustLauncher) 的《边狱巴士》(Limbus Company) 人格外观随机插件。
 通过 WarpHook 注入原生 DLL，在战斗中替换罪人外观、随机切换人格，并按原生触发条件播放 Boss 语音与气泡。
 
-当前源码版本 **1.4.5**
+当前源码版本 **1.4.14**
+
+1.4.14 修复工作台在高缩放显示器上的模糊和尺寸偏差，更新外观头像索引、资源路径处理和动态待机选择。噬梦的浊流在部分攻击收尾后仍可能停在普通待机。
 
 1.4.5 新增分包语音自动绑定。外观和语音可以按任意顺序导入，匹配成功后会显示对应外观，重新打开工作台也会补绑已收录的语音。添加人格时可先选择原版角色或 Mod 角色，单人格规则集支持删除。更新了分步新手引导，修复了快速完成或跳步后教程遮罩、旧窗口再次弹出的问题。
 
@@ -33,13 +35,13 @@
 
 ## 安装插件
 
-当前可下载的正式版为 **1.4.5**。在 Windows 64 位系统上打开 FaustLauncher，确认已安装并启用 WarpHook。下载下表第一项，在启动器中选择「从本地安装」，选中 ZIP。安装完成后，从启动器托盘打开「镜像幻化 → 人格、概率与演出设置」。
+当前版本为 **1.4.14**，下表前两项为高 DPI 修复候选。在 Windows 64 位系统上打开 FaustLauncher，确认已安装并启用 WarpHook。下载下表第一项，在启动器中选择「从本地安装」，选中 ZIP。安装完成后，从启动器托盘打开「镜像幻化 → 人格、概率与演出设置」。
 
 | 下载 | 用途 |
 | --- | --- |
-| [1.4.5 启动器安装包](https://github.com/Chrismick111/MirrorOfSkin/releases/download/v1.4.5/MirrorOfSkin-1.4.5-no-images.zip) | 首次安装或手动更新。公开版不含头像，可在工作台获取资源。 |
-| [1.4.5 兼容安装包](https://github.com/Chrismick111/MirrorOfSkin/releases/download/v1.4.5/MirrorOfSkin-1.4.5-no-images-store.zip) | 启动器解压上一个文件失败时选用。两个包的插件内容相同，安装其中一个即可。 |
-| [1.4.5 工作台更新包](https://github.com/Chrismick111/MirrorOfSkin/releases/download/v1.4.5/FaustRandomIdentity-WarpHook.zip) | 供旧版工作台的自动更新功能读取。 |
+| [1.4.14 启动器安装包（候选）](https://github.com/Chrismick111/MirrorOfSkin/releases/download/v1.4.14/MirrorOfSkin-1.4.14.zip) | 首次安装或手动更新。公开版不含头像，可在工作台获取资源。 |
+| [1.4.14 兼容安装包（候选）](https://github.com/Chrismick111/MirrorOfSkin/releases/download/v1.4.14/MirrorOfSkin-1.4.14-STORE.zip) | 启动器解压上一个文件失败时选用。两个包的插件内容相同，安装其中一个即可。 |
+| [1.4.14 工作台更新包（原发行版）](https://github.com/Chrismick111/MirrorOfSkin/releases/download/v1.4.14/FaustRandomIdentity-WarpHook.zip) | 供旧版工作台的自动更新功能读取。 |
 
 手动安装时，解压标准包，将其中 `MirrorOfSkin` 文件夹的内容放入 `FaustLauncher/addons/MOS/`。请确认 `addon_info.json` 直接位于 `addons/MOS/` 下。已经安装的用户请沿用原插件目录，避免启动器同时加载两份。
 

@@ -55,7 +55,19 @@ function Show-WorkbenchWindow([string]$url,[int]$serverId){
   }catch{}
   Remove-Item -LiteralPath $lock -Force -ErrorAction SilentlyContinue
  }
+ $priorDpi=[IntPtr]::Zero
  try{
+  if(-not ('MosWindowDpi' -as [type])){
+   Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MosWindowDpi {
+ [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+ [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+}
+'@
+  }
+  try{$priorDpi=[MosWindowDpi]::SetThreadDpiAwarenessContext([IntPtr](-4))}catch [System.Management.Automation.MethodInvocationException]{}
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type -AssemblyName System.Drawing
   Add-Type -Path $core
@@ -70,11 +82,14 @@ function Show-WorkbenchWindow([string]$url,[int]$serverId){
   $form=New-Object System.Windows.Forms.Form
   $form.Text='镜像幻化'
   $area=[System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position).WorkingArea
-  $width=[Math]::Min($area.Width,[Math]::Max([Math]::Min(1100,$area.Width),[Math]::Min(1400,[int]($area.Width*0.82))))
-  $height=[Math]::Min($area.Height,[Math]::Max([Math]::Min(760,$area.Height),[Math]::Min(1200,[Math]::Max(1,$area.Height-40))))
-  $form.MinimumSize=New-Object System.Drawing.Size([Math]::Min(1000,$area.Width),[Math]::Min(650,$area.Height))
-  $form.Size=New-Object System.Drawing.Size($width,$height)
   $form.StartPosition='Manual'
+  $form.Location=$area.Location
+  $scale=1.0
+  try{$dpi=[MosWindowDpi]::GetDpiForWindow($form.Handle); if($dpi){$scale=$dpi/96.0}}catch [System.Management.Automation.MethodInvocationException]{}
+  $width=[int][Math]::Min($area.Width,[Math]::Max(1100*$scale,[Math]::Min(1400*$scale,$area.Width*0.82)))
+  $height=[int][Math]::Min($area.Height,[Math]::Max(760*$scale,[Math]::Min(1200*$scale,$area.Height-40*$scale)))
+  $form.MinimumSize=New-Object System.Drawing.Size([int][Math]::Min(1000*$scale,$area.Width),[int][Math]::Min(650*$scale,$area.Height))
+  $form.Size=New-Object System.Drawing.Size($width,$height)
   $form.Location=New-Object System.Drawing.Point(($area.Left+[int](($area.Width-$width)/2)),($area.Top+[int](($area.Height-$height)/2)))
   $icon=Join-Path $launcherRoot 'assets\images\icon\icon.ico'
   if(Test-Path -LiteralPath $icon){try{$form.Icon=New-Object System.Drawing.Icon($icon)}catch{}}
@@ -129,6 +144,8 @@ function Show-WorkbenchWindow([string]$url,[int]$serverId){
   Write-WebviewLog ('webview2 window failed: '+$_.Exception.ToString())
   & $cleanup
   Start-Process $url
+ }finally{
+  if($priorDpi -ne [IntPtr]::Zero){[MosWindowDpi]::SetThreadDpiAwarenessContext($priorDpi)|Out-Null}
  }
 }
 function Find-PywebviewPython {

@@ -1288,6 +1288,20 @@ static void *unit_switch(Unit *u,Skin *skin){
 /* The game may select the base skin at action/round end. Repair that on
    the render thread, preserving temporary E.G.O or other special appearances. */
 static int motion_busy_mask(void *app);
+static int donor_idle_detail(void *app){
+ if(!app||!m_getMotion)return 0;
+ int detail=18,ok=0;uint8_t fallback=0;void *args[]={&detail,&fallback};
+ g_motionDepth++;
+ void *motion=call_obj(m_getMotion,app,args,&ok);
+ g_motionDepth--;
+ if(!ok||!motion)return 0;
+ void *getter=find_method(ui_class(motion),"get_MotionDetail",0);
+ void *field=find_field_obj(motion,"isSpineAnim");
+ if(!getter||!field)return 0;
+ int actual=call_int(getter,motion,NULL);
+ int spine=!!*(uint8_t *)((char *)motion+((size_t (*)(void *))api[API_FIELD_OFFSET])(field));
+ return sr_idle_restore_detail(actual,spine);
+}
 static void retain_last_appearance(Unit *u){
  Skin *held=held_appearance(u);
  if(!held||introUnit==u||cleanup_pending||!enabled_now())return;
@@ -1309,13 +1323,14 @@ static void retain_last_appearance(Unit *u){
   return;
  }
  if(unit_switch(u,held)){
+  int idleDetail=donor_idle_detail(held->app);
   g_motionDepth++;
- playback_begin(held->app);
-  ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(held->app,0,0,0,0,NULL,0,m_changeMotion);
+  playback_begin(held->app);
+  ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(held->app,idleDetail,0,0,0,NULL,0,m_changeMotion);
   sync_donor_body(held);
   g_motionDepth--;
   u->retainConsumed=1;u->retainedAction=action;u->retainedApp=held->app;u->idleRestoreFrames=0;
-  bootlog("观察者与两条时间轴结束后保留最后一次随机外观");
+  {char line[160];snprintf(line,sizeof(line),"观察者与两条时间轴结束后保留最后一次随机外观；待机动作=%d",idleDetail);bootlog(line);}
  }
 }
 #include "animation_time_cache.h"
@@ -1855,6 +1870,12 @@ static void startup_select(Unit *u){
  if(!cur||presentation_busy(cur)||(u->baseApp!=cur&&presentation_busy(u->baseApp)))return;
  if(cur==u->skins[k].app||unit_switch(u,&u->skins[k])){
   u->startupPending=0;u->last=k;stage_commit_source(u,row);InterlockedIncrement(&g_switches);
+  int idleDetail=donor_idle_detail(u->skins[k].app);
+  if(idleDetail==18&&orig_changeMotion){
+   g_motionDepth++;playback_begin(u->skins[k].app);
+   ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(u->skins[k].app,idleDetail,0,0,0,NULL,0,m_changeMotion);
+   sync_donor_body(&u->skins[k]);g_motionDepth--;
+  }
   char line[160];snprintf(line,sizeof(line),"battle start appearance 战斗开始外观 sinner=%lu identity=%.64s",(unsigned long)u->sinner,g_rows[row].identity);bootlog(line);
  }
 }

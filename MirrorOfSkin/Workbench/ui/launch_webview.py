@@ -68,11 +68,39 @@ def _acquire_lock(path, server_pid):
     return False
 
 
-def window_geometry(sw, sh, sx=0, sy=0):
-    sw, sh = max(1, int(sw)), max(1, int(sh))
+def enable_window_dpi():
+    import ctypes
+    user32 = ctypes.windll.user32
+    try:
+        # The GUI thread is created by pywebview after this call.
+        if user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+            return
+    except AttributeError:
+        pass
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except (AttributeError, OSError):
+        user32.SetProcessDPIAware()
+
+
+def window_geometry(sw, sh, sx=0, sy=0, dpi=96):
+    # pywebview takes logical units and converts them when creating its HWND.
+    scale = max(1, dpi) / 96
+    sw, sh = max(1, int(sw / scale)), max(1, int(sh / scale))
     width = min(sw, max(min(1100, sw), min(1400, int(sw * .82))))
     height = min(sh, max(min(760, sh), min(1200, max(1, sh - 40))))
-    return width, height, int(sx) + (sw-width)//2, int(sy) + (sh-height)//2
+    return width, height, round(sx / scale) + (sw-width)//2, round(sy / scale) + (sh-height)//2
+
+
+def primary_geometry():
+    import ctypes
+    from ctypes.wintypes import RECT
+    user32 = ctypes.windll.user32
+    area = RECT()
+    if not user32.SystemParametersInfoW(48, 0, ctypes.byref(area), 0):  # SPI_GETWORKAREA
+        raise ctypes.WinError()
+    dpi = user32.GetDpiForSystem() if hasattr(user32, "GetDpiForSystem") else 96
+    return window_geometry(area.right-area.left, area.bottom-area.top, area.left, area.top, dpi)
 
 
 def main():
@@ -86,6 +114,7 @@ def main():
         server = Process(args.server_pid)
     except ValueError:
         return 0
+    enable_window_dpi()
     import webview
 
     addon = pathlib.Path(args.addon).resolve()
@@ -96,12 +125,8 @@ def main():
         return 0
     width, height, x, y = 0, 0, 0, 0
     try:
-        screens = list(getattr(webview, "screens", []) or [])
-        if screens:
-            screen = screens[0]
-            sw, sh = int(screen.width), int(screen.height)
-            width, height, x, y = window_geometry(sw, sh, getattr(screen, "x", 0), getattr(screen, "y", 0))
-    except Exception:
+        width, height, x, y = primary_geometry()
+    except OSError:
         pass
     icon = launcher / "assets/images/icon/icon.ico"
     window = webview.create_window(
