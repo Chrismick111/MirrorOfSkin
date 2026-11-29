@@ -20,6 +20,7 @@
  */
 
 #define SR_VARIETY_COINS 128
+#define SR_ANCHOR_TIERS 4 /* 技能档位 0..3，其中 1..3 是真正的技能 */
 
 /* 授权攻击组为 7..16 与 24..34，共 21 组，每组最多 32 个片段。 */
 #define SR_ATTACK_GROUP_COUNT 21
@@ -182,6 +183,61 @@ static double sr_segment_source_seconds(const double seconds[128][32],
     return 0;
   }
   return seconds[detail][index];
+}
+
+/*
+ * 跨施放锚点缓存。
+ *
+ * 游戏对同一个技能的首币会给出不同的源 detail（动画变体），只靠单次动作
+ * 内的规范源组无法保证多次施放的序列一致。这里按“外观 + 技能档位”记住
+ * 第一次施放选出的锚点组与规范源组，之后同档位直接复用。
+ * 外观变化时整组作废，避免把别的皮肤的组带到当前皮肤。
+ */
+static void sr_anchor_reset(char look[96], int groupByTier[SR_ANCHOR_TIERS],
+                            int sourceByTier[SR_ANCHOR_TIERS])
+{
+  size_t i;
+  look[0] = '\0';
+  for (i = 0; i < SR_ANCHOR_TIERS; i++) {
+    groupByTier[i] = 0;
+    sourceByTier[i] = 0;
+  }
+}
+
+static int sr_anchor_get(const char look[96],
+                         const int groupByTier[SR_ANCHOR_TIERS],
+                         const int sourceByTier[SR_ANCHOR_TIERS],
+                         const char *want, int tier, int *source)
+{
+  if (!look || !want || !groupByTier || !sourceByTier || !source ||
+      tier < 1 || tier >= SR_ANCHOR_TIERS || strcmp(look, want)) {
+    return -1;
+  }
+  if (groupByTier[tier] <= 0) {
+    return -1;
+  }
+  *source = sourceByTier[tier];
+  return groupByTier[tier];
+}
+
+static void sr_anchor_set(char look[96], int groupByTier[SR_ANCHOR_TIERS],
+                          int sourceByTier[SR_ANCHOR_TIERS], const char *want,
+                          int tier, int group, int source)
+{
+  if (!look || !want || !groupByTier || !sourceByTier ||
+      tier < 1 || tier >= SR_ANCHOR_TIERS || group <= 0) {
+    return;
+  }
+  if (strcmp(look, want)) {
+    sr_anchor_reset(look, groupByTier, sourceByTier);
+    size_t i;
+    for (i = 0; want[i] && i < 95; i++) {
+      look[i] = want[i];
+    }
+    look[i] = '\0';
+  }
+  groupByTier[tier] = group;
+  sourceByTier[tier] = source > 0 ? source : 0;
 }
 
 static int sr_segment_entry_group(uint16_t entry)

@@ -334,8 +334,30 @@ int main(void)
   assert(sr_attack_timeline("Index_father_Duel_Win_Timeline_1"));
   assert(!sr_attack_timeline(NULL));
 
+  /* 18. 跨施放锚点缓存：按外观 + 档位复用第一次的锚点与规范源组；
+   *     换外观时整组作废，非法档位不能写入。 */
+  {
+    char look[96];
+    int groups[SR_ANCHOR_TIERS];
+    int sources[SR_ANCHOR_TIERS];
+    int source = -1;
+    sr_anchor_reset(look, groups, sources);
+    assert(sr_anchor_get(look, groups, sources, "10117", 2, &source) == -1);
+    sr_anchor_set(look, groups, sources, "10117", 2, 11, 15);
+    assert(sr_anchor_get(look, groups, sources, "10117", 2, &source) == 11);
+    assert(source == 15);
+    assert(sr_anchor_get(look, groups, sources, "10117", 3, &source) == -1);
+    assert(sr_anchor_get(look, groups, sources, "10104", 2, &source) == -1);
+    sr_anchor_set(look, groups, sources, "10104", 2, 8, 9);
+    assert(sr_anchor_get(look, groups, sources, "10117", 2, &source) == -1);
+    assert(sr_anchor_get(look, groups, sources, "10104", 2, &source) == 8);
+    assert(source == 9);
+    sr_anchor_set(look, groups, sources, "10104", 0, 7, 7);
+    assert(sr_anchor_get(look, groups, sources, "10104", 0, &source) == -1);
+  }
+
   puts("PASS segment allocation: anchor walk, skip linked clips, neighbour "
        "continuation, stable per-coin cache, canonical source timing, "
-       "attack timeline filter and safe cycle");
+       "attack timeline filter, cross-cast anchor cache and safe cycle");
   return 0;
 }

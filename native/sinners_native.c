@@ -358,6 +358,10 @@ typedef struct {
   SrDrawState drawState[3];
   int coinKnown,coinLast,coinTier,coinMotion,coinIndex,dead;
   SrSegmentLatch segmentLatch;
+  /* 跨施放锚点缓存：按外观 + 技能档位记住第一次的锚点组与规范源组。 */
+  char anchorLook[96];
+  int anchorByTier[SR_ANCHOR_TIERS];
+  int anchorSourceByTier[SR_ANCHOR_TIERS];
   uint32_t ordinarySourceClips[SR_MOTION_CACHE];
   int segmentPrewarmAttempted;
   DWORD segmentPrewarmAfter;
@@ -1320,9 +1324,15 @@ static void cache_ordinary_clips(void *app,uint32_t mask[128],Skin *donor){
    void *tl=list_item(assets,k);int ok=0;char name[128];
    void *getter=tl?find_method(ui_class(tl),"get_name",0):NULL;
    void *text=getter?call_obj(getter,tl,NULL,&ok):NULL;
-   /* 连线片段与 Reload/Buff/Special 演出都不参与攻击补位。 */
-   if(!ok||!string_ascii(text,name,sizeof(name))||!sr_ordinary_timeline(name)||
-      !sr_attack_timeline(name))continue;
+   /* 连线片段与 Reload/Buff/Special 演出都不参与攻击补位。
+    * 诊断日志打印真实名字，便于确认过滤规则是否覆盖实际命名。 */
+   int ordinary=ok&&string_ascii(text,name,sizeof(name))&&sr_ordinary_timeline(name);
+   int attack=ordinary&&sr_attack_timeline(name);
+   {char line[256];snprintf(line,sizeof(line),
+      "timeline clip look=%.63s detail=%d index=%d ordinary=%d attack=%d name=%.120s",
+      donor?donor->look:"source",d,k,ordinary,attack,ordinary?name:"");
+    bootlog(line);}
+   if(!attack)continue;
    mask[d]|=UINT32_C(1)<<k;
   }
  }
@@ -2053,7 +2063,7 @@ static void decide_and_apply(void **pself,int *pdetail,int *pindex){
        is about to start. Only queue the choice here; the render callback applies
        it on a later frame when the unit is idle. */
     u->stageWanted=-1;u->wanted=row;
-    {char line[224];snprintf(line,sizeof(line),"decision detail=%d->%d index=%d->%d coinLast=%d tier=%d look=%.40s",detail,mappedDetail,index,mappedIndex,coin.last,coin.tier,skin->look);bootlog(line);}
+    {char line[256];snprintf(line,sizeof(line),"decision detail=%d->%d index=%d->%d coinLast=%d tier=%d skillMotion=%d base=%.48s look=%.40s",detail,mappedDetail,index,mappedIndex,coin.last,coin.tier,coin.skillMotion,u?u->baseName:"",skin->look);bootlog(line);}
     return;
   }
   /* idle: keep the currently shown appearance; nothing to do */
@@ -2122,6 +2132,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
   Unit *u = unit_for_app(app);
   Skin *skin = u ? skin_for_app(u, app) : NULL;
   int chosen = -1;
+  int anchorCacheHit = 0; /* 本次 coin 0 是否命中跨施放锚点缓存 */
 
   /* 该动作是否属于导入外观自身的攻击表。 */
   int importedAttack =
@@ -2248,11 +2259,32 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
                      skin->internalStage, skin->form);
     /*
      * 把首币的源组固定为本次技能的规范源组。后续 coin 即使给出不同的
-     * 源 detail（同一技能的动画变体），也统一按这个组查源时长，
-     * 保证同技能多次施放的片段顺序一致。
+     * 源 detail（同一技能的动画变体），也统一按这个组查源时长。
+     * 若该外观+档位已有缓存，则连锚点组与规范源组都复用第一次的选择，
+     * 避免同一技能跨施放时锚点漂移。
      */
     if (coin == 0) {
-      l->sourceDetail = sourceDetail;
+      int cachedSource = 0;
+      int cached = !skin_has_coin_groups(skin) && !skin->imported
+                       ? sr_anchor_get(u->anchorLook, u->anchorByTier,
+                                       u->anchorSourceByTier, skin->look,
+                                       u->coinTier, &cachedSource)
+                       : -1;
+      if (cached > 0 && cached < SR_MOTION_CACHE && skin->ordinaryClips[cached]) {
+        detail = cached;
+        index = 0;
+        l->sourceDetail = cachedSource > 0 ? cachedSource : sourceDetail;
+        anchorCacheHit = 1;
+        char line[224];
+        snprintf(line, sizeof(line),
+                 "anchor cache hit look=%.63s tier=%d group=%d source=%d "
+                 "requested=%d",
+                 skin->look, u->coinTier, cached, l->sourceDetail,
+                 sourceDetail);
+        bootlog(line);
+      } else {
+        l->sourceDetail = sourceDetail;
+      }
     }
     int planBefore = l->builds;
 
@@ -2294,17 +2326,42 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
       chosen = detail;
     }
 
+    /* 第一次施放把锚点与规范源组记入缓存，供同外观同档位后续施放复用。 */
+    if (coin == 0 && !anchorCacheHit && !skin_has_coin_groups(skin) &&
+        !skin->imported && l->anchor > 0 && u->coinTier >= 1 &&
+        u->coinTier < SR_ANCHOR_TIERS) {
+      int oldSource = 0;
+      int old = sr_anchor_get(u->anchorLook, u->anchorByTier,
+                              u->anchorSourceByTier, skin->look, u->coinTier,
+                              &oldSource);
+      if (old != l->anchor) {
+        sr_anchor_set(u->anchorLook, u->anchorByTier, u->anchorSourceByTier,
+                      skin->look, u->coinTier, l->anchor, l->sourceDetail);
+        char line[224];
+        snprintf(line, sizeof(line),
+                 "anchor cache store look=%.63s tier=%d group=%d source=%d "
+                 "requested=%d",
+                 skin->look, u->coinTier, l->anchor, l->sourceDetail,
+                 sourceDetail);
+        bootlog(line);
+      }
+    }
+
     /*
      * 清单刚重建时打印一次顺序摘要：
-     *   segment plan look=<外观> anchor=<锚点组> clips=<总数> order=组:数量 ...
+     *   segment plan look=<外观> anchor=<锚点组> source=<规范源组>
+     *                tier=<技能档位> cache=<是否命中跨施放缓存>
+     *                clips=<总数> order=组:数量 ...
      * 便于从日志确认“先本组、后邻近组”的顺序是否符合预期。
      */
     if (l->builds != planBefore) {
       char msg[448];
       int used = 0;
       used += snprintf(msg + used, sizeof(msg) - used,
-                       "segment plan look=%.64s anchor=%d clips=%d order=",
-                       skin->look, l->anchor, l->planLength);
+                       "segment plan look=%.64s anchor=%d source=%d tier=%d "
+                       "cache=%d clips=%d order=",
+                       skin->look, l->anchor, l->sourceDetail, u->coinTier,
+                       anchorCacheHit, l->planLength);
       int runStart = 0;
       while (runStart < l->planLength && used < (int)sizeof(msg) - 24) {
         int group = sr_segment_entry_group(l->plan[runStart]);
