@@ -18,14 +18,22 @@ def read(path):
 def safe_name(name):
     return isinstance(name,str) and bool(name) and pathlib.PurePosixPath(name).name==name and pathlib.PureWindowsPath(name).name==name and name.lower().endswith('.png')
 
+def _fingerprint(bundle):
+    """bundle 内容没变就可以直接复用上次的索引，不必再次 UnityPy.load。"""
+    try:
+        stat=(bundle/'__data').stat()
+        return '%d:%d'%(stat.st_mtime_ns,stat.st_size)
+    except OSError:
+        return ''
+
+
 def scan(root,cache,unity,game=None):
     wb=root/'Workbench'; targets={}; chapters={}
     import auto_artwork
     local_manifest=read(wb/'local_portraits/local_portraits.json')
     pools=read(root/'Assets/runtime/all_sinners_pools.json')
     curated=read(wb/'portrait_manifest.json')
-    candidates=auto_artwork.candidates(pools,
-                         curated,local_manifest,root=root)
+    candidates=auto_artwork.candidates(pools,curated,local_manifest,root=root)
     appearance_names={str(e.get('appearance_name','')) for p in pools.values() for e in p.get('entries',[])
                       if str(e.get('identity_id','')).startswith('story_') and not str(e.get('identity_id','')).startswith('story_WBImp_')}
     def file_present(manifest,identity,folder):
@@ -52,85 +60,110 @@ def scan(root,cache,unity,game=None):
                       e.get('identity_id')!='story_BRolandBaseAppearance')
     needs_discovery=bool(candidates) or needs_prefabs
     import chapter_cards
-    chapter_folder,card_entries=chapter_cards._entries(root)
     def missing_chapters():
         folder,entries=chapter_cards._entries(root)
         return {key for key,row in entries.items() if not row.get('image') or not (folder/row['image']).is_file()}
     needs_chapters=bool(missing_chapters())
     needs_art_scan=needs_discovery or needs_chapters
-    art_index={};aliases={}
-    known_sources={v.lower().replace('\\','/') for v in read(wb/'data/portrait_source_paths.json').values() if isinstance(v,str) and v.startswith('Assets/')}
-    for folder,manifest in [('portraits','portrait_manifest.json'),('local_portraits','local_portraits/local_portraits.json')]:
-        for row in read(wb/manifest).values():
+    known_sources=set()
+    for value in read(wb/'data/portrait_source_paths.json').values():
+        if isinstance(value,str) and value.startswith('Assets/'):
+            known_sources.add(value.lower().replace('\\','/'))
+    for folder,manifest_name in (('portraits','portrait_manifest.json'),('local_portraits','local_portraits/local_portraits.json')):
+        for row in read(wb/manifest_name).values():
             if not isinstance(row,dict):continue
-            name,source=row.get('file'),row.get('source')
-            if not safe_name(name) or not isinstance(source,str):continue
-            dest=wb/folder/name
-            if not dest.is_file():targets.setdefault(source.lower().replace('\\','/'),set()).add(dest)
+            source=row.get('source')
+            if isinstance(source,str) and source.startswith('Assets/'):
+                known_sources.add(source.lower().replace('\\','/'))
+            name=row.get('file')
+            if not safe_name(name) or not isinstance(source,str) or (wb/folder/name).is_file():continue
+            targets.setdefault(source.lower().replace('\\','/'),set()).add(wb/folder/name)
     for row in read(wb/'chapter_art/chapters.json').values():
         if not isinstance(row,dict):continue
         name=row.get('image')
-        if safe_name(name) and not (wb/'chapter_art'/name).is_file():chapters[name.lower()]=wb/'chapter_art'/name
-    # Discovered assets retain exact original Unity keys and output names.
+        if safe_name(name) and not (wb/'chapter_art'/name).is_file():
+            chapters[name.lower()]=wb/'chapter_art'/name
     for name,row in read(wb/'chapter_art/discovered-assets.json').items():
         if not isinstance(row,dict):continue
         destname,source=row.get('file'),row.get('source')
         if safe_name(destname) and isinstance(source,str) and not (wb/'chapter_art'/destname).is_file():
             targets.setdefault(source.lower().replace('\\','/'),set()).add(wb/'chapter_art'/destname)
-    total_missing=len(missing_looks(local_manifest))+len(missing_chapters());saved=0;failed=0
+    total_missing=len(missing_looks(local_manifest))+len(missing_chapters())
     bundles=[pathlib.Path(d)/'__data' for d,_,files in os.walk(cache) if '__data' in files]
-    emit('scanning',0,len(bundles),'正在检索本地游戏资源',missing=total_missing)
-    for n,bundle in enumerate(bundles,1):
+    index_path=wb/'bundle-index.json'
+    cached=read(index_path)
+    cached_bundles=cached.get('bundles',{}) if isinstance(cached.get('bundles'),dict) else {}
+    aliases=cached.get('aliases',{}) if isinstance(cached.get('aliases'),dict) else {}
+    art_index={};changed=[]
+    for bundle in bundles:
+        rel=str(bundle.relative_to(cache));mark=_fingerprint(bundle)
+        row=cached_bundles.get(rel)
+        if isinstance(row,dict) and row.get('fingerprint')==mark:
+            art_index[rel]=dict(row)
+        else:
+            changed.append((bundle,rel,mark))
+    if not targets and not chapters and not candidates and not changed:
+        emit('done',0,0,'图片已完整，无需重新扫描',count=0,missing=0,errors=0,added=0,revision='0')
+        return {'count':0,'missing':0,'errors':0}
+    emit('scanning',0,len(bundles),'正在检索本地游戏资源',missing=total_missing,added=0,revision='0')
+    target_map={key:[str(p) for p in dests] for key,dests in targets.items()}
+    chapter_targets={name:str(dest) for name,dest in chapters.items()}
+    payloads=[]
+    for bundle,rel,mark in changed:
+        payloads.append(dict(rel=rel,bundle=str(bundle),fingerprint=mark,
+                             targets=target_map,chapter_targets=chapter_targets,
+                             known_sources=sorted(known_sources),
+                             appearance_names=sorted(appearance_names),
+                             needs_discovery=needs_discovery,needs_art_scan=needs_art_scan))
+    saved=0;failed=0
+    def merge(result,payload):
+        nonlocal saved,failed,aliases
+        rel=payload['rel'];art_index[rel]=result['row']
+        saved+=result['saved'];failed+=result['failed']
+        for key,values in result['aliases'].items():
+            existing=aliases.setdefault(key,[])
+            for value in values:
+                if value not in existing:existing.append(value)
+    if payloads:
+        import types
+        real_unity=isinstance(unity,types.ModuleType) and getattr(unity,'__name__','')=='UnityPy'
         try:
-            env=unity.load(str(bundle))
-            art_keys=[];prefab_keys=[]
-            for key,obj in env.container.items():
-                low=str(key).lower().replace('\\','/')
-                if needs_discovery and '/prefab/sd/' in low and low.endswith('.prefab') and pathlib.PurePosixPath(str(key)).stem in appearance_names:
-                    prefab_keys.append(str(key))
-                if needs_discovery and ('/static-data/enemy/' in low or '/static-data/abnormality-unit/' in low):
-                    try:
-                        raw=obj.read().m_Script
-                        if isinstance(raw,bytes):raw=raw.decode('utf-8-sig')
-                        table=json.loads(raw)
-                        for row in table.get('list',[]) if isinstance(table,dict) else []:
-                            if isinstance(row,dict) and isinstance(row.get('appearance'),str):
-                                values=aliases.setdefault(row['appearance'],[])
-                                for field in ('sdPortrait','viewid','nameID','id'):
-                                    value=row.get(field)
-                                    if value is not None and str(value) not in values:values.append(str(value))
-                    except (AttributeError,TypeError,ValueError,UnicodeError):pass
-                if needs_art_scan and (auto_artwork.classify_asset(str(key)) or low in known_sources):
-                    art_keys.append(str(key))
-                normalized=str(key).lower().replace('\\','/')
-                destinations=set(targets.get(normalized,()))
-                basename=normalized.rsplit('/',1)[-1]
-                is_chapter='/sprite/chapter/' in normalized
-                if is_chapter and basename in chapters:destinations.add(chapters[basename])
-                if not destinations:continue
-                try:
-                    image=obj.read().image
-                    for dest in destinations:
-                        if dest.is_file():continue
-                        dest.parent.mkdir(parents=True,exist_ok=True)
-                        tmp=dest.with_name(dest.name+'.resource-tmp');image.save(tmp,format='PNG');os.replace(tmp,dest);saved+=1
-                    targets.pop(normalized,None)
-                    if is_chapter:chapters.pop(basename,None)
+            if not real_unity:raise RuntimeError('test or injected Unity loader; use sequential path')
+            from concurrent.futures import ProcessPoolExecutor,as_completed
+            workers=min(4,os.cpu_count() or 1)
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                futures={pool.submit(auto_artwork.scan_bundle_worker,p):p for p in payloads}
+                for position,future in enumerate(as_completed(futures),1):
+                    try:merge(future.result(),futures[future])
+                    except Exception:failed+=1
+                    emit('scanning',position,len(payloads),'正在检索本地游戏资源',
+                         saved=saved,missing=total_missing,added=saved,revision=str(saved))
+        except Exception:
+            for position,payload in enumerate(payloads,1):
+                try:merge(auto_artwork.scan_bundle(payload,unity),payload)
                 except Exception:failed+=1
-            if needs_art_scan:
-                art_index[str(bundle.relative_to(cache))]={'art_keys':list(dict.fromkeys(art_keys)),'prefab_keys':list(dict.fromkeys(prefab_keys)),'cab_keys':list(getattr(env,'cabs',{})),'fingerprint':None}
-        except Exception:failed+=1
-        if n%20==0 or n==len(bundles):emit('scanning',n,len(bundles),'正在检索本地游戏资源',saved=saved,missing=total_missing)
-        if not targets and not chapters and not needs_art_scan:break
+                emit('scanning',position,len(payloads),'正在检索本地游戏资源',
+                     saved=saved,missing=total_missing,added=saved,revision=str(saved))
+    emit('scanning',len(bundles),len(bundles),'正在提取外观和章节图片',
+         saved=saved,missing=total_missing,added=saved,revision=str(saved))
     if needs_art_scan:
-        emit('scanning',len(bundles),len(bundles),'正在提取外观和章节图片')
-        artwork=auto_artwork.extract(root,cache,unity,index=art_index,game=game,aliases=aliases,portraits=needs_discovery)
+        def progress(stage,done,total,message='',**extra):
+            emit(stage,done,total,message,**extra)
+        artwork=auto_artwork.extract(root,cache,unity,index=art_index,game=game,
+                                     aliases=aliases,portraits=needs_discovery,
+                                     progress=progress)
         saved+=len(artwork['added'])
         saved+=len(artwork['chapter_extracted'])
         failed+=len(artwork['errors'])
-    remaining=len(missing_looks(read(wb/'local_portraits/local_portraits.json')))+len(missing_chapters())
-    emit('done',saved,total_missing,'已从本地游戏资源恢复 %d 张图片，%d 张未找到'%(saved,remaining),count=saved,missing=remaining,errors=failed)
+    try:
+        auto_artwork.atomic_write(index_path,json.dumps({'bundles':art_index,'aliases':aliases},
+                                                       ensure_ascii=False,indent=2)+'\n')
+    except OSError:pass
+    remaining=len(missing_looks(local_manifest))+len(missing_chapters())
+    emit('done',saved,total_missing,'已从本地游戏资源恢复 %d 张图片，%d 张未找到'%(saved,remaining),
+         count=saved,missing=remaining,errors=failed,added=saved,revision=str(saved))
     return {'count':saved,'missing':remaining,'errors':failed}
+
 
 def targeted(root,cache,unity,ids,*,max_newest=400,game=None):
     """Find portraits only for identities that are known but still have no art.

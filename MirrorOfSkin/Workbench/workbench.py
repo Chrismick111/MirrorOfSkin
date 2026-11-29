@@ -96,24 +96,26 @@ def _pick_local_skins():
 def _portrait_state():
  with _PORTRAIT_LOCK:return dict(_PORTRAIT_JOB)
 
-def _portrait_update(stage,done=0,total=0,message=''):
+def _portrait_update(stage,done=0,total=0,message='',**extra):
  percent=100 if stage=='done' else (round(done*100/total,1) if total else 0)
  with _PORTRAIT_LOCK:
   _PORTRAIT_JOB.update(stage=stage,done=done,total=total,percent=percent,message=message,updated=time.time())
+  for key,value in extra.items():_PORTRAIT_JOB[key]=value
 
 def _portrait_run(root):
  try:
   script=_workbench_script('resource_scan.py')
-  flags=getattr(subprocess,'CREATE_NO_WINDOW',0)|getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0)
+  flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
   env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
   proc=_spawn_child([sys.executable,str(script),'--addon',str(root)],cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=flags,env=env)
   details=[];result={}
   for line in proc.stdout:
    try:
     event=json.loads(line)
+    extra={k:v for k,v in event.items() if k not in ('stage','done','total','message')}
     if event.get('stage')=='done':result=event
     elif event.get('stage')=='error':details.append(event.get('message','资源读取失败'))
-    else:_portrait_update('download',event.get('done',0),event.get('total',0),event.get('message','正在检索本地游戏资源'))
+    else:_portrait_update('download',event.get('done',0),event.get('total',0),event.get('message','正在检索本地游戏资源'),**extra)
    except (ValueError,TypeError):details.append(line.strip())
   code=proc.wait();_forget_child(proc)
   if code:raise RuntimeError((details[-1] if details else '本地资源检索失败，请确认游戏已安装并运行过')[:400])
@@ -154,6 +156,7 @@ def _portrait_start(root):
   if _PORTRAIT_THREAD is not None and _PORTRAIT_THREAD.is_alive():return False
   _PORTRAIT_JOB.pop('result',None)
   _PORTRAIT_JOB.update(stage='starting',done=0,total=0,percent=0,message='准备检索本地资源',updated=time.time())
+  for key in ('added','revision'):_PORTRAIT_JOB.pop(key,None)
   _PORTRAIT_THREAD=threading.Thread(target=_portrait_run,args=(root,),name='PortraitDownload',daemon=True)
   _PORTRAIT_THREAD.start()
  return True

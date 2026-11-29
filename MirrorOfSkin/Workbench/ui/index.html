@@ -3327,7 +3327,7 @@
           action: '#rulePickerList .ruleset-card',
           selector: '#rulePickerList .ruleset-card',
           title: "切换到这个罪人",
-          html: `<p>在窗口里点「某人·全部人格」，决定给谁配外观。</p>`,
+          html: `<p>在窗口里点「某人·全部人格」，这个规则集会给游戏中的全部友方单位披上幻化。</p>`,
         },
         {
           page: "pool",
@@ -3342,7 +3342,7 @@
           action: '#poolSourceModal .source-card[data-source="native"]',
           selector: '#poolSourceModal .source-card[data-source="native"]',
           title: "选择来源",
-          html: `<p>点「原版角色」，进入游戏自带外观列表。</p>`,
+          html: `<p>点「原版角色」，进入游戏自带外观列表。</p><p>当然，你也可以选择 MOD 来源角色，不过还请你之后再试。</p>`,
         },
         {
           page: "pool",
@@ -3357,14 +3357,14 @@
           action: '#rulesetList .ruleset-card:not(.active)',
           selector: '#rulesetList .ruleset-card:not(.active)',
           title: "启用规则集",
-          html: `<p>点一张没有「已启用」的卡片，规则集生效后才会随机到它。</p>`,
+          html: `<p>点一张没有「已启用」的规则集，规则集启用后相关的幻化才会生效。</p>`,
         },
       ];
       let tutorialOpen = false, tutorialIndex = -1;
       function tutorialIntro() {
         $("#tutorialTitle").textContent = "欢迎使用镜像幻化";
-        $("#tutorialBody").innerHTML = `<p>按高亮处完成 6 步：选罪人池 → 加外观 → 启用规则集。</p>`;
-        $("#tutorialProgress").textContent = "动手试一遍 · 6 步";
+        $("#tutorialBody").innerHTML = `<p>本教材将教导你如何快速上手本插件！</p>`;
+        $("#tutorialProgress").textContent = "动手试一遍";
         $("#tutorialPrev").classList.add("hidden");
         $("#tutorialNext").textContent = "开始教程";
         tutorialIndex = -1;
@@ -5140,7 +5140,16 @@
         ["starting", "download", "verify", "install"].includes(stage);
       let portraitTimer = null,
         portraitActive = false,
-        portraitDoneTimer = null;
+        portraitDoneTimer = null,
+        lastPortraitRevision = null,
+        portraitRefreshTimer = null;
+      function schedulePortraitRefresh() {
+        if (portraitRefreshTimer) return;
+        portraitRefreshTimer = setTimeout(async () => {
+          portraitRefreshTimer = null;
+          try { await refresh(); } catch (e) {}
+        }, 350);
+      }
       function portraitDismiss() {
         hideModal("#portraitModal");
         $("#portraitMini").classList.add("hidden");
@@ -5157,6 +5166,7 @@
         $("#portraitStatus").textContent = msg;
         $("#portraitMiniLabel").textContent =
           portraitStageText[stage] || "下载资源";
+        if (Number(p.added) > 0) msg += " · 新增 " + p.added;
         const icon = portraitStageIcon[stage] || "i-download";
         $("#portraitIconUse").setAttribute("href", "#" + icon);
         $("#portraitMiniIconUse").setAttribute("href", "#" + icon);
@@ -5169,6 +5179,10 @@
         try {
           let p = await api("portrait-progress");
           portraitRender(p);
+          if (portraitRunning(p.stage) && p.revision && p.revision !== lastPortraitRevision) {
+            lastPortraitRevision = p.revision;
+            schedulePortraitRefresh();
+          }
           if (portraitRunning(p.stage)) {
             if (!portraitTimer) portraitTimer = setInterval(portraitPoll, 500);
           } else if (portraitTimer) {
@@ -5176,6 +5190,7 @@
             portraitTimer = null;
           }
           if (p.stage === "done") {
+            lastPortraitRevision = null;
             portraitActive = false;
             clearTimeout(portraitDoneTimer);
             try {
@@ -5235,6 +5250,10 @@
         try {
           let p = await api("portrait-progress");
           portraitRender(p);
+          if (portraitRunning(p.stage) && p.revision && p.revision !== lastPortraitRevision) {
+            lastPortraitRevision = p.revision;
+            schedulePortraitRefresh();
+          }
           if (portraitRunning(p.stage)) {
             portraitStartPolling();
             $("#portraitMini").classList.remove("hidden");
