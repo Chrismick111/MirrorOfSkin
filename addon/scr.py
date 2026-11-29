@@ -110,13 +110,18 @@ DATA_ROOT = pathlib.Path(_DATA_MODULE.prepare(ROOT))
 
 
 def log(message):
+    # 常规信息只写入 native.log；启动器终端只显示 warn() 的异常，避免刷屏。
+    with (DATA_ROOT / 'native.log').open('a', encoding='utf8') as f:
+        f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + str(message) + '\n')
+
+
+def warn(message):
+    log(message)
     try:
         import warphook
         warphook.log(str(message), prefix='[' + str(NAME) + ']')
     except Exception:
         pass
-    with (DATA_ROOT / 'native.log').open('a', encoding='utf8') as f:
-        f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + str(message) + '\n')
 
 
 def addon_settings():
@@ -152,7 +157,7 @@ def report(session, previous):
     key = (state, error, hits, message)
     if key == previous:
         return previous
-    log('native hook state=%d error=%d(%s) hits=%d message=%r'
+    log('原生钩子状态=%d 错误=%d(%s) 命中=%d 消息=%r'
         % (state, error, ERRORS.get(error, 'unknown'), hits, message))
     return key
 
@@ -201,7 +206,7 @@ def load_user_json(name, default):
     except FileNotFoundError:
         return default
     except (OSError, ValueError) as exc:
-        log('读取用户配置失败，使用默认值: ' + name + ' (' + str(exc) + ')')
+        warn('读取用户配置失败，使用默认值: ' + name + ' (' + str(exc) + ')')
         return default
 
 
@@ -621,7 +626,7 @@ def worker():
                 pid, pid_misses = _confirmed_pid(warphook.find_game_pid(), current, pid_misses)
                 if pid != current:
                     if session:
-                        log('game process ended, closing shared section')
+                        log('游戏进程结束；正在关闭共享段')
                         session.close()
                     if load_guard:
                         compat.release_process(load_guard); load_guard = None
@@ -634,7 +639,7 @@ def worker():
                 if not pid:
                     continue
                 if session is not None and getattr(session, 'closed', False):
-                    log('shared section closed; rebuilding injection link')
+                    log('共享段已关闭；正在重建注入链接')
                     session = None; attempted = None; pid_misses = 0
                     continue
                 if session:
@@ -650,7 +655,7 @@ def worker():
                             flag.value = desired
                         del flag
                     except (ValueError, OSError):
-                        log('shared section lost; rebuilding injection link')
+                        log('共享段丢失；正在重建注入链接')
                         try:
                             session.close()
                         except (ValueError, OSError):
@@ -674,7 +679,7 @@ def worker():
                         published_at = time.monotonic()
                         publish_retries = 0
                         applied_warned = False
-                        log('Probability update published revision=%d rows=%d' % (revision, rows))
+                        log('概率更新已发布 版本=%d 行数=%d' % (revision, rows))
                     applied = struct.unpack_from('<I', session, OFF_TUNABLE + 12)[0]
                     now = time.monotonic()
                     if revision and applied != revision:
@@ -686,10 +691,10 @@ def worker():
                             struct.pack_into('<I', session, OFF_TUNABLE + 8, revision)
                             publish_retries += 1
                             published_at = now
-                            log('Native did not confirm revision=%d; republishing revision=%d'
+                            warn('原生端未确认版本=%d；重新发布版本=%d'
                                 % (previous_revision, revision))
                         elif now - published_at >= 5 and not applied_warned:
-                            log('Native still reports applied=%d for revision=%d; keeping last valid pool'
+                            warn('原生端仍报告版本=%d 已应用=%d；保留上一次有效池'
                                 % (applied, revision))
                             applied_warned = True
                     else:
@@ -763,7 +768,7 @@ def worker():
                     spec = importlib.util.spec_from_file_location('_sinners_auto_discovery', ROOT / 'auto_discovery.py')
                     auto_module = importlib.util.module_from_spec(spec); spec.loader.exec_module(auto_module)
                     discovery = auto_module.Discovery(DATA_ROOT, pathlib.Path(mods['gameassembly.dll'].path).parent, pid, nonce, log, VERSION)
-                    log('Native pool snapshot rows='+str(prepare_native_pools()))
+                    log('原生池快照 行数='+str(prepare_native_pools()))
                     pool_stamp = prepare_native_pools.source_stamp
                     published_config = prepare_native_pools.config_revision
                     previous_revision = struct.unpack_from('<I', session, OFF_TUNABLE + 8)[0]
@@ -771,7 +776,7 @@ def worker():
                     struct.pack_into('<I', session, OFF_TUNABLE + 8, revision)
                     published_at = time.monotonic(); publish_retries = 0; applied_warned = False
                     attempted = pid
-                    log('Attached existing native session in %d; republished revision=%d' % (pid, revision))
+                    log('已附加到进程 %d 的既有原生会话；重新发布版本=%d' % (pid, revision))
                     previous = report(session, None)
                     continue
                 session = mmap.mmap(-1, SIZE,
@@ -793,7 +798,7 @@ def worker():
                     if len(alias) >= 64:
                         raise RuntimeError('Invalid export alias')
                     session[32 + index * 64:32 + (index + 1) * 64] = alias.ljust(64, b'\0')
-                log("Native pool snapshot rows="+str(prepare_native_pools()))
+                log("原生池快照 行数="+str(prepare_native_pools()))
                 prepare_fx_for_injection(ROOT, pathlib.Path(mods['gameassembly.dll'].path).parent, log, STOP.is_set)
                 pool_stamp = prepare_native_pools.source_stamp
                 published_config = prepare_native_pools.config_revision
@@ -803,7 +808,7 @@ def worker():
                 applied_warned = False
                 inject_if_running(STOP, inject, pid, mods)
                 attempted = pid
-                log(f'Native DLL loaded in {pid}')
+                log(f'原生 DLL 已加载到进程 {pid}')
                 previous = report(session, None)
             except Exception as exc:
                 if load_guard and attempted != pid:
@@ -940,7 +945,7 @@ def _start_workbench_server():
         match = re.search(r'http://127\.0\.0\.1:\d{1,5}/[A-Za-z0-9_-]+/', result.stdout or '')
         if match:
             return match.group(0)
-        log('workbench server start produced no URL: ' + ((result.stdout or '') + (result.stderr or ''))[:300])
+        warn('工作台服务启动未返回地址：' + ((result.stdout or '') + (result.stderr or ''))[:300])
     except subprocess.TimeoutExpired:
         # The PowerShell wrapper can outlive the detached server on slow disks.
         # The server writes its URL before the wrapper exits, so use that state.
@@ -957,7 +962,7 @@ def _start_workbench_server():
             pass
         log('workbench server start wrapper timed out before a URL was ready')
     except Exception:
-        log('workbench server start failed: ' + traceback.format_exc())
+        warn('工作台服务启动失败：' + traceback.format_exc())
     return None
 
 
@@ -1040,7 +1045,7 @@ def _install_workbench_webview():
     try:
         import webview
     except Exception:
-        log('pywebview unavailable; workbench falls back to launcher window')
+        warn('pywebview 不可用；工作台回退到启动器窗口')
         return False
     original = getattr(webview, 'start', None)
     if not callable(original):
@@ -1085,9 +1090,9 @@ def _install_workbench_webview():
                         _WORKBENCH_WINDOW.events.closing += _closing
                     except Exception:
                         pass
-                    log('workbench pywebview window registered')
+                    log('工作台 pywebview 窗口已注册')
         except Exception:
-            log('workbench pywebview window failed: ' + traceback.format_exc())
+            warn('工作台 pywebview 窗口失败：' + traceback.format_exc())
         return original(*args, **kwargs)
 
     start._mos_workbench_wrapped = True
@@ -1105,7 +1110,7 @@ def open_workbench(*unused):
     global _WORKBENCH_URL
     _WORKBENCH_URL = _start_workbench_server()
     if not _WORKBENCH_URL:
-        log('workbench server unavailable; not opening a browser window')
+        warn('工作台服务不可用; not opening a browser window')
         return
     log('workbench server: ' + _WORKBENCH_URL)
     if _install_workbench_webview():
@@ -1127,7 +1132,7 @@ try:
         if not _WORKBENCH_URL:
             _WORKBENCH_URL = _start_workbench_server()
             if not _WORKBENCH_URL:
-                log('workbench server unavailable; retry after restarting the launcher')
+                warn('工作台服务不可用; retry after restarting the launcher')
                 return
             log('workbench server: ' + _WORKBENCH_URL)
             _install_workbench_webview()
@@ -1144,24 +1149,24 @@ try:
         refresh=getattr(MANAGER,'_refresh_tray_menu',None)
         if callable(refresh):refresh()
 except Exception:
-    log('tray registration failed: '+traceback.format_exc())
+    warn('托盘注册失败：'+traceback.format_exc())
 try:
     import importlib.util as _diag_import
     _spec = _diag_import.spec_from_file_location('_sinners_diagnostic', ROOT / 'diagnostic_log.py')
     _diag = _diag_import.module_from_spec(_spec); _spec.loader.exec_module(_diag)
     _diagnostic_logger = _diag.start(DATA_ROOT, STOP)
 except Exception:
-    log('diagnostic logger failed: '+traceback.format_exc())
-log('Sinners Native host loaded; protocol '+str(VERSION))
+    warn('诊断日志启动失败：'+traceback.format_exc())
+log('罪人原生宿主已加载；协议 '+str(VERSION))
 
 try:
     if addon_settings().get('是否自动打开调整面板', True):
         threading.Thread(target=open_workbench, name='SinnersWorkbenchOpen', daemon=True).start()
-        log('workbench opening in background')
+        log('工作台正在后台打开')
     else:
         log('自动打开调整面板已关闭；可从启动器托盘打开调整菜单')
 except Exception:
-    log('workbench open failed: '+traceback.format_exc())
+    warn('工作台打开失败：'+traceback.format_exc())
 _registry = getattr(MANAGER, '_sinners_warp_workers', None)
 if _registry is None:
     _registry = {}; setattr(MANAGER, '_sinners_warp_workers', _registry)

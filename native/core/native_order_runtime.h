@@ -64,7 +64,7 @@ static int native_order_index(Unit *u,void *action,int coin,int donorCount,int *
   uintptr_t length=*(uintptr_t *)((char *)items+24);if(length<(unsigned)count){ui_unroot(root);return 0;}
   memcpy(cache->values,(char *)items+32,(size_t)count*sizeof(int));ui_unroot(root);
   cache->action=action;cache->viewer=viewer;cache->serial=obs->serial;cache->donorCount=donorCount;cache->count=count;
-  char line[192];snprintf(line,sizeof(line),"native order policy=base allCoin=%d startIndex=%d donorCount=%d sourceOverride=%d",obs->allCoin,obs->startIndex,donorCount,obs->motionCount);bootlog(line);
+  char line[192];snprintf(line,sizeof(line),"原生顺序 策略=base 全币=%d 起始序号=%d 借用数=%d 来源覆盖=%d",obs->allCoin,obs->startIndex,donorCount,obs->motionCount);bootlog(line);
  }
  if(coin>=cache->count)return 0;
  return native_order_value(cache->values,cache->count,coin,index);

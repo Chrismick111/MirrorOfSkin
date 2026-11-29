@@ -111,10 +111,10 @@ static void set_appearance_blood_disabled(void *blood,uint8_t value){
  void *args[]={&value};
  static int reportedSuccess,reportedFailure;
  if(call_exc(m_setDisableBlood,blood,args)){
-  if(value&&!reportedSuccess){reportedSuccess=1;bootlog("character blood: battle appearance suppression applied");}
+  if(value&&!reportedSuccess){reportedSuccess=1;bootlog("角色血液：已应用战斗外观抑制");}
  }else if(!reportedFailure){
   reportedFailure=1;
-  bootlog("character blood: SetDisableBlood invocation failed");
+  bootlog("角色血液：SetDisableBlood 调用失败");
  }
 }
 

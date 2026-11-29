@@ -43,7 +43,7 @@ static int motion_capture(void *self,int detail,uint8_t a1,int index,uint8_t a3,
  if(!u||u->dead||u->switching||u->preserveSpecial||introUnit==u||u->coinDefense||g_presentationGate)return 0;
  if(!sr_attack_detail(detail,u->coinKnown,u->coinMotion,0,0)||u->wanted<0)return 0;
  int k=skin_index(u,u->wanted);if(k<0)return 0; /* User can play before warmup; never freeze waiting for an asset. */
- char diagnostic[160];snprintf(diagnostic,sizeof(diagnostic),"coin metadata sinner=%lu coin=%d coinType=%s sourceDetail=%d sourceIndex=%d",(unsigned long)u->sinner,u->wantedSourceCoin,diagnostic_coin_type(u),detail,index);bootlog(diagnostic);
+ char diagnostic[160];snprintf(diagnostic,sizeof(diagnostic),"币元数据 罪人=%lu 币=%d 类型=%s 源组=%d 源片段=%d",(unsigned long)u->sinner,u->wantedSourceCoin,diagnostic_coin_type(u),detail,index);bootlog(diagnostic);
  PendingMotion m={0};m.source=self;m.detail=detail;m.index=index;m.a1=a1;m.a3=a3;m.a5=a5;m.callback=callback;m.method=mi;
  m.row=u->wanted;m.coin=u->wantedSourceCoin;m.tier=u->coinTier;m.last=u->coinLast;m.action=rfield(u->view,"_currentActionLog");
  m.viewer=u->observedViewer;
@@ -77,7 +77,7 @@ static int motion_capture(void *self,int detail,uint8_t a1,int index,uint8_t a3,
    motion_release(old);*old=m;u->wanted=-1;return 1;
   }
  }
- if(u->motionCount==SR_MOTION_QUEUE){motion_release(&m);bootlog("coin dispatch queue full; forwarding original motion");return 0;}
+ if(u->motionCount==SR_MOTION_QUEUE){motion_release(&m);bootlog("币分发队列已满；转发原始动作");return 0;}
  u->motions[u->motionCount++]=m;u->wanted=-1;return 1;
 }
 static void motion_dispatch(Unit *u,int original_only){
@@ -103,7 +103,7 @@ static void motion_dispatch(Unit *u,int original_only){
   }
  }
  if(target==m.source&&slot>=0&&current!=u->skins[slot].app){
-  char why[320];snprintf(why,sizeof(why),"coin handoff rejected sinner=%lu coin=%d camera=%d currentMask=%d baseMask=%d endEvidence=%d generation=%u:%u sameAction=%d deliveredCoin=%d slot=%d originalOnly=%d",(unsigned long)u->sinner,m.coin,g_presentationGate,currentMask,baseMask,u->endedApp==current,u->endedGeneration,u->playbackGeneration,u->deliveredAction==m.action,u->deliveredCoin,slot,original_only);bootlog(why);
+  char why[320];snprintf(why,sizeof(why),"币交接被拒绝 罪人=%lu 币=%d 镜头=%d 当前掩码=%d 基准掩码=%d 结束证据=%d 代际=%u:%u 同动作=%d 已交付币=%d 槽位=%d 仅原始=%d",(unsigned long)u->sinner,m.coin,g_presentationGate,currentMask,baseMask,u->endedApp==current,u->endedGeneration,u->playbackGeneration,u->deliveredAction==m.action,u->deliveredCoin,slot,original_only);bootlog(why);
  }
  /* During a handoff veto the currently displayed donor owns the visual. */
  Skin *shownDonor=skin_for_app(u,current);
@@ -128,7 +128,7 @@ static void motion_dispatch(Unit *u,int original_only){
    if(paired>=0)index=counterpart_part(u,playing,m.action,m.coin,m.detail,playing->motionCounts[paired],m.index,m.last);
    else if(!native_order_index(u,m.action,m.coin,playing->motionCounts[detail],&index)){
     index=sr_playback_index(index,playing->motionCounts[detail],m.last);
-    static DWORD lastFallback;DWORD now=GetTickCount();if(now-lastFallback>5000){lastFallback=now;bootlog("native order unavailable; legacy index fallback");}
+    static DWORD lastFallback;DWORD now=GetTickCount();if(now-lastFallback>5000){lastFallback=now;bootlog("原生顺序不可用；回退到旧版序号");}
    }
   }
  }
@@ -151,7 +151,7 @@ static void motion_dispatch(Unit *u,int original_only){
   u->deliveredAction=m.action;u->deliveredApp=target;u->deliveredCoin=m.coin;u->deliveredValid=1;
   if(changed)InterlockedIncrement(&g_switches);
   void *visible=rfield(u->view,"_curAppearance");Skin *shown=skin_for_app(u,visible);
-  char line[480];snprintf(line,sizeof(line),"coin play sinner=%lu coin=%d selected=%.63s receiver=%.63s shown=%.63s changed=%d original=%d detail=%d index=%d endReturned=%d camera=%d currentMask=%d baseMask=%d",(unsigned long)u->sinner,m.coin,m.row>=0&&(uint32_t)m.row<g_rowCount?g_rows[m.row].identity:"unknown",playing?g_rows[playing->row].identity:u->baseName,shown?g_rows[shown->row].identity:visible==u->baseApp?u->baseName:"native_special",changed,target==m.source,detail,index,m.endReturned,g_presentationGate,currentMask,baseMask);bootlog(line);
+  char line[480];snprintf(line,sizeof(line),"币播放 罪人=%lu 币=%d 已选=%.63s 接收=%.63s 显示=%.63s 已切换=%d 原始=%d 组=%d 片段=%d 结束返回=%d 镜头=%d 当前掩码=%d 基准掩码=%d",(unsigned long)u->sinner,m.coin,m.row>=0&&(uint32_t)m.row<g_rowCount?g_rows[m.row].identity:"unknown",playing?g_rows[playing->row].identity:u->baseName,shown?g_rows[shown->row].identity:visible==u->baseApp?u->baseName:"native_special",changed,target==m.source,detail,index,m.endReturned,g_presentationGate,currentMask,baseMask);bootlog(line);
  }
  motion_release(&m);
 }

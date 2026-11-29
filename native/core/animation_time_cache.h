@@ -35,7 +35,7 @@ static TimeRecord *time_record(void *app,const char *look){
  if(f!=INVALID_HANDLE_VALUE){int ok=GetFileSize(f,NULL)==sizeof(*r)&&ReadFile(f,r,sizeof(*r),&got,NULL)&&got==sizeof(*r);CloseHandle(f);
   if(ok&&r->magic==0x31435441&&!memcmp(r->look,look,strlen(look)+1)){
    int valid=1;for(int d=0;d<128;d++)for(int c=0;c<TC_COINS;c++)if(!isfinite(r->seconds[d][c])||r->seconds[d][c]<0||r->seconds[d][c]>600)valid=0;
-   if(valid){time_scan_missing(r,app);archive_fill_missing(r,app);g_archiveFilled[g_timeCount]=app!=NULL;g_timeRecords[g_timeCount++]=r;bootlog("animation cache hit; timeline scan skipped");return r;}
+   if(valid){time_scan_missing(r,app);archive_fill_missing(r,app);g_archiveFilled[g_timeCount]=app!=NULL;g_timeRecords[g_timeCount++]=r;bootlog("动画时长缓存命中；跳过时间轴扫描");return r;}
   }
  }
  if(!app){HeapFree(GetProcessHeap(),0,r);return NULL;}
@@ -51,10 +51,10 @@ static TimeRecord *time_record(void *app,const char *look){
    if(isfinite(value)&&value>0&&value<=600){r->seconds[detail][j]=value;valid++;}
   }
  }
- if(!valid){int supplemented=archive_fill_missing(r,app);if(!supplemented){HeapFree(GetProcessHeap(),0,r);return NULL;}g_archiveFilled[g_timeCount]=1;g_timeRecords[g_timeCount++]=r;bootlog("animation cache supplied by validated archive references");return r;}
+ if(!valid){int supplemented=archive_fill_missing(r,app);if(!supplemented){HeapFree(GetProcessHeap(),0,r);return NULL;}g_archiveFilled[g_timeCount]=1;g_timeRecords[g_timeCount++]=r;bootlog("动画时长缓存已由校验过的档案引用补齐");return r;}
  _snwprintf(temp,32768,L"%ls.tmp",path);f=CreateFileW(temp,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,0,NULL);
  if(f!=INVALID_HANDLE_VALUE){DWORD written;int ok=WriteFile(f,r,sizeof(*r),&written,NULL)&&written==sizeof(*r);CloseHandle(f);if(ok)MoveFileExW(temp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);}
- archive_fill_missing(r,app);g_archiveFilled[g_timeCount]=1;g_timeRecords[g_timeCount++]=r;char line[160];snprintf(line,sizeof(line),"animation cache scanned look=%.95s timelines=%d",look,valid);bootlog(line);return r;
+ archive_fill_missing(r,app);g_archiveFilled[g_timeCount]=1;g_timeRecords[g_timeCount++]=r;char line[160];snprintf(line,sizeof(line),"动画时长缓存已扫描 外观=%.95s 时间轴=%d",look,valid);bootlog(line);return r;
 }
 static double cached_time_ratio(Unit *u,Skin *skin,int detail,int mapped,int source,int donor){
  if(!u||!skin||detail<0||detail>=128||mapped<0||mapped>=128||source<0||source>=TC_COINS||donor<0||donor>=TC_COINS)return 0;

@@ -120,13 +120,18 @@ DATA_ROOT = pathlib.Path(_DATA_MODULE.prepare(ROOT))
 
 
 def log(message):
+    # 常规信息只写入 native.log；启动器终端只显示 warn() 的异常，避免刷屏。
+    with (DATA_ROOT / 'native.log').open('a', encoding='utf8') as f:
+        f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + str(message) + '\n')
+
+
+def warn(message):
+    log(message)
     try:
         import warphook
         warphook.log(str(message), prefix='[' + str(NAME) + ']')
     except Exception:
         pass
-    with (DATA_ROOT / 'native.log').open('a', encoding='utf8') as f:
-        f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + str(message) + '\n')
 
 
 def addon_settings():
@@ -162,7 +167,7 @@ def report(session, previous):
     key = (state, error, hits, message)
     if key == previous:
         return previous
-    log('native hook state=%d error=%d(%s) hits=%d message=%r'
+    log('原生钩子状态=%d 错误=%d(%s) 命中=%d 消息=%r'
         % (state, error, ERRORS.get(error, 'unknown'), hits, message))
     return key
 
@@ -206,7 +211,7 @@ def sync_feature_settings():
     try:
         _FEATURE_MODULE.load(DATA_ROOT, ROOT, log)
     except Exception as error:
-        log('feature settings unavailable: ' + str(error))
+        warn('功能设置不可用：' + str(error))
 
 
 def load_user_json(name, default):
@@ -219,7 +224,7 @@ def load_user_json(name, default):
     except FileNotFoundError:
         return default
     except (OSError, ValueError) as exc:
-        log('读取用户配置失败，使用默认值: ' + name + ' (' + str(exc) + ')')
+        warn('读取用户配置失败，使用默认值: ' + name + ' (' + str(exc) + ')')
         return default
 
 
@@ -394,7 +399,7 @@ def prepare_native_pools():
             try:
                 _pool_workbench_module('voice_binding').reconcile_locked(DATA_ROOT, _pool_workbench_module('bank_evidence'))
             except (OSError, ValueError, KeyError) as error:
-                log('Voice binding refresh failed: '+str(error))
+                warn('语音绑定刷新失败：'+str(error))
             prepare_native_pools.story_ready = True
         source_stamp = probability_stamp()
         rows = _prepare_native_pools_unlocked()
@@ -528,9 +533,9 @@ def _prepare_native_pools_unlocked():
             continue
         fallback = default_entries(sinner)
         if not fallback:
-            log('Active ruleset %s for sinner=%s resolved 0 rows and no default candidates exist; native pool will be empty for this unit' % (source, key))
+            warn('规则集 %s 对罪人=%s 解析出 0 条且没有默认候选；该单位的原生池将为空' % (source, key))
             continue
-        log('Active ruleset %s for sinner=%s resolved 0 rows; falling back to %s default candidates' % (source, key, len(fallback)))
+        warn('规则集 %s 对罪人=%s 解析出 0 条；已回退到 %s 个默认候选' % (source, key, len(fallback)))
         for row in _resolve_rows(fallback, base, catalog):
             row['sinner'] = sinner
             row_key = _pool_row_key(sinner, row)
@@ -546,7 +551,7 @@ def _prepare_native_pools_unlocked():
                        and (state['global'] or state['active'].get(str(sinner), 'none') != 'none')]
     collapsed = [sinner for sinner in enabled_sinners if active_counts.get(sinner, 0) == 1]
     if len(collapsed) >= 2:
-        log('Candidate pool collapsed to a single identity for sinners=%s; repeated animations are expected'
+        log('罪人 %s 的候选池只剩单一外观；重复播放动画属于预期行为'
             % ','.join(str(sinner) for sinner in collapsed))
 
     # The first eligible occurrence wins; inactive rows follow in catalog order.
@@ -693,7 +698,7 @@ def worker():
                 if pid != current:
                     _workbench_game_changed(pid)
                     if session:
-                        log('game process ended, closing shared section')
+                        log('游戏进程结束；正在关闭共享段')
                         session.close()
                     if load_guard:
                         compat.release_process(load_guard); load_guard = None
@@ -706,7 +711,7 @@ def worker():
                 if not pid:
                     continue
                 if session is not None and getattr(session, 'closed', False):
-                    log('shared section closed; rebuilding injection link')
+                    log('共享段已关闭；正在重建注入链接')
                     session = None; attempted = None; pid_misses = 0
                     continue
                 if session:
@@ -722,7 +727,7 @@ def worker():
                             flag.value = desired
                         del flag
                     except (ValueError, OSError):
-                        log('shared section lost; rebuilding injection link')
+                        log('共享段丢失；正在重建注入链接')
                         try:
                             session.close()
                         except (ValueError, OSError):
@@ -746,7 +751,7 @@ def worker():
                         published_at = time.monotonic()
                         publish_retries = 0
                         applied_warned = False
-                        log('Probability update published revision=%d rows=%d' % (revision, rows))
+                        log('概率更新已发布 版本=%d 行数=%d' % (revision, rows))
                     applied = struct.unpack_from('<I', session, OFF_TUNABLE + 12)[0]
                     now = time.monotonic()
                     if revision and applied != revision:
@@ -758,10 +763,10 @@ def worker():
                             struct.pack_into('<I', session, OFF_TUNABLE + 8, revision)
                             publish_retries += 1
                             published_at = now
-                            log('Native did not confirm revision=%d; republishing revision=%d'
+                            warn('原生端未确认版本=%d；重新发布版本=%d'
                                 % (previous_revision, revision))
                         elif now - published_at >= 5 and not applied_warned:
-                            log('Native still reports applied=%d for revision=%d; keeping last valid pool'
+                            warn('原生端仍报告版本=%d 已应用=%d；保留上一次有效池'
                                 % (applied, revision))
                             applied_warned = True
                     else:
@@ -838,7 +843,7 @@ def worker():
                     spec = importlib.util.spec_from_file_location('_sinners_auto_discovery', ROOT / 'auto_discovery.py')
                     auto_module = importlib.util.module_from_spec(spec); spec.loader.exec_module(auto_module)
                     discovery = auto_module.Discovery(DATA_ROOT, pathlib.Path(mods['gameassembly.dll'].path).parent, pid, nonce, log, VERSION)
-                    log('Native pool snapshot rows='+str(prepare_native_pools()))
+                    log('原生池快照 行数='+str(prepare_native_pools()))
                     pool_stamp = prepare_native_pools.source_stamp
                     published_config = prepare_native_pools.config_revision
                     previous_revision = struct.unpack_from('<I', session, OFF_TUNABLE + 8)[0]
@@ -846,7 +851,7 @@ def worker():
                     struct.pack_into('<I', session, OFF_TUNABLE + 8, revision)
                     published_at = time.monotonic(); publish_retries = 0; applied_warned = False
                     attempted = pid
-                    log('Attached existing native session in %d; republished revision=%d' % (pid, revision))
+                    log('已附加到进程 %d 的既有原生会话；重新发布版本=%d' % (pid, revision))
                     previous = report(session, None)
                     continue
                 session = mmap.mmap(-1, SIZE,
@@ -868,7 +873,7 @@ def worker():
                     if len(alias) >= 64:
                         raise RuntimeError('Invalid export alias')
                     session[32 + index * 64:32 + (index + 1) * 64] = alias.ljust(64, b'\0')
-                log("Native pool snapshot rows="+str(prepare_native_pools()))
+                log("原生池快照 行数="+str(prepare_native_pools()))
                 prepare_fx_for_injection(ROOT, pathlib.Path(mods['gameassembly.dll'].path).parent, log, STOP.is_set)
                 pool_stamp = prepare_native_pools.source_stamp
                 published_config = prepare_native_pools.config_revision
@@ -878,7 +883,7 @@ def worker():
                 applied_warned = False
                 inject_if_running(STOP, inject, pid, mods)
                 attempted = pid
-                log(f'Native DLL loaded in {pid}')
+                log(f'原生 DLL 已加载到进程 {pid}')
                 previous = report(session, None)
             except Exception as exc:
                 if load_guard and attempted != pid:
@@ -986,7 +991,7 @@ def _auto_open_panel_for_game(pid):
         if not addon_settings().get('是否自动打开调整面板', True):
             return
     except Exception:
-        log('panel setting read failed: ' + traceback.format_exc())
+        warn('面板设置读取失败：' + traceback.format_exc())
         return
     marker = getattr(MANAGER, '_sinners_autopanel_pid', None)
     if marker == pid:
@@ -994,9 +999,9 @@ def _auto_open_panel_for_game(pid):
     MANAGER._sinners_autopanel_pid = pid
     try:
         threading.Thread(target=open_workbench, name='SinnersWorkbenchOpen', daemon=True).start()
-        log('workbench opening in background')
+        log('工作台正在后台打开')
     except Exception:
-        log('workbench open failed: ' + traceback.format_exc())
+        warn('工作台打开失败：' + traceback.format_exc())
 
 
 def _workbench_game_changed(pid):
@@ -1062,9 +1067,9 @@ def _start_workbench_server(game_pid):
         if wrapper.returncode == 0 and match:
             return match.group(0)
         if not STOP.is_set():
-            log('workbench server start produced no URL: ' + message[:300])
+            warn('工作台服务启动未返回地址：' + message[:300])
     except (OSError, subprocess.TimeoutExpired):
-        log('workbench server start failed: ' + traceback.format_exc())
+        warn('工作台服务启动失败：' + traceback.format_exc())
     # A wrapper may exit after binding the host but before printing its URL.
     try:
         state = json.loads((DATA_ROOT / 'workbench-instance.json').read_text(encoding='utf-8-sig'))
@@ -1153,7 +1158,7 @@ def _install_workbench_webview():
     try:
         import webview
     except Exception:
-        log('pywebview unavailable; workbench falls back to launcher window')
+        warn('pywebview 不可用；工作台回退到启动器窗口')
         return False
     original = getattr(webview, 'start', None)
     if not callable(original):
@@ -1196,9 +1201,9 @@ def _install_workbench_webview():
                         _WORKBENCH_WINDOW.events.closing += _closing
                     except Exception:
                         pass
-                    log('workbench pywebview window registered')
+                    log('工作台 pywebview 窗口已注册')
         except Exception:
-            log('workbench pywebview window failed: ' + traceback.format_exc())
+            warn('工作台 pywebview 窗口失败：' + traceback.format_exc())
         return original(*args, **kwargs)
 
     start._mos_workbench_original = original
@@ -1225,7 +1230,7 @@ def open_workbench(*unused, from_menu=False):
             _PANEL_EPOCH = epoch
             _WORKBENCH_URL = _start_workbench_server(game_pid)
         if not _WORKBENCH_URL:
-            log('workbench server unavailable')
+            warn('工作台服务不可用')
             return
         if STOP.is_set() or _PANEL_EPOCH != _GAME_STATE[0]:
             _release_workbench()
@@ -1256,7 +1261,7 @@ if callable(_register_run):
     try:
         _register_run(NAME, open_panel, '打开设置面板')
     except Exception:
-        log('run entry registration failed: ' + traceback.format_exc())
+        warn('运行入口注册失败：' + traceback.format_exc())
 
 
 _registry = getattr(MANAGER, '_sinners_warp_workers', None)
@@ -1293,15 +1298,15 @@ try:
         refresh=getattr(MANAGER,'_refresh_tray_menu',None)
         if callable(refresh):refresh()
 except Exception:
-    log('tray registration failed: '+traceback.format_exc())
+    warn('托盘注册失败：'+traceback.format_exc())
 try:
     import importlib.util as _diag_import
     _spec = _diag_import.spec_from_file_location('_sinners_diagnostic', ROOT / 'diagnostic_log.py')
     _diag = _diag_import.module_from_spec(_spec); _spec.loader.exec_module(_diag)
     _diagnostic_logger = _diag.start(DATA_ROOT, STOP)
 except Exception:
-    log('diagnostic logger failed: '+traceback.format_exc())
-log('Sinners Native host loaded; protocol '+str(VERSION))
+    warn('诊断日志启动失败：'+traceback.format_exc())
+log('罪人原生宿主已加载；协议 '+str(VERSION))
 
 # The panel is opened once when a new game process is detected. Plugin reload
 # no longer reopens it; the launcher run entry (▶ button) can open it manually.

@@ -216,7 +216,7 @@ static void sprite_log_methods(void *game,void *core){
   void *method=klass?find_method(klass,rows[i].method,rows[i].argc):NULL;
   uintptr_t ptr=method?(uintptr_t)*(void **)method:0;HMODULE module=NULL;
   int in_game=ptr&&GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,(LPCWSTR)ptr,&module)&&module==(HMODULE)base;
-  char line[256];snprintf(line,sizeof(line),"sprite method class=%s method=%s argc=%d found=%d game_rva=%llx",rows[i].klass,rows[i].method,rows[i].argc,method!=NULL,(unsigned long long)(in_game?ptr-base:0));bootlog(line);
+  char line[256];snprintf(line,sizeof(line),"精灵方法 类=%s 方法=%s 参数=%d 已找到=%d 游戏偏移=%llx",rows[i].klass,rows[i].method,rows[i].argc,method!=NULL,(unsigned long long)(in_game?ptr-base:0));bootlog(line);
  }
 }
 /* Read method entry addresses only; never invoke any Timeline method. */
@@ -230,7 +230,7 @@ static void fx_log_method_rvas(void *image){
  for(unsigned i=0;i<sizeof(wanted)/sizeof(wanted[0]);i++){
   void *k=((void *(*)(void *,const char *,const char *))api[API_CLASS])(image,"UnityEngine.Timeline",wanted[i].klass);
   void *m=k?find_method(k,wanted[i].method,wanted[i].argc):NULL;uintptr_t p=m?(uintptr_t)*(void **)m:0;
-  char line[240];snprintf(line,sizeof(line),"fx method rva class=%s method=%s argc=%d found=%d rva=%llx",wanted[i].klass,wanted[i].method,wanted[i].argc,p&&base&&p>=base,(unsigned long long)(p&&base&&p>=base?p-base:0));bootlog(line);
+  char line[240];snprintf(line,sizeof(line),"特效方法偏移 类=%s 方法=%s 参数=%d 已找到=%d 偏移=%llx",wanted[i].klass,wanted[i].method,wanted[i].argc,p&&base&&p>=base,(unsigned long long)(p&&base&&p>=base?p-base:0));bootlog(line);
  }
 }
 static void *find_field_obj(void *obj,const char *name){
@@ -291,10 +291,10 @@ static int pool_read(HANDLE f,PoolRow *rows,uint32_t *count){
 static int pool_load(void){
  wchar_t path[32768];sr_data_path(g_self,path,32768,L"native_pools.bin");if(!path[0])return 0;
  HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,NULL,OPEN_EXISTING,0,NULL);
- if(f==INVALID_HANDLE_VALUE){bootlog("pool snapshot missing");return 0;}
+ if(f==INVALID_HANDLE_VALUE){bootlog("池快照缺失");return 0;}
  int ok=pool_read(f,g_rows,&g_rowCount);CloseHandle(f);
- if(!ok){bootlog("pool snapshot invalid");return 0;}
- char line[128];wsprintfA(line,"pool rows=%lu",(unsigned long)g_rowCount);bootlog(line);return 1;
+ if(!ok){bootlog("池快照无效");return 0;}
+ char line[128];wsprintfA(line,"pool rows= 池行数=%lu",(unsigned long)g_rowCount);bootlog(line);return 1;
 }
 
 static int random_double(double *out){
@@ -626,10 +626,10 @@ static void draw_rules_tick(void){
   unsigned n=rows[i][0]-101;if(n>=12||(seen&(1u<<n))||rows[i][1]>2||rows[i][2]>2||rows[i][3]>2){ok=0;break;}
   seen|=1u<<n;memcpy(next[n],rows[i]+1,12);
  }
- if(!ok){bootlog("workbench draw rules rejected; previous rules retained");stamp=attr.ftLastWriteTime;return;}
+ if(!ok){bootlog("工作台绘制规则被拒绝；保留原有规则");stamp=attr.ftLastWriteTime;return;}
  memcpy(drawModes,next,sizeof(next));stamp=attr.ftLastWriteTime;
  for(int i=0;i<SR_UNIT_MAX;i++)memset(g_units[i].drawState,0,sizeof(g_units[i].drawState));
- char line[160];snprintf(line,sizeof(line),"workbench draw rules applied revision=%lu:%lu; attack/clash/defense cycles reset",(unsigned long)stamp.dwHighDateTime,(unsigned long)stamp.dwLowDateTime);bootlog(line);
+ char line[160];snprintf(line,sizeof(line),"workbench draw rules applied revision= 工作台绘制规则已应用 版本=%lu:%lu；攻击/对抗/防御循环已重置",(unsigned long)stamp.dwHighDateTime,(unsigned long)stamp.dwLowDateTime);bootlog(line);
 }
 static uint32_t g_singleCandWarned;
 static int unit_draw(Unit *u,uint32_t action,double random){
@@ -645,7 +645,7 @@ static int unit_draw(Unit *u,uint32_t action,double random){
   int slot=(int)(u-g_units);
   if(slot>=0&&slot<32&&!(g_singleCandWarned&(1u<<slot))){
    g_singleCandWarned|=1u<<slot;
-   char line[192];snprintf(line,sizeof(line),"pool has a single candidate for sinner=%lu identity=%.63s; repeated animations are expected",(unsigned long)u->sinner,g_rows[ids[0]].identity);bootlog(line);
+   char line[192];snprintf(line,sizeof(line),"罪人=%lu 外观=%.63s 的候选池只有一个外观；重复播放动画属于预期行为",(unsigned long)u->sinner,g_rows[ids[0]].identity);bootlog(line);
   }
  }
  SrDrawState temporary={0};int result=sr_draw_mode(category>=0?&u->drawState[category]:&temporary,mode,ids,weights,count,random);
@@ -724,7 +724,7 @@ static void count_form_defense(Unit *u,const char *source){
  u->lastDefenseAction=action;
  u->defenseLatch=1;u->evaded=1;sr_form_evade(&u->formState);
  if(u->defenseDrawLatched){u->introPending=1;u->introRow=u->defensePickedRow;}
- if(u->stageSource[0]){char line[180];snprintf(line,sizeof(line),"form defense sinner=%lu group=%.63s count=%u via=%s",(unsigned long)u->sinner,u->stageSource,u->formState.evades,source);bootlog(line);}
+ if(u->stageSource[0]){char line[180];snprintf(line,sizeof(line),"形态防御 罪人=%lu 组=%.63s 数量=%u 来源=%s",(unsigned long)u->sinner,u->stageSource,u->formState.evades,source);bootlog(line);}
 }
 static void observe_defense(Unit *u,int detail){
  if(!u||u->switching||u->dead||cleanup_pending)return;
@@ -787,7 +787,7 @@ static void coin_info(Unit *u,Coin *coin){
 
 static int read_number(void *obj,const char *name,double *out){
   void *f=find_field_obj(obj,name);
-  if(!f){char line[96];wsprintfA(line,"timing: field %s missing",name);bootlog(line);return 0;}
+  if(!f){char line[96];wsprintfA(line,"时长：字段 %s 缺失",name);bootlog(line);return 0;}
   void *type=((void *(*)(void *))api[API_FIELD_TYPE])(f);
   char *tn=type?((char *(*)(void *))api[API_TYPE_NAME])(type):NULL;
   int ok=0;
@@ -801,7 +801,7 @@ static int read_number(void *obj,const char *name,double *out){
     }
   }
   if(tn)((void (*)(void *))api[API_FREE])(tn);
-  if(ok){char line[160];snprintf(line,sizeof(line),"timing %s=%.6g",name,*out);bootlog(line);}
+  if(ok){char line[160];snprintf(line,sizeof(line),"时长 %s=%.6g",name,*out);bootlog(line);}
   return ok&&isfinite(*out)&&*out>0;
 }
 
@@ -896,12 +896,12 @@ static void *private_story_metadata(Skin *skin){
  if(valid){
   unsigned char allowed[SR_MOTION_CACHE]={0};
   for(uint32_t i=0;i<h[2];i++)if(contracts[i].detail>=0&&contracts[i].detail<SR_MOTION_CACHE)allowed[contracts[i].detail]=1;
-  if(pinkyOptionalMissing){allowed[13]=0;bootlog("Pinky S7 duplicate resolved to unavailable motion; remaining contracts validated");}
+  if(pinkyOptionalMissing){allowed[13]=0;bootlog("Pinky S7 重复项已解析为不可用动作；其余契约校验通过");}
   sr_story_attack_mask(skin->motionCounts,allowed);
  }
  HeapFree(GetProcessHeap(),0,buffer);
- if(!valid){ui_unroot(resultRoot);bootlog("story metadata validation failed; original appearance retained");return NULL;}
- skin->storyTarget=result;skin->storyRoot=resultRoot;bootlog("private story metadata validated");return result;
+ if(!valid){ui_unroot(resultRoot);bootlog("剧情元数据校验失败；保留原始外观");return NULL;}
+ skin->storyTarget=result;skin->storyRoot=resultRoot;bootlog("私有剧情元数据校验通过");return result;
 }
 static int normalize_source_name(const char *id,char *name){
  if(!id||!name||strlen(id)!=5)return 0;
@@ -1000,7 +1000,7 @@ static void prepare_imported_body_bindings(Skin *skin){
    if(asset&&bind_imported_body_track(asset,director,anim,get,set))repairs++;
   }
  }
- char line[152];snprintf(line,sizeof(line),"imported body bindings look=%.63s repaired=%d",skin->look,repairs);bootlog(line);
+ char line[152];snprintf(line,sizeof(line),"导入身体绑定 外观=%.63s 已修复=%d",skin->look,repairs);bootlog(line);
 }
 static void play_imported_defense_state(Skin *skin,int detail){
  static const char *names[]={"Evade","Guard","Damaged"};
@@ -1039,10 +1039,10 @@ static void *skin_metadata(Unit *u,Skin *s){
     if(good&&sv&&string_ascii(sv,fullname,sizeof(fullname))&&normalize_source_name(u->baseName,fullname)){
      void *fallback=make_string(fullname);uintptr_t root=ui_root(fallback);void *fa[]={fallback};ok=1;
      source=call_obj(getter,g_metadataDB,fa,&ok);ui_unroot(root);
-     if(ok&&source){lstrcpynA(u->baseName,fullname,sizeof(u->baseName));bootlog("metadata: resolved source from native GameObject name");}
+     if(ok&&source){lstrcpynA(u->baseName,fullname,sizeof(u->baseName));bootlog("元数据：已从原生 GameObject 名称解析来源");}
     }
    }
-   if(!ok||!source){char line[160];wsprintfA(line,"metadata: source missing base=%.40s",u->baseName);bootlog(line);return NULL;}
+   if(!ok||!source){char line[160];wsprintfA(line,"元数据：来源缺失 基准=%.40s",u->baseName);bootlog(line);return NULL;}
   }
   void *target=NULL;
   if(skin_uses_private_metadata(s)){target=private_story_metadata(s);ok=target!=NULL;}
@@ -1050,7 +1050,7 @@ static void *skin_metadata(Unit *u,Skin *s){
    void *targetName=make_string(s->look);uintptr_t targetRoot=ui_root(targetName);
    void *targs[]={targetName};target=call_obj(getter,g_metadataDB,targs,&ok);ui_unroot(targetRoot);
   }
-  if(!ok||!target){char line[160];wsprintfA(line,"metadata: target missing look=%.40s",s->look);bootlog(line);return NULL;}
+  if(!ok||!target){char line[160];wsprintfA(line,"元数据：目标缺失 外观=%.40s",s->look);bootlog(line);return NULL;}
   void *container=ui_new(c_containerClass);
   if(!container)return NULL;
   uintptr_t root=ui_root(container);
@@ -1058,7 +1058,7 @@ static void *skin_metadata(Unit *u,Skin *s){
   /* For chapter pairs, native relative-speed evaluation compares the enemy
      clip with itself. The shared game metadata database stays untouched. */
   void *cargs[]={actor?target:source,target};
-  if(!call_exc(ctor,container,cargs)){bootlog("metadata: container ctor failed");ui_unroot(root);return NULL;}
+  if(!call_exc(ctor,container,cargs)){bootlog("元数据：容器构造失败");ui_unroot(root);return NULL;}
 
   ui_unroot(s->metaRoot);s->meta=container;s->metaRoot=root;s->chapterActor=actor;
   return container;
@@ -1119,7 +1119,7 @@ static int presentation_busy(void *app){
 }
 static void finish_presentation(void *app){
   if(!app)return;
-  if(!release_owned_appearance_camera(app))bootlog("appearance camera cleanup deferred; owner check failed");
+  if(!release_owned_appearance_camera(app))bootlog("外观相机清理已延后；所有者检查失败");
   if(m_cancelDelay)call_exc(m_cancelDelay,app,NULL);
   if(m_resetTimeline)call_exc(m_resetTimeline,app,NULL);
 }
@@ -1194,7 +1194,7 @@ static int native_retreat_state(Unit *u){
  char *name=ft?((char *(*)(void *))api[API_TYPE_NAME])(ft):NULL;
  int supported=name&&!strcmp(name,"CodeStage.AntiCheat.ObscuredTypes.ObscuredBool");
  if(name)((void (*)(void *))api[API_FREE])(name);
- if(!supported){if(!reported){bootlog("native retreat: unsupported field type");reported=1;}return -1;}
+ if(!supported){if(!reported){bootlog("原生撤退：不支持的字段类型");reported=1;}return -1;}
  void *boxed=((void *(*)(void *,void *))api[API_FIELD_VALUE])(field,state);if(!boxed)return -1;
  uintptr_t root=ui_root(boxed);if(!root)return -1;
  void *method=find_method(ui_class(boxed),"GetDecrypted",0);int result=-1;
@@ -1206,7 +1206,7 @@ static int native_retreat_state(Unit *u){
   if(tn)((void (*)(void *))api[API_FREE])(tn);
  }
  ui_unroot(root);
- if(!reported){bootlog(result>=0?"native retreat: state reader ready":"native retreat: state reader unavailable");reported=1;}
+ if(!reported){bootlog(result>=0?"原生撤退：状态读取器就绪":"原生撤退：状态读取器不可用");reported=1;}
  return result;
 }
 static void update_native_retreat(Unit *u){
@@ -1214,7 +1214,7 @@ static void update_native_retreat(Unit *u){
  u->retreated=state;
  if(state)u->retreatAt=GetTickCount();
  else {u->retreatAt=0;u->hiddenAppearance=NULL;u->idleRestoreFrames=0;}
- {char line[128];snprintf(line,sizeof(line),"native retreat sinner=%lu active=%d",(unsigned long)u->sinner,state);bootlog(line);}
+ {char line[128];snprintf(line,sizeof(line),"原生撤退 罪人=%lu 激活=%d",(unsigned long)u->sinner,state);bootlog(line);}
 }
 static void sync_visibility(Unit *u){
   if(!u||!u->view)return;
@@ -1259,7 +1259,7 @@ static void *unit_switch(Unit *u,Skin *skin){
   if(enabled_now()&&sr_visibility_suspended(u->hiddenAppearance,current))return NULL;
   if(!desired)return NULL;
   int hadMask=u->staticHidden;
-  if(skin&&!static_hide_renderers(u)){bootlog("donor switch skipped: could not mask source renderers");return NULL;}
+  if(skin&&!static_hide_renderers(u)){bootlog("跳过借用切换：无法遮罩来源渲染器");return NULL;}
   if(current==desired){if(skin){u->last=(int)(skin-u->skins);sync_donor_body(skin);}return desired;}
   /* A draw can replace the native appearance before the first periodic poll. */
   if(skin&&current&&!u->nativeValid)poll_paired_native(u);
@@ -1303,7 +1303,7 @@ static void retain_last_appearance(Unit *u){
      ((motion_busy_mask(current)&7)!=0),((motion_busy_mask(held->app)&7)!=0),repeated,&u->idleRestoreFrames)){
   static DWORD lastReport[SR_UNIT_MAX];int slot=(int)(u-g_units);DWORD now=GetTickCount();
   if(current!=held->app&&slot>=0&&slot<SR_UNIT_MAX&&(DWORD)(now-lastReport[slot])>=5000){
-   lastReport[slot]=now;char line[256];snprintf(line,sizeof(line),"idle blocked sinner=%lu atBase=%d viewer=%d camera=%d currentMask=%d donorMask=%d last=%d",(unsigned long)u->sinner,current==u->baseApp,u->viewerActive,g_presentationGate,motion_busy_mask(current),motion_busy_mask(held->app),u->last);bootlog(line);
+   lastReport[slot]=now;char line[256];snprintf(line,sizeof(line),"待机拦截 罪人=%lu 在基准=%d 观察者=%d 镜头=%d 当前掩码=%d 借用掩码=%d 尾币=%d",(unsigned long)u->sinner,current==u->baseApp,u->viewerActive,g_presentationGate,motion_busy_mask(current),motion_busy_mask(held->app),u->last);bootlog(line);
   }
   return;
  }
@@ -1314,7 +1314,7 @@ static void retain_last_appearance(Unit *u){
   sync_donor_body(held);
   g_motionDepth--;
   u->retainConsumed=1;u->retainedAction=action;u->retainedApp=held->app;u->idleRestoreFrames=0;
-  bootlog("last random appearance retained after viewer and both timelines ended");
+  bootlog("观察者与两条时间轴结束后保留最后一次随机外观");
  }
 }
 #include "animation_time_cache.h"
@@ -1378,7 +1378,7 @@ static void cache_native_motion_map(Skin *skin){
   int actual=-1;motion_count(skin->app,d,&actual);
   if(((actual>=7&&actual<=16)||(actual>=24&&actual<=34))&&skin->motionCounts[actual]>0){
    skin->nativeMotionDetail[d]=actual;
-   if(actual!=d){char line[192];snprintf(line,sizeof(line),"native motion mapping look=%.63s requested=%d resolved=%d",skin->look,d,actual);bootlog(line);}
+   if(actual!=d){char line[192];snprintf(line,sizeof(line),"原生动作映射 外观=%.63s 请求=%d 解析=%d",skin->look,d,actual);bootlog(line);}
   }
  }
 }
@@ -1405,7 +1405,7 @@ static void set_active_hook(void *go,uint8_t active,void *mi){
   void *current=rfield(u->view,"_curAppearance");
   void *previous=u->hiddenAppearance;
   sr_visibility_event(&u->hiddenAppearance,current,changed,active,0);
-  if(previous!=u->hiddenAppearance){char line[128];snprintf(line,sizeof(line),"native visibility sinner=%lu hidden=%d",(unsigned long)u->sinner,u->hiddenAppearance!=NULL);bootlog(line);}
+  if(previous!=u->hiddenAppearance){char line[128];snprintf(line,sizeof(line),"原生可见性 罪人=%lu 隐藏=%d",(unsigned long)u->sinner,u->hiddenAppearance!=NULL);bootlog(line);}
   if(!active&&changed==current&&changed==u->baseApp){Skin *held=held_appearance(u);if(held&&held->go)set_active(held->go,0);}
   break;
  }
@@ -1416,8 +1416,8 @@ static int g_retireAfter[SR_RETIRE_MAX];
 static int g_retireCount;
 
 static void retire_slot(void *go,void *handleBox,uintptr_t handleRoot){
-  if(g_retireCount==SR_RETIRE_MAX){bootlog("retire queue full; ownership retained rather than releasing early");return;}
-  if(go){void *args[]={go};if(!call_exc(m_destroyObject,NULL,args)){bootlog("Destroy failed; resource root retained");return;}}
+  if(g_retireCount==SR_RETIRE_MAX){bootlog("回收队列已满；保留所有权而非提前释放");return;}
+  if(go){void *args[]={go};if(!call_exc(m_destroyObject,NULL,args)){bootlog("销毁失败；保留资源根");return;}}
   g_retire[g_retireCount]=(Retire){NULL,handleBox,handleRoot};
   g_retireAfter[g_retireCount]=g_frame+2;g_retireCount++;
 }
@@ -1441,7 +1441,7 @@ static void collect_retire(void){
     if(g_frame<g_retireAfter[i])continue;
     if(g_retire[i].handleBox&&m_releaseGO){
       void *args[]={ui_unbox(g_retire[i].handleBox)};
-      if(!call_exc(m_releaseGO,NULL,args)){bootlog("retire Release failed; retaining root for retry");continue;}
+      if(!call_exc(m_releaseGO,NULL,args)){bootlog("回收释放失败；保留根以便重试");continue;}
     }
     ui_unroot(g_retire[i].handleRoot);
     g_retire[i]=g_retire[g_retireCount-1];
@@ -1475,7 +1475,7 @@ static void *instantiate_skin(void *prefab,void *parent,void **actualParent){
   if(!clone&&parent){
     args[1]=NULL;*actualParent=NULL;
     clone=call_obj(m_instantiate,NULL,args,&ok);
-    bootlog("skin build: instantiate retried without staging parent");
+    bootlog("皮肤构建：已在不带暂存父级的情况下重试实例化");
   }
   ui_unroot(prefabRoot);
   return clone;
@@ -1487,7 +1487,7 @@ static int build_skin(Unit *u,int row){
   void *type=ui_class(handleBox);
   void *getResult=find_method(type,"get_Result",0);
   void *prefab=call_obj(getResult,ui_unbox(handleBox),NULL,&ok);
-  if(!ok||!prefab){bootlog("skin build: missing result");return 0;}
+  if(!ok||!prefab){bootlog("皮肤构建：结果缺失");return 0;}
   LocalArtForm *local=cached_art_form(g_loadLook);
   if(!local&&!strncmp(g_loadLook,"WBImp_",6))return 0;
   int reused=local&&rfield(local->bundle,"m_CachedPtr")&&rfield(local->prefab,"m_CachedPtr");
@@ -1504,15 +1504,15 @@ static int build_skin(Unit *u,int row){
     if(prefab)cloneGO=instantiate_skin(prefab,stagingParent,&actualParent);
   }
   if(!cloneGO){
-    bootlog("skin build: instantiate failed");return 0;
+    bootlog("皮肤构建：实例化失败");return 0;
   }
   uintptr_t cloneRoot=ui_root(cloneGO);
   set_active(cloneGO,0);
   void *tr=call_obj(m_getTransform,cloneGO,NULL,&ok);
-  if(!ok||!tr){bootlog("skin build: transform missing");retire_slot(cloneGO,NULL,0);ui_unroot(cloneRoot);return 0;}
+  if(!ok||!tr){bootlog("皮肤构建：变换缺失");retire_slot(cloneGO,NULL,0);ui_unroot(cloneRoot);return 0;}
   if(!actualParent||actualParent!=pivotParent){
     void *pivot=call_obj(m_getSkinPivot,u->view,NULL,&ok);
-    if(!ok||!pivot){bootlog("skin build: pivot missing");retire_slot(cloneGO,NULL,0);ui_unroot(cloneRoot);return 0;}
+    if(!ok||!pivot){bootlog("皮肤构建：枢轴缺失");retire_slot(cloneGO,NULL,0);ui_unroot(cloneRoot);return 0;}
     uint8_t local=0;void *parentArgs[]={pivot,&local};
     int parentOk=call_exc(m_setParent,tr,parentArgs);
     if(!m_setParent||!parentOk){
@@ -1523,7 +1523,7 @@ static int build_skin(Unit *u,int row){
   }
   void *compArgs[]={t_appearance};
   void *app=call_obj(m_getComponent,cloneGO,compArgs,&ok);
-  if(!ok||!app){bootlog("skin build: appearance missing");retire_slot(cloneGO,NULL,0);ui_unroot(cloneRoot);return 0;}
+  if(!ok||!app){bootlog("皮肤构建：外观缺失");retire_slot(cloneGO,NULL,0);ui_unroot(cloneRoot);return 0;}
   uintptr_t appRoot=ui_root(app);
   set_active(cloneGO,1);
   void *spines=rfield(app,"_spineSkins");
@@ -1541,19 +1541,19 @@ static int build_skin(Unit *u,int row){
   g_creating++;
   int initOk=call_exc(m_init,app,initArgs);
   g_creating--;
-  if(!initOk){char line[224];snprintf(line,sizeof(line),"skin build: Initialize exception sinner=%lu row=%d identity=%.40s look=%.64s",(unsigned long)u->sinner,row,entry->identity,entry->appearance_name);bootlog(line);ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;}
+  if(!initOk){char line[224];snprintf(line,sizeof(line),"皮肤构建：初始化异常 罪人=%lu 行=%d identity=%.40s look=%.64s",(unsigned long)u->sinner,row,entry->identity,entry->appearance_name);bootlog(line);ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;}
   int initialized=0;
   void *flag=find_field_obj(app,"_isInitialized");
   if(flag)initialized=*(uint8_t *)((char *)app+((size_t (*)(void *))api[API_FIELD_OFFSET])(flag));
   void *charInfo=rfield(app,"charInfo");
-  {char line[160];wsprintfA(line,"skin build: init ok flag=%d value=%d charInfo=%d spines=%d",!!flag,initialized,!!charInfo,!!rfield(app,"_spineSkins"));bootlog(line);}
-  if(!initialized){bootlog("skin build: not initialized");ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;}
+  {char line[160];wsprintfA(line,"皮肤构建：初始化完成 标志=%d 值=%d 角色信息=%d 骨骼=%d",!!flag,initialized,!!charInfo,!!rfield(app,"_spineSkins"));bootlog(line);}
+  if(!initialized){bootlog("皮肤构建：未完成初始化");ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;}
   observe_appearance_blood(app,u->view,entry->identity);
   Skin motionProbe={0};
   if(entry->excluded&SR_AUTO_FLAG){
     motionProbe.app=app;cache_skin_motions(&motionProbe);
     if(!motionProbe.motionCounts[7]||!motionProbe.motionCounts[8]||!motionProbe.motionCounts[9]){
-      bootlog("automatic identity missing basic attack timelines; rejected");
+      bootlog("自动外观缺少基础攻击时间轴；已拒绝");
       ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;
     }
   }
@@ -1564,7 +1564,7 @@ static int build_skin(Unit *u,int row){
     void *list=rfield(u->view,"_appearances");if(list)list_remove(list,slot->app);
     retire_skin(slot);
   }
-  if(!slot){bootlog("skin build: no slot after evict");ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;}
+  if(!slot){bootlog("皮肤构建：淘汰后没有空位");ui_unroot(appRoot);ui_unroot(cloneRoot);retire_slot(cloneGO,NULL,0);return 0;}
   memset(slot,0,sizeof(*slot));
   slot->used=1;slot->row=row;slot->form=g_loadForm;slot->app=app;slot->go=cloneGO;slot->appRoot=appRoot;slot->goRoot=cloneRoot;
   slot->imported=local&&!local->bundled?&local->config:NULL;
@@ -1583,7 +1583,7 @@ static int build_skin(Unit *u,int row){
   set_active(cloneGO,0);
   void *list=rfield(u->view,"_appearances");
   if(!list || !list_add(list,app)){
-    bootlog("skin build: list add failed");retire_skin(slot);return 0;
+    bootlog("皮肤构建：加入列表失败");retire_skin(slot);return 0;
   }
   if(entry->excluded&SR_AUTO_FLAG)memcpy(slot->motionCounts,motionProbe.motionCounts,sizeof(slot->motionCounts));
   else cache_skin_motions(slot);
@@ -1591,7 +1591,7 @@ static int build_skin(Unit *u,int row){
     /* Build story metadata first: it masks out attacks without valid contracts. */
     if(!skin_metadata(u,slot)||!sr_prewarm_attacks_valid(slot->motionCounts,entry->story)||
        !set_ref(slot->app,"_skinMetadataContainer",slot->meta)){
-      list_remove(list,app);retire_skin(slot);bootlog("full-pool prewarm validation failed; candidate skipped");return 0;
+      list_remove(list,app);retire_skin(slot);bootlog("全池预热校验失败；已跳过该候选");return 0;
     }
   }
   cache_clash_roles(slot);
@@ -1604,7 +1604,7 @@ static int build_skin(Unit *u,int row){
   slot->handleBox=g_loadBox;slot->handleRoot=g_loadRoot;
   auto_detect_skin(slot);
   g_loads++;
-  {char line[192];wsprintfA(line,"skin ready sinner=%lu row=%lu look=%.40s cached=%d",(unsigned long)u->sinner,(unsigned long)row,entry->appearance_name,skin_count(u));bootlog(line);}
+  {char line[192];wsprintfA(line,"skin ready 皮肤就绪 sinner=%lu 行=%lu look=%.40s 已缓存=%d",(unsigned long)u->sinner,(unsigned long)row,entry->appearance_name,skin_count(u));bootlog(line);}
   return 1;
 }
 
@@ -1655,7 +1655,7 @@ static void startup_assets_tick(void){
   int ready=done?call_bool(done,ui_unbox(box),NULL):-1;
   if(ready==0&&(DWORD)(GetTickCount()-g_startupAt)<30000)return;
   int status=ready==1?call_int(find_method(type,"get_Status",0),ui_unbox(box),NULL):0;
-  char line[192];snprintf(line,sizeof(line),"startup asset identity=%.63s status=%d ready=%d",g_rows[row].identity,status,ready);bootlog(line);
+  char line[192];snprintf(line,sizeof(line),"启动资源 identity=%.63s 状态=%d 就绪=%d",g_rows[row].identity,status,ready);bootlog(line);
   if(status==1){int ok=1;void *get=find_method(type,"get_Result",0);void *prefab=get?call_obj(get,ui_unbox(box),NULL,&ok):NULL;void *args[]={t_appearance};void *app=prefab?call_obj(m_getComponent,prefab,args,&ok):NULL;if(ok&&app)time_record(app,g_rows[row].appearance_name);}
   if(status!=1){retire_slot(NULL,box,g_startupRoots[row]);g_startupAssets[row]=NULL;g_startupRoots[row]=0;}
   g_startupPending=-1;
@@ -1669,7 +1669,7 @@ static void startup_assets_tick(void){
   if(time_record(NULL,entry->appearance_name))continue; /* No asset load for an already scanned appearance. */
   void *key=make_string(entry->asset_key);uintptr_t root=ui_root(key);void *exc=NULL,*args[]={key};
   void *box=((void *(*)(void *,void *,void **,void **))api[API_INVOKE])(m_loadGO,NULL,args,&exc);ui_unroot(root);
-  if(exc||!box){bootlog("startup asset request failed");continue;}
+  if(exc||!box){bootlog("启动资源请求失败");continue;}
   uintptr_t handle=ui_root(box);if(!handle){retire_slot(NULL,box,0);return;}
   g_startupAssets[row]=box;g_startupRoots[row]=handle;g_startupPending=row;g_startupAt=GetTickCount();return;
  }
@@ -1700,7 +1700,7 @@ static int loader_start(Unit *u,int row){
   if(g_loadForm&&automatic&&automatic->value.kind==1&&g_loadForm<(int)automatic->value.count){
     lstrcpynA(g_loadLook,automatic->value.names[g_loadForm],64);asset=automatic->value.assets[g_loadForm];
   }
-  {char line[240];snprintf(line,sizeof(line),"load form identity=%.40s form=%d mp=%d asset=%.130s",entry->identity,g_loadForm,u->sanity,asset);bootlog(line);}
+  {char line[240];snprintf(line,sizeof(line),"加载形态 identity=%.40s 形态=%d 疯狂=%d 资源=%.130s",entry->identity,g_loadForm,u->sanity,asset);bootlog(line);}
   LocalArtForm *local=local_art_form(g_loadLook);
   if(!local&&!strncmp(g_loadLook,"WBImp_",6))return 0;
   if(local)asset=local->config.dependency;
@@ -1719,7 +1719,7 @@ static int loader_start(Unit *u,int row){
 static void disable_failed_form(Unit *u,int row,int form){
   if(!u||row<0||(uint32_t)row>=g_rowCount||form<=0||form>=4)return;
   u->failedFormMask[row]|=(unsigned char)(1u<<form);
-  char line[160];snprintf(line,sizeof(line),"alternate asset unavailable identity=%.40s row=%d form=%d",g_rows[row].identity,row,form);bootlog(line);
+  char line[160];snprintf(line,sizeof(line),"备用资源不可用 identity=%.40s 行=%d 形态=%d",g_rows[row].identity,row,form);bootlog(line);
 }
 static void loader_cancel(void){
   lp_stop(&g_loaderProbe);
@@ -1731,7 +1731,7 @@ static void loader_probe_paused(void){
  if(!g_loadActive||!g_loadBox||!g_loadUnit||!g_loadUnit->used||g_loadUnit->dead||g_loadUnit->view!=g_loadView||!g_loaderProbe.active||!lp_should(&g_loaderProbe,GetTickCount()))return;
  void *type=ui_class(g_loadBox);void *m=type?find_method(type,"get_IsDone",0):NULL;
  int done=m?call_bool(m,ui_unbox(g_loadBox),NULL):-1;
- if(lp_done(&g_loaderProbe,done)){char line[220];snprintf(line,sizeof(line),"loader observe completed while paused sinner=%lu row=%d elapsed_ms=%lu viewer=%d camera=%d",(unsigned long)g_loadUnit->sinner,g_loadRow,(unsigned long)(GetTickCount()-g_loaderProbe.start),g_anyViewerActive,g_presentationGate);bootlog(line);}
+ if(lp_done(&g_loaderProbe,done)){char line[220];snprintf(line,sizeof(line),"加载器在暂停期间观察到完成 罪人=%lu 行=%d 耗时毫秒=%lu 观察者=%d 镜头=%d",(unsigned long)g_loadUnit->sinner,g_loadRow,(unsigned long)(GetTickCount()-g_loaderProbe.start),g_anyViewerActive,g_presentationGate);bootlog(line);}
 }
 static void loader_poll(void){
   if(!g_loadActive)return;
@@ -1740,9 +1740,9 @@ static void loader_poll(void){
   void *isDone=find_method(type,"get_IsDone",0);
   int ok=1;
   void *value=isDone?call_obj(isDone,ui_unbox(g_loadBox),NULL,&ok):NULL;
-  if(!ok||!value){if(g_loadForm)disable_failed_form(g_loadUnit,g_loadRow,g_loadForm);else mark_bad(g_loadUnit,g_loadRow);bootlog("loader: IsDone failed");loader_cancel();return;}
+  if(!ok||!value){if(g_loadForm)disable_failed_form(g_loadUnit,g_loadRow,g_loadForm);else mark_bad(g_loadUnit,g_loadRow);bootlog("加载器：IsDone 失败");loader_cancel();return;}
   if(!*(uint8_t *)ui_unbox(value)){
-    if((DWORD)(GetTickCount()-g_loadStart)>30000){if(g_loadForm)disable_failed_form(g_loadUnit,g_loadRow,g_loadForm);else mark_bad(g_loadUnit,g_loadRow);bootlog("loader: timeout");loader_cancel();}
+    if((DWORD)(GetTickCount()-g_loadStart)>30000){if(g_loadForm)disable_failed_form(g_loadUnit,g_loadRow,g_loadForm);else mark_bad(g_loadUnit,g_loadRow);bootlog("加载器：超时");loader_cancel();}
     return;
   }
   void *status=find_method(type,"get_Status",0);
@@ -1750,13 +1750,13 @@ static void loader_poll(void){
   int state=(!ok||!sv)?0:*(int *)ui_unbox(sv);
   if(state!=1){
     if(g_loadForm)disable_failed_form(g_loadUnit,g_loadRow,g_loadForm);else mark_bad(g_loadUnit,g_loadRow);
-    bootlog("loader: load failed");loader_cancel();return;
+    bootlog("加载器：加载失败");loader_cancel();return;
   }
   int built=build_skin(g_loadUnit,g_loadRow);
   if(built<=0)release_unused_local_art(g_loadLook);
   if(built<0){loader_cancel();return;}
   if(!built){
-    char line[192];snprintf(line,sizeof(line),"loader: build failed sinner=%lu row=%d identity=%.40s; skipped for unit",(unsigned long)g_loadUnit->sinner,g_loadRow,g_rows[g_loadRow].identity);bootlog(line);
+    char line[192];snprintf(line,sizeof(line),"加载器：构建失败 罪人=%lu 行=%d identity=%.40s；该单位已跳过",(unsigned long)g_loadUnit->sinner,g_loadRow,g_rows[g_loadRow].identity);bootlog(line);
     if(g_loadForm)disable_failed_form(g_loadUnit,g_loadRow,g_loadForm);else mark_bad(g_loadUnit,g_loadRow);
     loader_cancel();
     return;
@@ -1808,10 +1808,10 @@ static void unit_register(void *app,void *view){
   u->viewRoot=ui_root(view);u->baseRoot=ui_root(app);
   if(!identity_text(app,u->baseName,sizeof(u->baseName)))lstrcpynA(u->baseName,"unknown",96);
   rebuild_candidates(u);
-  {char line[192];wsprintfA(line,"unit registered sinner=%lu base=%.48s candidates=%d",(unsigned long)sinner,u->baseName,u->ncand);bootlog(line);}
+  {char line[192];wsprintfA(line,"单位已注册 罪人=%lu 基准=%.48s 候选=%d",(unsigned long)sinner,u->baseName,u->ncand);bootlog(line);}
   u->preserveSpecial=sr_scissors_suspend(u->baseName,playback_originals[1]!=NULL);
-  if(sr_is_scissors_source(u->baseName)&&!u->preserveSpecial)bootlog("10917 random enabled: native playback hook ready; source timing and camera gates retained");
-  if(u->preserveSpecial){u->ncand=0;bootlog("special source 10917: preserve original appearance/skill effects; random appearance suspended for this unit");return;}
+  if(sr_is_scissors_source(u->baseName)&&!u->preserveSpecial)bootlog("10917 随机已启用：原生播放钩子就绪；保留来源时长与镜头门禁");
+  if(u->preserveSpecial){u->ncand=0;bootlog("特殊来源 10917：保留原始外观/技能特效；该单位暂停随机外观");return;}
   int preload=g_cfg&&g_cfg->mode==1?0:(g_cfg&&g_cfg->max_skins? (int)g_cfg->max_skins : 3);
   if(preload>SR_SKIN_MAX)preload=SR_SKIN_MAX;
   for(int i=0;i<preload&&i<u->ncand;i++){
@@ -1854,7 +1854,7 @@ static void startup_select(Unit *u){
  if(!cur||presentation_busy(cur)||(u->baseApp!=cur&&presentation_busy(u->baseApp)))return;
  if(cur==u->skins[k].app||unit_switch(u,&u->skins[k])){
   u->startupPending=0;u->last=k;stage_commit_source(u,row);InterlockedIncrement(&g_switches);
-  char line[160];snprintf(line,sizeof(line),"battle start appearance sinner=%lu identity=%.64s",(unsigned long)u->sinner,g_rows[row].identity);bootlog(line);
+  char line[160];snprintf(line,sizeof(line),"battle start appearance 战斗开始外观 sinner=%lu identity=%.64s",(unsigned long)u->sinner,g_rows[row].identity);bootlog(line);
  }
 }
 static double timing_speed(Unit *u,Skin *skin,int detail,int mapped,int index,int sourceIndex,int last){
@@ -1862,12 +1862,12 @@ static double timing_speed(Unit *u,Skin *skin,int detail,int mapped,int index,in
   void *container=skin?skin_metadata(u,skin):NULL;
   if(!container)return 0;
   void *method=find_method(ui_class(container),"GetAnimItem",5);
-  if(!method){bootlog("timing: GetAnimItem missing");return 0;}
+  if(!method){bootlog("时长：GetAnimItem 缺失");return 0;}
   uint8_t lastFlag=last?1:0;
   void *args[]={&detail,&mapped,&index,&sourceIndex,&lastFlag};
   int ok=1;
   void *item=call_obj(method,container,args,&ok);
-  if(!ok||!item){char line[160];snprintf(line,sizeof(line),"timing: GetAnimItem null detail=%d mapped=%d index=%d",detail,mapped,index);bootlog(line);return 0;}
+  if(!ok||!item){char line[160];snprintf(line,sizeof(line),"时长：GetAnimItem 空值 detail=%d mapped=%d index=%d",detail,mapped,index);bootlog(line);return 0;}
   uintptr_t root=ui_root(item);
   double speed=0;
   int valid=read_number(item,"speed",&speed);
@@ -1961,7 +1961,7 @@ static int stage_reselect_row(Unit *u,int row,void *current,int director_owned){
    SrSgStatus state={u->formHp,u->formMaxHp,u->sanity,u->sanityValid,u->formState.evades,u->nativeStage,u->nativeValid};
    chapter_cached_status(u,&state);
    selected=sr_sg_reselect_stage(g,&state,u->stageChoice,u->stageShown,state.chapterValid||u->nativeAppearance==current);
-   if(selected<0){bootlog("stage reselect waiting for current native state");return -1;}
+   if(selected<0){bootlog("舞台重选：等待当前原生状态");return -1;}
   }
  }
  int choice=sr_stage_reselect_choice(u->stageSource,source!=NULL,source,atNative,valid,valid?g_stageGroups.group[gi].count:0,selected);
@@ -1969,7 +1969,7 @@ static int stage_reselect_row(Unit *u,int row,void *current,int director_owned){
  const char *id=g_stageGroups.group[gi].stage[choice].identity;
  int found=stage_target_row(u,id,g_rows[row].base_identity);
  if(found>=0&&!strcmp(g_rows[found].base_identity,g_rows[row].base_identity)){
-  char line[192];snprintf(line,sizeof(line),"stage reselect group=%.40s choice=%d row=%.64s",u->stageSource,choice,id);bootlog(line);
+  char line[192];snprintf(line,sizeof(line),"舞台重选 组=%.40s 选择=%d 行=%.64s",u->stageSource,choice,id);bootlog(line);
  }
  return found;
 }
@@ -1988,7 +1988,7 @@ static void apply_pending(Unit *u,int slot){
   void *current=rfield(u->view,"_curAppearance");
   if(!current)return;
   int resolved=stage_reselect_row(u,u->wanted,current,u->stageWanted==u->wanted);
-  if(resolved==-1){bootlog("stage reselect target missing; discarded pending draw");u->wanted=-1;u->stageWanted=-1;return;}
+  if(resolved==-1){bootlog("舞台重选目标缺失；已丢弃待处理抽取");u->wanted=-1;u->stageWanted=-1;return;}
   int resource=resolved>=0?resolved:u->wanted;
   /* A failed target cannot be loaded again during this unit's lifetime. */
   if(unit_bad(u,resource)){u->wanted=-1;u->stageWanted=-1;return;}
@@ -2011,7 +2011,7 @@ static void apply_pending(Unit *u,int slot){
   if(resolved<0)stage_commit_source(u,u->wanted);u->wanted=-1;u->stageWanted=-1;
   g_switchGate[slot]=g_frame+1; /* At most one switch/frame; no 15-frame coin lock. */
   InterlockedIncrement(&g_switches);
-  {char line[192];snprintf(line,sizeof(line),"apply look=%.64s unit=%d frame=%d form=%d mp=%d sourceCoin=%d",u->skins[k].look,slot,g_frame,u->skins[k].form,u->sanity,u->wantedSourceCoin);bootlog(line);}
+  {char line[192];snprintf(line,sizeof(line),"apply look= 应用外观=%.64s 单位=%d 帧=%d 形态=%d 疯狂=%d 来源币=%d",u->skins[k].look,slot,g_frame,u->skins[k].form,u->sanity,u->wantedSourceCoin);bootlog(line);}
   topup(u);
 }
 
@@ -2055,7 +2055,7 @@ static void decide_and_apply(void **pself,int *pdetail,int *pindex){
       if(attackAction&&sourceCoin>=0){u->attackDrawValid=1;u->attackDrawAction=attackAction;u->attackDrawViewer=u->observedViewer;u->attackDrawIndex=sourceCoin;u->attackDrawRow=row;}
     }
     else if(action==4||action==8)u->pending=row;
-    if(row<0){char line[176];snprintf(line,sizeof(line),"no eligible identity for action=%u sinner=%lu; keeping current appearance with native animation",action,(unsigned long)(u?u->sinner:0));bootlog(line);return;}
+    if(row<0){char line[176];snprintf(line,sizeof(line),"动作=%u 罪人=%lu 没有可用外观；保留当前外观并使用原生动画",action,(unsigned long)(u?u->sinner:0));bootlog(line);return;}
     if(action==1){
       u->lastDefenseDrawAction=defenseAction;u->defenseDrawLatched=1;u->defensePickedRow=row;
     }
@@ -2063,7 +2063,7 @@ static void decide_and_apply(void **pself,int *pdetail,int *pindex){
        waiting for its asset to load. */
     u->stageWanted=-1;u->wanted=row;u->wantedSourceCoin=action==2?sourceCoin:-1;
     int slot=skin_index(u,row);
-    if(action==2&&!reuseAttack){char line[208];snprintf(line,sizeof(line),"coin draw sinner=%lu coin=%d identity=%.63s cached=%d",(unsigned long)u->sinner,sourceCoin,g_rows[row].identity,slot>=0);bootlog(line);}
+    if(action==2&&!reuseAttack){char line[208];snprintf(line,sizeof(line),"抽币 罪人=%lu 币=%d identity=%.63s 已缓存=%d",(unsigned long)u->sinner,sourceCoin,g_rows[row].identity,slot>=0);bootlog(line);}
     if(slot<0){queue_push(u,row);return;}
     Skin *skin=&u->skins[slot];
     int mappedDetail=detail,mappedIndex=index;
@@ -2112,7 +2112,7 @@ static void *motion_anim_item_hook(void *retbuf,void *app,int sourceDetail,int d
   if(g_projection.sourceIndex>=0)sourceIndex=g_projection.sourceIndex;
  }
  void *result=((void *(*)(void *,void *,int,int,int,int,uint8_t,void *))orig_motionAnimItem)(retbuf,app,sourceDetail,donorDetail,donorIndex,sourceIndex,last,mi);
- if(enabled_now()&&g_projection.app==app){char line[192];snprintf(line,sizeof(line),"projection sourceDetail=%d sourceIndex=%d donorDetail=%d donorIndex=%d nativeReturn=%s",sourceDetail,sourceIndex,donorDetail,donorIndex,result?"buffer":"null");bootlog(line);}
+ if(enabled_now()&&g_projection.app==app){char line[192];snprintf(line,sizeof(line),"投影 源组=%d 源片段=%d 借用组=%d 借用片段=%d 原生返回=%s",sourceDetail,sourceIndex,donorDetail,donorIndex,result?"buffer":"null");bootlog(line);}
  return result;
 }
 typedef struct {void *app;int detail,index;} MotionDelivery;
@@ -2775,7 +2775,7 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
   }
   MotionDelivery sent=forward_projected_motion(target,targetDetail,a1,targetIndex,a3,callback,a5,mi,detail,index,current_attack_coin(current_unit),current_unit&&current_unit->coinKnown,current_unit?current_unit->observedAction:NULL,current_unit&&current_unit->coinKnown?current_unit->coinIndex:-1);
   if(enabled_now()&&current_unit&&!g_motionDepth&&detail!=0&&detail!=18&&detail!=5){
-   char line[320];snprintf(line,sizeof(line),"motion forwarded sinner=%lu source=%p receiver=%p visible=%p detail=%d->%d index=%d->%d coin=%d viewer=%d eventDepth=%d camera=%d",(unsigned long)current_unit->sinner,self,sent.app,rfield(current_unit->view,"_curAppearance"),detail,sent.detail,index,sent.index,current_unit->coinIndex,current_unit->viewerActive,g_visualEventDepth,g_presentationGate);bootlog(line);
+   char line[320];snprintf(line,sizeof(line),"动作已转发 罪人=%lu 来源=%p 接收=%p 可见=%p 组=%d->%d 片段=%d->%d 币=%d 观察者=%d 事件深度=%d 镜头=%d",(unsigned long)current_unit->sinner,self,sent.app,rfield(current_unit->view,"_curAppearance"),detail,sent.detail,index,sent.index,current_unit->coinIndex,current_unit->viewerActive,g_visualEventDepth,g_presentationGate);bootlog(line);
   }
   /* Visibility and speed changes are confined to the render pump. */
 }
@@ -2784,21 +2784,21 @@ static Unit *event_unit_for_view(void *view){
 }
 static void trace_event(const char *event,Unit *u,int coin,const char *reason){
  char line[384];void *current=u?rfield(u->view,"_curAppearance"):NULL;
- snprintf(line,sizeof(line),"event=%s unit=%ld coin=%d result=%s camera=%d viewer=%d queue=%d mask=%d current=%p last=%d depth=%d",event,u?(long)u->sinner:0,coin,reason,g_presentationGate,u?u->viewerActive:0,u?u->motionCount:0,current?motion_busy_mask(current):0,current,u?u->last:-1,g_visualEventDepth);bootlog(line);
+ snprintf(line,sizeof(line),"事件=%s 单位=%ld 币=%d 结果=%s 镜头=%d 观察者=%d 队列=%d 掩码=%d 当前=%p 尾币=%d 深度=%d",event,u?(long)u->sinner:0,coin,reason,g_presentationGate,u?u->viewerActive:0,u?u->motionCount:0,current?motion_busy_mask(current):0,current,u?u->last:-1,g_visualEventDepth);bootlog(line);
 }
 static int event_select(Unit *u,int action,int coin,void *viewer){
- const char *event=action==2?"attack":action==8?"clash":"defense";
- const char *reason=!u?"unregistered":!enabled_now()?"disabled":cleanup_pending?"cleanup":u->preserveSpecial?"special":u->switching?"switching":introUnit==u?"intro":u->motionCount?"queued-motion":g_presentationGate?"camera":NULL;
+ const char *event=action==2?"攻击":action==8?"对抗":"防御";
+ const char *reason=!u?"未注册":!enabled_now()?"未启用":cleanup_pending?"清理中":u->preserveSpecial?"特殊保护":u->switching?"切换中":introUnit==u?"登场中":u->motionCount?"动作排队":g_presentationGate?"镜头中":NULL;
  if(reason){trace_event(event,u,coin,reason);return 0;}
  void *current=rfield(u->view,"_curAppearance");
- if(motion_busy_mask(current)&(g_duelCameraBoundary?15:7)){trace_event(event,u,coin,"presentation-busy");return 0;}
+ if(motion_busy_mask(current)&(g_duelCameraBoundary?15:7)){trace_event(event,u,coin,"演出忙碌");return 0;}
  void *log=action==2?rfield(u->view,"_currentActionLog"):NULL;
  int reuse=viewer&&log&&coin>=0&&u->attackDrawValid&&u->attackDrawAction==log&&
           u->attackDrawViewer==viewer&&u->attackDrawIndex==coin;
  int row;
  if(reuse)row=u->attackDrawRow;
  else{
-  double value=0;if(!random_double(&value)){trace_event(event,u,coin,"rng-failed");return 0;}
+  double value=0;if(!random_double(&value)){trace_event(event,u,coin,"随机数失败");return 0;}
   row=unit_draw(u,action,value);
   if(viewer&&log&&coin>=0){
    u->attackDrawAction=log;u->attackDrawViewer=viewer;u->attackDrawIndex=coin;
@@ -2807,23 +2807,23 @@ static int event_select(Unit *u,int action,int coin,void *viewer){
  }
  int keep=stage_keep_visible(u,row,0);Skin *visible=keep?skin_for_app(u,current):NULL;
  int resolved=stage_reselect_row(u,row,current,0);
- if(resolved==-1){trace_event(event,u,coin,"stage-row-missing");return 0;}
+ if(resolved==-1){trace_event(event,u,coin,"舞台行缺失");return 0;}
  if(resolved>=0&&resolved!=row){
   static DWORD lastStageLog[SR_UNIT_MAX];int slot=(int)(u-g_units);DWORD now=GetTickCount();
   if(slot>=0&&slot<SR_UNIT_MAX&&(DWORD)(now-lastStageLog[slot])>=5000){
-   lastStageLog[slot]=now;char line[224];snprintf(line,sizeof(line),"stage group overrode drawn identity sinner=%lu drawn=%.63s stage=%.63s",(unsigned long)u->sinner,g_rows[row].identity,g_rows[resolved].identity);bootlog(line);
+   lastStageLog[slot]=now;char line[224];snprintf(line,sizeof(line),"舞台组覆盖了抽取外观 罪人=%lu 抽取=%.63s 舞台=%.63s",(unsigned long)u->sinner,g_rows[row].identity,g_rows[resolved].identity);bootlog(line);
   }
  }
  if(resolved>=0)keep=1;else resolved=row;
- int slot=visible?(int)(visible-u->skins):(resolved>=0?skin_index(u,resolved):-1);if(slot<0){if(resolved>=0)queue_push(u,resolved);trace_event(event,u,coin,resolved>=0?"resource-not-ready":"no-eligible-row");return 0;}
+ int slot=visible?(int)(visible-u->skins):(resolved>=0?skin_index(u,resolved):-1);if(slot<0){if(resolved>=0)queue_push(u,resolved);trace_event(event,u,coin,resolved>=0?"资源未就绪":"没有可用外观");return 0;}
  Skin *skin=&u->skins[slot];void *shown=current==skin->app?current:unit_switch(u,skin);
- if(!shown){trace_event(event,u,coin,"switch-failed");return 0;}
+ if(!shown){trace_event(event,u,coin,"切换失败");return 0;}
  u->last=slot;
  if(current!=shown)InterlockedIncrement(&g_switches);
  u->stageWanted=-1;if(!keep)stage_commit_source(u,row);
  u->wanted=u->pending=-1;u->wantedSourceCoin=coin;
  if(action==1){u->defenseDrawLatched=1;u->lastDefenseDrawAction=rfield(u->view,"_currentActionLog");u->defensePickedRow=row;}
- char line[224];snprintf(line,sizeof(line),"visual event action=%d sinner=%lu coin=%d selected=%.63s shown=%d",action,(unsigned long)u->sinner,coin,g_rows[row].identity,shown==skin->app);bootlog(line);
+ char line[224];snprintf(line,sizeof(line),"visual event 可视事件 action=%d sinner=%lu coin=%d selected=%.63s shown=%d",action,(unsigned long)u->sinner,coin,g_rows[row].identity,shown==skin->app);bootlog(line);
  return 1;
 }
 static void *m_sourceCoin,*orig_sourceCoin,*m_evadeEvent,*orig_evadeEvent;
@@ -2887,7 +2887,7 @@ static int duel_owns_camera(void *manager,void *duel,void *owner){
  return 0;
 }
 static void after_cointoss_hook(void *self,void *mi){
- bootlog("clash boundary entered");
+ bootlog("进入对抗边界");
  int outer=g_clashBoundary++;
  if(!outer&&enabled_now()&&!cleanup_pending&&!g_creating&&!g_motionDepth&&!g_timelineEndDepth){
   g_presentationGate=camera_scope_active();
@@ -2903,11 +2903,11 @@ static void after_cointoss_hook(void *self,void *mi){
     void *release=find_method(ui_class(manager),"TryReleaseZoomActorAloneV2ForDuelViewer",0);
     if(release&&call_bool(release,manager,NULL)==1){
      g_presentationGate=camera_scope_active();savedGate=g_presentationGate;
-     bootlog("clash camera native duel-release accepted");
+     bootlog("对抗镜头：接受原生对决释放");
     }
    }
    if(ownsCamera){g_duelCameraBoundary=self;g_presentationGate=0;}
-   if(savedGate){char line[192];snprintf(line,sizeof(line),"clash camera owner=%p viewer=%p owned=%d",cameraOwner,self,ownsCamera);bootlog(line);}
+   if(savedGate){char line[192];snprintf(line,sizeof(line),"对抗镜头 所有者=%p 观察者=%p 已拥有=%d",cameraOwner,self,ownsCamera);bootlog(line);}
    void *one=rfield(self,"_duelView1"),*two=rfield(self,"_duelView2");
    clash_prepare_info(one);if(two!=one)clash_prepare_info(two);
    g_duelCameraBoundary=savedBoundary;g_presentationGate=savedGate;
@@ -2925,7 +2925,7 @@ static void parry_playback_hook(void *self,int detail,void *mi){
  }
  Unit *u=unit_for_app(self);
  if(enabled_now()&&u&&!u->switching){
-  char line[256];snprintf(line,sizeof(line),"clash playback sinner=%lu event=%u depth=%d detail=%d wanted=%d current=%d mask=%d camera=%d",(unsigned long)u->sinner,g_parryTrace,u->clashDepth,detail,u->wanted,rfield(u->view,"_curAppearance")==self,motion_busy_mask(self),g_presentationGate);bootlog(line);
+  char line[256];snprintf(line,sizeof(line),"对抗播放 罪人=%lu 事件=%u 深度=%d 组=%d 期望=%d 当前=%d 掩码=%d 镜头=%d",(unsigned long)u->sinner,g_parryTrace,u->clashDepth,detail,u->wanted,rfield(u->view,"_curAppearance")==self,motion_busy_mask(self),g_presentationGate);bootlog(line);
  }
  void *app=enabled_now()?clash_visible(u,self):self;
  Skin *skin=u?skin_for_app(u,app):NULL;
@@ -2974,14 +2974,14 @@ static int parry_hook(void *self,int result,float delay,uint8_t a2,int close,int
     }
     InterlockedExchange(&g_busy,0);
   }
-  if(enabled_now()){Unit *u=unit_for_app(self);if(u){char line[256];snprintf(line,sizeof(line),"clash begin sinner=%lu event=%u result=%d close=%d defense=%d detail=%d delay=%g wanted=%d mask=%d",(unsigned long)u->sinner,++g_parryTrace,result,close,defense,detail,(double)delay,u->wanted,motion_busy_mask(self));bootlog(line);}}
+  if(enabled_now()){Unit *u=unit_for_app(self);if(u){char line[256];snprintf(line,sizeof(line),"对抗开始 罪人=%lu 事件=%u 结果=%d 结束=%d 防御=%d 组=%d 延迟=%g 期望=%d 掩码=%d",(unsigned long)u->sinner,++g_parryTrace,result,close,defense,detail,(double)delay,u->wanted,motion_busy_mask(self));bootlog(line);}}
  void *savedOwner=g_clashOwner;int savedRole=g_clashRole;
  g_clashOwner=owner;g_clashRole=result>=0&&result<32?clashResults[result]:0;
  playback_begin(target);
   int value=((int (*)(void *,int,float,uint8_t,int,int,int,uint8_t,void *))orig_parryOnly)(target,result,delay,a2,close,defense,detail,a6,mi);
   g_clashOwner=savedOwner;g_clashRole=savedRole;
   if(entered&&owner)owner->clashDepth--;
-  if(enabled_now()&&unit_for_app(self)){char line[96];snprintf(line,sizeof(line),"clash return event=%u detail=%d mask=%d",g_parryTrace,value,motion_busy_mask(self));bootlog(line);}
+  if(enabled_now()&&unit_for_app(self)){char line[96];snprintf(line,sizeof(line),"对抗返回 事件=%u 组=%d 掩码=%d",g_parryTrace,value,motion_busy_mask(self));bootlog(line);}
   return value;
 }
 static void skill_start_hook(void *self,void *mi){
@@ -3181,7 +3181,7 @@ static void die_hook(void *view,uint8_t real,uint8_t over,float ratio,void *skil
     accepted=death_voice_accept(u,active,m_playMultiVoice!=NULL&&m_revive!=NULL);
     /* Unverified boss scripts may gate death voice on a fake-death or other
        state. Leave their native sound untouched until their rule is audited. */
-    char line[160];snprintf(line,sizeof(line),"die: view=%p boss=%u over=%d ratio=%.2f replacement=%d",view,u?u->voiceBoss:0,(int)over,(double)ratio,accepted);bootlog(line);
+    char line[160];snprintf(line,sizeof(line),"死亡：视图=%p 首领=%u 结束=%d 比例=%.2f 替换=%d",view,u?u->voiceBoss:0,(int)over,(double)ratio,accepted);bootlog(line);
   }
   ((void (*)(void *,uint8_t,uint8_t,float,void *,int,uint8_t,uint8_t,uint8_t,void *))orig_die)
     (view,real,over,ratio,skill,overrideDir,accepted?0:setVoice,noneMotion,noneEffect,mi);
@@ -3233,7 +3233,7 @@ static void change_appearance_hook(void *view,void *name,uint8_t flag,void *mi){
       int native=-1;
       if(string_ascii(name,requested,sizeof(requested)) && actual!=previous)native=paired_native_stage(u->baseName,requested);
       if(native<0)native=object_native_stage(u->baseName,actual,identity,objectName);
-      {char line[512];snprintf(line,sizeof(line),"source form observed base=%.64s request=%.100s identity=%.100s object=%.100s stage=%d",u->baseName,requested,identity,objectName,native);bootlog(line);}
+      {char line[512];snprintf(line,sizeof(line),"观察到来源形态 基准=%.64s 请求=%.100s identity=%.100s 对象=%.100s 舞台=%d",u->baseName,requested,identity,objectName,native);bootlog(line);}
       if(native>=0){u->nativeStage=native;u->nativeValid=1;u->nativeAppearance=actual;}
 
     }
@@ -3267,15 +3267,15 @@ static void setup_staging(void){
   if(dontDestroy){int ok=1;void *args[]={g_staging};call_obj(dontDestroy,NULL,args,&ok);}
   int ok=1;
   g_stagingTr=call_obj(m_getTransform,g_staging,NULL,&ok);
-  {char line[128];wsprintfA(line,"staging ready transform=%d ok=%d",!!g_stagingTr,ok);bootlog(line);}
+  {char line[128];wsprintfA(line,"暂存就绪 变换=%d 正常=%d",!!g_stagingTr,ok);bootlog(line);}
 }
 static void metadata_begin(void){
- if(!m_loadMeta){g_metadataPhase=2;bootlog("metadata: method missing; appearance preparation blocked");return;}
+ if(!m_loadMeta){g_metadataPhase=2;bootlog("元数据：方法缺失；外观准备已阻塞");return;}
  if(!g_metaBox){
   void *key=make_string("Skin/MotionMetadataDB.asset");uintptr_t keyRoot=ui_root(key);
   void *exc=NULL,*args[]={key};
   void *box=((void *(*)(void *,void *,void **,void **))api[API_INVOKE])(m_loadMeta,NULL,args,&exc);ui_unroot(keyRoot);
-  if(exc||!box){g_metadataPhase=2;bootlog("metadata: request failed; appearance preparation blocked");return;}
+  if(exc||!box){g_metadataPhase=2;bootlog("元数据：请求失败；外观准备已阻塞");return;}
   g_metaBox=box;g_metaBoxRoot=ui_root(box);g_metadataPhase=1;
   if(!g_metaBoxRoot){g_metadataPhase=2;return;}
  }
@@ -3283,14 +3283,14 @@ static void metadata_begin(void){
  void *done=find_method(type,"get_IsDone",0);
  if(!done||call_bool(done,value,NULL)!=1)return;
  void *status=find_method(type,"get_Status",0);
- if(!status||call_int(status,value,NULL)!=1){g_metadataPhase=2;bootlog("metadata: asynchronous load failed; pool not blacklisted");return;}
+ if(!status||call_int(status,value,NULL)!=1){g_metadataPhase=2;bootlog("元数据：异步加载失败；池未加入黑名单");return;}
  int ok=1;void *result=find_method(type,"get_Result",0);
  void *db=result?call_obj(result,value,NULL,&ok):NULL;
- if(!ok||!db){g_metadataPhase=2;bootlog("metadata: Result unavailable; pool not blacklisted");return;}
+ if(!ok||!db){g_metadataPhase=2;bootlog("元数据：结果不可用；池未加入黑名单");return;}
  g_metaDBRoot=ui_root(db);if(!g_metaDBRoot){g_metadataPhase=2;return;}
  void *init=find_method(ui_class(db),"InitRuntimeMotionDict",0);
- if(init&&!call_exc(init,db,NULL)){g_metadataPhase=2;bootlog("metadata: InitRuntimeMotionDict exception; preparation blocked");return;}
- g_metadataDB=db;g_metadataPhase=3;bootlog("metadata: asynchronously ready");
+ if(init&&!call_exc(init,db,NULL)){g_metadataPhase=2;bootlog("元数据：InitRuntimeMotionDict 异常；准备已阻塞");return;}
+ g_metadataDB=db;g_metadataPhase=3;bootlog("元数据：异步就绪");
 }
 
 static void register_existing(void){
@@ -3316,7 +3316,7 @@ static void register_existing(void){
     if(after>before)registered++;
   }
   ui_unroot(root);
-  if(registered>0){char line[128];wsprintfA(line,"existing scan registered=%d",registered);bootlog(line);}
+  if(registered>0){char line[128];wsprintfA(line,"已有扫描已注册=%d",registered);bootlog(line);}
 }
 
 static void *pick_method(void *klass,const char *name,const char **types,int count);
@@ -3423,7 +3423,7 @@ static int intro_supported(const char *id){
 static void stop_transform_intro(int reset){
  if(introApp&&rfield(introApp,"m_CachedPtr")){
   if(reset)finish_presentation(introApp);
-  else if(!introInterrupted&&!release_owned_appearance_camera(introApp))bootlog("intro camera cleanup could not confirm owner");
+  else if(!introInterrupted&&!release_owned_appearance_camera(introApp))bootlog("登场镜头清理无法确认所有者");
  }
  ui_unroot(introRoot);introRoot=0;introUnit=NULL;introApp=NULL;introInterrupted=0;
 }
@@ -3439,7 +3439,7 @@ static void pump_transform_intro(void){
   int valid=introUnit->used&&!introUnit->dead&&introUnit->view&&rfield(introUnit->view,"m_CachedPtr")&&
    rfield(introUnit->view,"_curAppearance")==introApp;
   if(!enabled_now()||!valid||introInterrupted){stop_transform_intro(0);return;}
-  if((DWORD)(GetTickCount()-introStarted)>15000){bootlog("intro timeout; restoring owned camera");stop_transform_intro(1);return;}
+  if((DWORD)(GetTickCount()-introStarted)>15000){bootlog("登场超时；恢复所属镜头");stop_transform_intro(1);return;}
   if(g_frame<=introFrame+2)return;
   if(!presentation_busy(introApp)){
    if(introHasSecond&&!introPart){introPart=1;play_intro_part(21);return;}
@@ -3454,10 +3454,10 @@ static void pump_transform_intro(void){
   if(!skin||skin->row!=u->stageIntroRow){u->stageIntroPending=0;continue;}
   if(u->wanted>=0||presentation_busy(app))continue;
   int actual=-1,count=motion_count(app,20,&actual);
-  u->stageIntroPending=0;if(count<1||actual!=20){bootlog("stage transition motion unavailable; appearance retained");continue;}
+  u->stageIntroPending=0;if(count<1||actual!=20){bootlog("舞台切换动作不可用；保留当前外观");continue;}
   uintptr_t root=ui_root(app);if(!root)continue;
   introUnit=u;introApp=app;introRoot=root;introInterrupted=0;introPart=0;introHasSecond=0;
-  bootlog("stage transition intro start identity=story_1325_Index_discipleAppearance");
+  bootlog("舞台切换登场开始 identity=story_1325_Index_discipleAppearance");
   play_intro_part(20);return;
  }
  for(int i=0;i<SR_UNIT_MAX;i++){
@@ -3475,12 +3475,12 @@ static void pump_transform_intro(void){
   if(!skin||skin->row!=row){if(u->wanted<0)u->introPending=0;continue;}
   if((catalog>=0&&skin->form!=stage)||(!strcmp(id,"10816")&&skin->internalStage!=stage)||presentation_busy(app))continue;
   int actual=-1,count=motion_count(app,20,&actual);
-  u->introPending=0;if(count<1||actual!=20){bootlog("intro motion unavailable; appearance retained");continue;}
+  u->introPending=0;if(count<1||actual!=20){bootlog("登场动作不可用；保留当前外观");continue;}
   uintptr_t root=ui_root(app);if(!root)continue;
   introUnit=u;introApp=app;introRoot=root;introInterrupted=0;introPart=0;
   int second=-1;introHasSecond=!strcmp(id,"10314")&&motion_count(app,21,&second)>0&&second==21;
   u->introPlayed|=bit;
-  char line[128];snprintf(line,sizeof(line),"transform intro start identity=%.12s parts=%d",id,introHasSecond?2:1);bootlog(line);
+  char line[128];snprintf(line,sizeof(line),"变身登场开始 identity=%.12s 段数=%d",id,introHasSecond?2:1);bootlog(line);
   play_intro_part(20);return;
  }
 }
@@ -3506,8 +3506,8 @@ static void apply_internal_form(Unit *u){
   if(stage==skin->internalStage||(skin->internalFailed&(1u<<stage))||presentation_busy(app))return;
   if(apply_visual_group(app,id,stage)){
    skin->internalStage=stage;
-   char line[160];snprintf(line,sizeof(line),"sanity visual group identity=%.12s stage=%d roundMp=%d",id,stage,u->roundSanity);bootlog(line);
-  }else{apply_visual_group(app,id,skin->internalStage);skin->internalFailed|=1u<<stage;bootlog("sanity visual controller unavailable for selected stage");}
+   char line[160];snprintf(line,sizeof(line),"理智视觉组 identity=%.12s 阶段=%d 回合MP=%d",id,stage,u->roundSanity);bootlog(line);
+  }else{apply_visual_group(app,id,skin->internalStage);skin->internalFailed|=1u<<stage;bootlog("所选阶段的理智视觉控制器不可用");}
   return;
  }
  int stage=sr_form_stage(&u->formState,policy->id,policy->count,u->sanity,u->sanityValid);
@@ -3791,7 +3791,7 @@ static void tick(void){
     if(!g_staging||g_metadataPhase!=3)return;
     register_existing();
     g_ready=1;
-    say("Sinners native ready: rows=%lu characters=%d hooks=8 mode=%lu",(unsigned long)g_rowCount,g_rowCount?1:0,(unsigned long)(g_cfg?g_cfg->mode:0));
+    say("罪人原生模块就绪：行数=%lu 角色=%d 钩子=8 模式=%lu",(unsigned long)g_rowCount,g_rowCount?1:0,(unsigned long)(g_cfg?g_cfg->mode:0));
     MemoryBarrier();g_cfg->state=1;g_cfg->error=0;
     bootlog("ready");
   }
@@ -3892,7 +3892,7 @@ static void tick(void){
   if(g_frame%30==0){
     for(int i=0;i<SR_UNIT_MAX;i++)if(g_units[i].used&&!g_units[i].switching)sync_visibility(&g_units[i]);
     if(g_cfg->hits!=(uint32_t)g_switches)g_cfg->hits=(uint32_t)g_switches;
-    say("Sinners native: switches=%ld loads=%ld fallbacks=%ld",g_switches,g_loads,g_fallbacks);
+    say("罪人原生模块：切换=%ld 加载=%ld 回退=%ld",g_switches,g_loads,g_fallbacks);
     warm_publish();
   }
 }
@@ -4486,7 +4486,7 @@ static DWORD WINAPI run(void *unused){
   int ok=g_game&&g_core&&g_corlib&&g_addr&&g_ui;
   if(!ok){fatal("assembly resolution failed",2);detach(thread);return 0;}
   sprite_log_methods(g_game,g_core);
-  if(!pool_load()){fatal("pool snapshot invalid",3);detach(thread);return 0;}
+  if(!pool_load()){fatal("池快照无效",3);detach(thread);return 0;}
   auto_forms_load();
   if(!resolve_all()){fatal("class/method resolution incomplete",6);detach(thread);return 0;}
   {wchar_t path[32768];sr_data_path(g_self,path,32768,L"fx-active.bin");
@@ -4500,7 +4500,7 @@ static DWORD WINAPI run(void *unused){
    }
   }
   if(!install_hooks()){fatal("hook installation failed",4);detach(thread);return 0;}
-  say("Sinners native: hooks installed; waiting for battle");
+  say("罪人原生模块：钩子已安装；等待战斗");
   bootlog("hooks installed");
   InterlockedExchange(&g_hooksReady,1);
   detach(thread);

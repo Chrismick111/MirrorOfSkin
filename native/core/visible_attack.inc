@@ -56,7 +56,7 @@ static void visible_attack_begin(Unit *u,Skin *skin,int detail,int coin){
  if(!attack->write||!attack->read||!visible_position(attack,&attack->rest))return;
  attack->root=ui_root(transform);if(!attack->root)return;
  attack->app=skin->app;attack->start=GetTickCount()-16;visible_attack_tick(u,GetTickCount());
- char line[200];snprintf(line,sizeof line,"visible donor movement look=%.63s source=%d coin=%d applied=%d",skin->look,detail,coin,attack->wrote);bootlog(line);
+ char line[200];snprintf(line,sizeof line,"可见借用动作 外观=%.63s 源=%d 币=%d 已应用=%d",skin->look,detail,coin,attack->wrote);bootlog(line);
 }
 
 /* Observe the primary body sprite before playback. A running director with
