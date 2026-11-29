@@ -419,12 +419,12 @@
       .scan-mini {
         position: fixed;
         right: 24px;
-        bottom: 0;
+        bottom: 18px;
         z-index: 90;
-        width: 270px;
+        width: 320px;
         padding: 10px 12px;
         text-align: left;
-        border-radius: 12px 12px 0 0;
+        border-radius: 12px;
         box-shadow: 0 14px 40px #000a;
       }
       .scan-mini-top {
@@ -434,6 +434,16 @@
         margin-bottom: 8px;
         font-size: 12px;
         color: #d8dbe1;
+      }
+      .scan-mini-top > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .scan-mini-top > span:last-child {
+        flex: none;
+        white-space: nowrap;
       }
       .scan-mini-track {
         height: 7px;
@@ -1119,11 +1129,11 @@
       .mini-progress {
         position: fixed;
         right: 22px;
-        bottom: 0;
+        bottom: 18px;
         width: 230px;
         background: #202329;
         border: 1px solid #565b66;
-        border-radius: 10px 10px 0 0;
+        border-radius: 10px;
         padding: 10px 12px;
         box-shadow: 0 14px 40px #000a;
         z-index: 90;
@@ -5656,7 +5666,6 @@
             "（" +
             Math.floor((100 * (progress.done || 0)) / progress.total) +
             "%）";
-        else description += "（处理中…）";
         if (Number(progress.added) > 0)
           description += " · 已恢复 " + progress.added + " 张";
         if (bar) {
