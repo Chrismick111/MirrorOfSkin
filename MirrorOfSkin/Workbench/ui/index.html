@@ -3318,52 +3318,52 @@
           page: "pool",
           action: "#scopeGo",
           selector: "#scopeGo",
-          title: "点右上角方格",
-          html: `<p>点开它。</p>`,
+          title: "先选要编辑的罪人",
+          html: `<p>点右上角方格，打开池子切换窗口。</p>`,
         },
         {
           page: "pool",
           open: "picker",
           action: '#rulePickerList .ruleset-card',
           selector: '#rulePickerList .ruleset-card',
-          title: "选一个罪人",
-          html: `<p>点一个「某人·全部人格」。</p>`,
+          title: "切换到这个罪人",
+          html: `<p>在窗口里点「某人·全部人格」，决定给谁配外观。</p>`,
         },
         {
           page: "pool",
           action: "#poolGrid .pool-add",
           selector: "#poolGrid .pool-add",
-          title: "点添加人格",
-          html: `<p>点“？？”加号。</p>`,
+          title: "打开添加窗口",
+          html: `<p>点“？？”加号，开始添加幻化外观。</p>`,
         },
         {
           page: "pool",
           open: "source",
           action: '#poolSourceModal .source-card[data-source="native"]',
           selector: '#poolSourceModal .source-card[data-source="native"]',
-          title: "选原版角色",
-          html: `<p>点「原版角色」。</p>`,
+          title: "选择来源",
+          html: `<p>点「原版角色」，进入游戏自带外观列表。</p>`,
         },
         {
           page: "pool",
           open: "identities",
           action: "#identityModal .identity-add",
           selector: "#identityModal .identity-add",
-          title: "加一个外观",
-          html: `<p>点任意一行的加号。</p>`,
+          title: "加入外观",
+          html: `<p>点任意一行的加号，把这个外观放进当前池。</p>`,
         },
         {
           page: "rulesets",
           action: '#rulesetList .ruleset-card:not(.active)',
           selector: '#rulesetList .ruleset-card:not(.active)',
           title: "启用规则集",
-          html: `<p>点一张没有「已启用」的卡片。</p>`,
+          html: `<p>点一张没有「已启用」的卡片，规则集生效后才会随机到它。</p>`,
         },
       ];
       let tutorialOpen = false, tutorialIndex = -1;
       function tutorialIntro() {
         $("#tutorialTitle").textContent = "欢迎使用镜像幻化";
-        $("#tutorialBody").innerHTML = `<p>按高亮处点 6 次，完成即可。</p>`;
+        $("#tutorialBody").innerHTML = `<p>按高亮处完成 6 步：选罪人池 → 加外观 → 启用规则集。</p>`;
         $("#tutorialProgress").textContent = "动手试一遍 · 6 步";
         $("#tutorialPrev").classList.add("hidden");
         $("#tutorialNext").textContent = "开始教程";
