@@ -62338,6 +62338,450 @@
           25
         ],
         "metadata_evidence": "serialized timelines"
+      },
+      {
+        "sinner": "101",
+        "identity_id": "story_6002_Kurokumo_kumichoAppearance",
+        "appearance_name": "6002_Kurokumo_kumichoAppearance",
+        "asset_key": "SD_Enemy/6002_Kurokumo_kumichoAppearance.prefab",
+        "name": "黑云会 第三组组长 峰",
+        "weight": 1,
+        "story_metadata": {
+          "AppearanceName": "6002_Kurokumo_kumichoAppearance",
+          "motionList": [
+            {
+              "motionDetail": 7,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.049999999999,
+                  "hitMarkerTime": 0.46666666666666673,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.26666666666666694,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.26666666666666816,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                }
+              ]
+            },
+            {
+              "motionDetail": 8,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.016666666666,
+                  "hitMarkerTime": 0.46666666666666673,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.2833333333333335,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.2333333333333329,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.20000000298023224
+                }
+              ]
+            },
+            {
+              "motionDetail": 9,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.46666666666666673,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.41666666666666663,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                }
+              ]
+            },
+            {
+              "motionDetail": 10,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.999999999999,
+                  "hitMarkerTime": 1.416666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 0.699999999999,
+                  "hitMarkerTime": 0.11666666666666764,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 2.399999936421,
+                  "hitMarkerTime": 0.8333332697550455,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                }
+              ]
+            },
+            {
+              "motionDetail": 11,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 0.8999999999989999,
+                  "hitMarkerTime": 0.4333333333333333,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 0.749999999999,
+                  "hitMarkerTime": 0.3166667222976686,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.20000000298023224
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 2.466666730244,
+                  "hitMarkerTime": 0.433333396911621,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.25
+                }
+              ]
+            },
+            {
+              "motionDetail": 12,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.36666666666666675,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.10000000149011612
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.5333333333333339,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.10000000149011612
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.31666666666666654,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.10000000149011612
+                }
+              ]
+            },
+            {
+              "motionDetail": 13,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.233333333332,
+                  "hitMarkerTime": 0.6499999999999995,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 4.833333333332,
+                  "hitMarkerTime": 0.31666666666666665,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.20000000298023224
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 0.983333333332,
+                  "hitMarkerTime": 0.26666666666666666,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.0
+                },
+                {
+                  "motionIndex": 3,
+                  "duration": 3.099999936421,
+                  "hitMarkerTime": 1.3999999364217102,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.4000000059604645
+                }
+              ]
+            }
+          ]
+        },
+        "story_timeline_names": {
+          "7": [
+            "Kurokumo_kumicho_S1_Timeline_1",
+            "Kurokumo_kumicho_S1_Timeline_2",
+            "Kurokumo_kumicho_S1_Timeline_3"
+          ],
+          "8": [
+            "Kurokumo_kumicho_S2_Timeline_1",
+            "Kurokumo_kumicho_S2_Timeline_2",
+            "Kurokumo_kumicho_S2_Timeline_3"
+          ],
+          "9": [
+            "Kurokumo_kumicho_S3_Timeline_1",
+            "Kurokumo_kumicho_S3_Timeline_2"
+          ],
+          "10": [
+            "Kurokumo_kumicho_S4_Timeline_1",
+            "Kurokumo_kumicho_S4_Timeline_2",
+            "Kurokumo_kumicho_S4_Timeline_3"
+          ],
+          "11": [
+            "Kurokumo_kumicho_S5_Timeline_1",
+            "Kurokumo_kumicho_S5_Timeline_2",
+            "Kurokumo_kumicho_S5_Timeline_3"
+          ],
+          "12": [
+            "Kurokumo_kumicho_S6_Timeline_1",
+            "Kurokumo_kumicho_S6_Timeline_2",
+            "Kurokumo_kumicho_S6_Timeline_3"
+          ],
+          "13": [
+            "Kurokumo_kumicho_S7_Timeline_1",
+            "Kurokumo_kumicho_S7_Timeline_2",
+            "Kurokumo_kumicho_S7_Timeline_3",
+            "Kurokumo_kumicho_S7_Timeline_4"
+          ]
+        },
+        "excluded_actions": [],
+        "category": "humanoid_boss",
+        "verified_attack_details": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "metadata_evidence": "serialized timelines",
+        "discovery_source": "local_cache",
+        "translation_status": "本地中文",
+        "chapter": "unassigned",
+        "chapter_label": "未归档",
+        "chapter_memberships": [
+          {
+            "chapter": "unassigned",
+            "label": "未归档"
+          }
+        ]
+      },
+      {
+        "sinner": "101",
+        "identity_id": "story_8032_LightningBeastNewAppearance",
+        "appearance_name": "8032_LightningBeastNewAppearance",
+        "asset_key": "SD_Abnormality/8032_LightningBeastNewAppearance.prefab",
+        "name": "巷头恶犬",
+        "weight": 1,
+        "story_metadata": {
+          "AppearanceName": "8032_LightningBeastNewAppearance",
+          "motionList": [
+            {
+              "motionDetail": 7,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.45,
+                  "hitMarkerTime": 0.8666666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                }
+              ]
+            },
+            {
+              "motionDetail": 8,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 2.75,
+                  "hitMarkerTime": 1.833333333333333,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                }
+              ]
+            },
+            {
+              "motionDetail": 9,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 2.75,
+                  "hitMarkerTime": 1.833333333333333,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 1.2666666666666666,
+                  "hitMarkerTime": 0.45,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.0
+                }
+              ]
+            },
+            {
+              "motionDetail": 10,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 0.9500000000000001,
+                  "hitMarkerTime": 0.11666666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.05000000074505806
+                }
+              ]
+            },
+            {
+              "motionDetail": 11,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 0.9500000000000001,
+                  "hitMarkerTime": 0.11666666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.05000000074505806
+                }
+              ]
+            },
+            {
+              "motionDetail": 12,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.95,
+                  "hitMarkerTime": 1.35,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                }
+              ]
+            },
+            {
+              "motionDetail": 13,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.95,
+                  "hitMarkerTime": 1.35,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                }
+              ]
+            },
+            {
+              "motionDetail": 14,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 0.9500000000000001,
+                  "hitMarkerTime": 0.11666666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.05000000074505806
+                }
+              ]
+            },
+            {
+              "motionDetail": 15,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 3.8000000000000003,
+                  "hitMarkerTime": 1.1333333333333333,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.0
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 3.1999999999999997,
+                  "hitMarkerTime": 0.0,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.0
+                }
+              ]
+            }
+          ]
+        },
+        "story_timeline_names": {
+          "7": [
+            "LightningBeast_S1_Timeline"
+          ],
+          "8": [
+            "LightningBeast_S2_Timeline_1"
+          ],
+          "9": [
+            "LightningBeast_S2_Timeline_1",
+            "LightningBeast_S2_Timeline_2"
+          ],
+          "10": [
+            "LightningBeast_S3_Timeline"
+          ],
+          "11": [
+            "LightningBeast_S3_Timeline"
+          ],
+          "12": [
+            "LightningBeast_S4_Timeline"
+          ],
+          "13": [
+            "LightningBeast_S4_Timeline"
+          ],
+          "14": [
+            "LightningBeast_S3_Timeline"
+          ],
+          "15": [
+            "LightningBeast_S5_Timeline 1",
+            "LightningBeast_S5_Timeline 2"
+          ]
+        },
+        "excluded_actions": [],
+        "category": "humanoid_boss",
+        "verified_attack_details": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "metadata_evidence": "serialized timelines",
+        "discovery_source": "local_cache",
+        "translation_status": "本地中文",
+        "chapter": "unassigned",
+        "chapter_label": "未归档",
+        "chapter_memberships": [
+          {
+            "chapter": "unassigned",
+            "label": "未归档"
+          }
+        ]
       }
     ]
   },
