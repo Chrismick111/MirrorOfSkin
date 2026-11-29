@@ -48,7 +48,11 @@ def main():
         policies = native.parent / 'MirrorOfSkin' / 'Assets' / 'SkinPolicies'
         test_policies = output / 'Assets' / 'SkinPolicies'
         shutil.copytree(policies, test_policies)
-        generic = (test_policies / 'BRolandBaseAppearance.cfg').read_text(encoding='ascii').splitlines()
+        policy = test_policies / 'BRolandBaseAppearance.cfg'
+        # Keep the fixture byte-identical to the repository blob even when the
+        # working tree was checked out with CRLF line endings.
+        policy.write_bytes(policy.read_bytes().replace(b'\r\n', b'\n'))
+        generic = policy.read_text(encoding='ascii').splitlines()
         generic[2] = 'Assets/Prefab/OtherModel.prefab'
         generic[4:6] = ['OtherModelAppearance', '12345_ExampleAppearance']
         generic[6:9] = ['0' * 29 + '2' + '0' * 98, '0' * 128, '0' * 29 + '1' + '0' * 98]
