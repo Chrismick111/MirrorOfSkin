@@ -3332,11 +3332,19 @@
           tryLabel: "帮我加一个",
         },
         {
-          page: "rulesets",
-          action: '#rulesetList .ruleset-card[data-kind="sinner"]',
-          selector: '#rulesetList .ruleset-card[data-kind="sinner"]',
-          title: "切换到你要编辑的罪人池",
-          html: `<p>请点击一张<strong>单人格规则集</strong>卡片，切换到对应罪人的对象池。</p><ul><li>顶部会显示当前正在编辑的罪人。</li><li>只有选对池子，后面添加的外观才会用到正确的角色身上。</li></ul>`,
+          page: "pool",
+          action: "#scopeGo",
+          selector: "#scopeGo",
+          title: "打开池子切换窗口",
+          html: `<p>请点击人格池右上角的<strong>方格按钮</strong>，打开池子切换窗口。</p><ul><li>这里不是去规则集页切换，而是在这个弹窗里选你要编辑的罪人。</li><li>点开后下一步会继续带你选择。</li></ul>`,
+        },
+        {
+          page: "pool",
+          open: "picker",
+          action: '#rulePickerList .ruleset-card[data-kind="sinner"]',
+          selector: '#rulePickerList .ruleset-card[data-kind="sinner"]',
+          title: "在窗口里切换到你要编辑的罪人池",
+          html: `<p>请在弹窗里点击一张<strong>某人·全部人格</strong>的卡片，切换到对应罪人的对象池。</p><ul><li>切换后窗口会自动关闭，人格池会显示该罪人的内容。</li><li>只有选对池子，前面加的外观才会用到正确的角色身上。</li></ul>`,
         },
         {
           page: "rulesets",
@@ -3351,7 +3359,7 @@
       function tutorialIntro() {
         $("#tutorialTitle").textContent = "欢迎使用镜像幻化";
         $("#tutorialBody").innerHTML = `<p>这次只教三件事，而且每一步都要<strong>亲手点一遍</strong>：怎么添加角色幻化内容、怎么切换到你要编辑的罪人对象池、最后怎么确认规则集已经启用。</p><p>重要位置会高亮，点对了才继续。</p><p>添加的外观再点一次减号就能移出，随时可撤销。</p>`;
-        $("#tutorialProgress").textContent = "动手试一遍 · 5 步";
+        $("#tutorialProgress").textContent = "动手试一遍 · 6 步";
         $("#tutorialPrev").classList.add("hidden");
         $("#tutorialNext").textContent = "开始教程";
         tutorialIndex = -1;
@@ -3388,6 +3396,10 @@
         else if (step.open === "identities") openIdentityModal(step);
         else if (step.open === "imported") openImportedModal(step);
         else if (step.open === "chapters") openChapterModal(step);
+        else if (step.open === "picker") {
+          renderRulesets();
+          showModal("#rulePickerModal");
+        }
       }
       function isCurrentTourStep(step) {
         return tutorialOpen && tutorialSteps[tutorialIndex] === step;
