@@ -288,7 +288,54 @@ int main(void)
   assert(pick(&latch, 1, 3, 0, donor, counts, ordinary, 0, &detail, &index));
   assert(detail == 9 && index != firstIndex);
 
+  /* 16. 规范源组：时长匹配必须用本次技能首币的源组查时长。
+   *     源表 12:1=1.200、10:1=1.467；目标组 8 的 8:1=1.267、8:2=1.367。
+   *     即使用例模拟后续 coin 改传 detail=10，只要规范源组仍是 12，
+   *     两次施放都应选中 8:1，不会出现片段顺序漂移。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[8] = 3;
+  ordinary[8] = 0x7;
+  donor[8][0] = 2.267;
+  donor[8][1] = 1.267;
+  donor[8][2] = 1.367;
+  double source[128][32];
+  memset(source, 0, sizeof(source));
+  source[12][1] = 1.200;
+  source[10][1] = 1.467;
+  latch.sourceDetail = 12;
+  detail = 8;
+  index = 0;
+  double first = sr_segment_source_seconds(source, latch.sourceDetail, 1);
+  double variant = sr_segment_source_seconds(source, 10, 1);
+  assert(first == 1.200 && variant == 1.467);
+  assert(sr_segment_source_seconds(source, 12, 32) == 0);
+  assert(sr_segment_source_seconds(source, -1, 1) == 0);
+  assert(sr_segment_source_seconds(NULL, 12, 1) == 0);
+  assert(pick_fit(&latch, 0, first, 0, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 8 && index == 1);
+  assert(!strcmp(latch.why, "fit"));
+  /* 下一币继续使用规范时长 12:1，与首币顺序一致；若误用变体 10:1，
+   * 这里会改选 8:2，正是需要避免的“微微偏移”。 */
+  assert(pick_fit(&latch, 1, first, 1, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 8 && index == 2);
+
+  /* 17. 非攻击演出过滤：Reload/Buff/Special 是独立 token 时排除；
+   *     角色名里的 Buffe/Buffet 必须保留，Duel_Win 不在过滤范围内。 */
+  assert(sr_attack_timeline("Yisang_DeadButterfly_S1_Timeline_1"));
+  assert(!sr_attack_timeline("Yisang_DeadButterfly_Reload_Timeline_2"));
+  assert(!sr_attack_timeline("Yisang_DeadButterfly_reload_Timeline_1"));
+  assert(!sr_attack_timeline("Sinclair_Buffet_Special_Timeline_1"));
+  assert(!sr_attack_timeline("LittleBuffe_Buff_Timeline_1"));
+  assert(sr_attack_timeline("LittleBuffe_S1_Timeline_1"));
+  assert(sr_attack_timeline("Sinclair_Buffet_S2_Timeline"));
+  assert(sr_attack_timeline("Index_father_Duel_Win_Timeline_1"));
+  assert(!sr_attack_timeline(NULL));
+
   puts("PASS segment allocation: anchor walk, skip linked clips, neighbour "
-       "continuation, stable per-coin cache and safe cycle");
+       "continuation, stable per-coin cache, canonical source timing, "
+       "attack timeline filter and safe cycle");
   return 0;
 }

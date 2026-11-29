@@ -1320,7 +1320,9 @@ static void cache_ordinary_clips(void *app,uint32_t mask[128],Skin *donor){
    void *tl=list_item(assets,k);int ok=0;char name[128];
    void *getter=tl?find_method(ui_class(tl),"get_name",0):NULL;
    void *text=getter?call_obj(getter,tl,NULL,&ok):NULL;
-   if(!ok||!string_ascii(text,name,sizeof(name))||!sr_ordinary_timeline(name))continue;
+   /* 连线片段与 Reload/Buff/Special 演出都不参与攻击补位。 */
+   if(!ok||!string_ascii(text,name,sizeof(name))||!sr_ordinary_timeline(name)||
+      !sr_attack_timeline(name))continue;
    mask[d]|=UINT32_C(1)<<k;
   }
  }
@@ -2244,6 +2246,14 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
     /* 同一次动作沿用清单；动作/外观/舞台/形态变化时自动重建。 */
     sr_segment_scope(l, u->observedAction, u->observedViewer, app,
                      skin->internalStage, skin->form);
+    /*
+     * 把首币的源组固定为本次技能的规范源组。后续 coin 即使给出不同的
+     * 源 detail（同一技能的动画变体），也统一按这个组查源时长，
+     * 保证同技能多次施放的片段顺序一致。
+     */
+    if (coin == 0) {
+      l->sourceDetail = sourceDetail;
+    }
     int planBefore = l->builds;
 
     /*
@@ -2274,7 +2284,9 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
      * keepGroup=1 表示“每个 coin 自带目标组”，规划器保留该组；
      * 否则以第一次 coin 的组为锚点，先播完本组再借用邻近组。
      */
-    if (sr_segment_pick(l, coin, src ? src->seconds[sourceDetail][sourceIndex] : 0,
+    double sourceSeconds = sr_segment_source_seconds(
+        src ? src->seconds : NULL, l->sourceDetail, sourceIndex);
+    if (sr_segment_pick(l, coin, sourceSeconds,
                         dst ? dst->seconds : NULL, skin->motionCounts,
                         skin->ordinaryClips, sourceIndex,
                         (uint8_t)(u && u->coinKnown && u->coinLast),

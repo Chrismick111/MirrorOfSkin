@@ -58,6 +58,11 @@ typedef struct {
   int form;     /* 形态编号，切换时重新规划 */
 
   int anchor;      /* 锚点组：本次动作第一次 coin 指定的组 */
+  /* 规范源组：本次技能首币传来的源 detail。
+   * 游戏对同一技能的不同 coin 会给出不同的源 detail（变体动画），
+   * 如果每次都按当次 detail 查源时长，时长匹配就会在同一技能内改选片段，
+   * 表现为同技能多次施放“动画组微微偏移”。整条技能固定用首币的源组查时长。 */
+  int sourceDetail;
   int planLength;  /* 播放清单长度 */
   int builds;      /* 清单重建次数，用于只打印一次诊断日志 */
   int pos;         /* 最近一次选择在清单中的位置 */
@@ -112,6 +117,71 @@ static int sr_ordinary_timeline(const char *name)
   }
   return !strstr(name, "_Link") && !strstr(name, "_link") &&
          !strstr(name, "_LINK");
+}
+
+/*
+ * 攻击时间轴过滤：排除 Reload / Buff / Special 这类非攻击演出。
+ *
+ * 用下划线分隔的 token 精确匹配，而不是 strstr：
+ *   "Yisang_DeadButterfly_Reload_Timeline_2" 中的 Reload 是独立 token；
+ *   "LittleBuffe_S1_Timeline_1" / "Sinclair_Buffet_S2_Timeline" 里的
+ *   Buffe/Buffet 是角色名的一部分，必须保留为正常技能片段。
+ * Duel_Win 等名字不在此列，保持原有行为。
+ */
+static int sr_attack_name_token(const char *token, size_t length,
+                                const char *word)
+{
+  while (length && *word) {
+    char a = *token++;
+    char b = *word++;
+    if (a >= 'A' && a <= 'Z') {
+      a = (char)(a + ('a' - 'A'));
+    }
+    if (b >= 'A' && b <= 'Z') {
+      b = (char)(b + ('a' - 'A'));
+    }
+    if (a != b) {
+      return 0;
+    }
+    length--;
+  }
+  return length == 0 && *word == '\0';
+}
+
+static int sr_attack_timeline(const char *name)
+{
+  if (!name || !*name) {
+    return 0;
+  }
+  const char *part = name;
+  while (*part) {
+    const char *end = strchr(part, '_');
+    size_t length = end ? (size_t)(end - part) : strlen(part);
+    if (sr_attack_name_token(part, length, "Reload") ||
+        sr_attack_name_token(part, length, "Buff") ||
+        sr_attack_name_token(part, length, "Special")) {
+      return 0;
+    }
+    if (!end) {
+      break;
+    }
+    part = end + 1;
+  }
+  return 1;
+}
+
+/*
+ * 取规范源片段时长。seconds 为逐外观时长表，detail 固定为本次技能首币
+ * 的源组，这样后续 coin 的变体 detail 不会改变片段选择顺序。
+ * 越界或没有缓存时返回 0，规划器退化为顺序推进。
+ */
+static double sr_segment_source_seconds(const double seconds[128][32],
+                                        int detail, int index)
+{
+  if (!seconds || detail < 0 || detail >= 128 || index < 0 || index >= 32) {
+    return 0;
+  }
+  return seconds[detail][index];
 }
 
 static int sr_segment_entry_group(uint16_t entry)
