@@ -3316,20 +3316,31 @@
       const tutorialSteps = [
         {
           page: "pool",
+          action: "#scopeGo",
+          selector: "#scopeGo",
+          title: "打开池子切换窗口",
+          html: `<p>点击人格池右上角高亮的<strong>方格按钮</strong>即可，它只是打开切换窗口，不是让你只选这个。</p><ul><li>窗口里可以选<strong>任意罪人</strong>的池子，不限于当前角色。</li><li>点开后下一步会继续带你选择。</li></ul>`,
+        },        {
+          page: "pool",
+          open: "picker",
+          action: '#rulePickerList .ruleset-card',
+          selector: '#rulePickerList .ruleset-card',
+          title: "在窗口里切换到你要编辑的罪人池",
+          html: `<p>请在弹窗里点击任意一张<strong>某人·全部人格</strong>的卡片，切换到对应罪人的对象池；任何罪人都可以选。</p><ul><li>切换后窗口会自动关闭，人格池会显示该罪人的内容。</li><li>只有选对池子，前面加的外观才会用到正确的角色身上。</li></ul>`,
+        },        {
+          page: "pool",
           action: "#poolGrid .pool-add",
           selector: "#poolGrid .pool-add",
           title: "打开添加幻化内容",
           html: `<p>请点击高亮的“添加人格”加号卡片，亲自打开添加流程。</p><ul><li>不想动手也可以点“帮我点一下”。</li><li>这一步只打开窗口，不会改动你的外观池。</li></ul>`,
-        },
-        {
+        },        {
           page: "pool",
           open: "source",
           action: '#poolSourceModal .source-card[data-source="native"]',
           selector: '#poolSourceModal .source-card[data-source="native"]',
           title: "选择角色来源",
           html: `<p>请点击<strong>原版角色</strong>，进入外观选择窗口。</p><ul><li><strong>原版角色</strong>：游戏内的角色、Boss 与异想体外观。</li><li><strong>Mod 角色</strong>：私服 bundle 导入的外观，会进入独立窗口。</li></ul>`,
-        },
-        {
+        },        {
           page: "pool",
           open: "identities",
           action: "#identityModal .identity-add",
@@ -3337,23 +3348,7 @@
           title: "把一个幻化外观加入池子",
           html: `<p>请点任意一行的<strong>加号</strong>，把一个外观加入当前池。</p><ul><li>加入后再点同一行的减号就能移出，随时可撤销。</li><li>卡片上的数字是权重，改完会自动保存。</li></ul>`,
           tryLabel: "帮我加一个",
-        },
-        {
-          page: "pool",
-          action: "#scopeGo",
-          selector: "#scopeGo",
-          title: "打开池子切换窗口",
-          html: `<p>点击人格池右上角高亮的<strong>方格按钮</strong>即可，它只是打开切换窗口，不是让你只选这个。</p><ul><li>窗口里可以选<strong>任意罪人</strong>的池子，不限于当前角色。</li><li>点开后下一步会继续带你选择。</li></ul>`,
-        },
-        {
-          page: "pool",
-          open: "picker",
-          action: '#rulePickerList .ruleset-card',
-          selector: '#rulePickerList .ruleset-card',
-          title: "在窗口里切换到你要编辑的罪人池",
-          html: `<p>请在弹窗里点击任意一张<strong>某人·全部人格</strong>的卡片，切换到对应罪人的对象池；任何罪人都可以选。</p><ul><li>切换后窗口会自动关闭，人格池会显示该罪人的内容。</li><li>只有选对池子，前面加的外观才会用到正确的角色身上。</li></ul>`,
-        },
-        {
+        },        {
           page: "rulesets",
           action: '#rulesetList .ruleset-card:not(.active)',
           selector: '#rulesetList .ruleset-card:not(.active)',
@@ -3364,7 +3359,7 @@
       let tutorialOpen = false, tutorialIndex = -1;
       function tutorialIntro() {
         $("#tutorialTitle").textContent = "欢迎使用镜像幻化";
-        $("#tutorialBody").innerHTML = `<p>这次只教三件事，而且每一步都要<strong>亲手点一遍</strong>：怎么添加角色幻化内容、怎么切换到你要编辑的罪人对象池、最后怎么确认规则集已经启用。</p><p>重要位置会高亮，点对了才继续。</p><p>添加的外观再点一次减号就能移出，随时可撤销。</p>`;
+        $("#tutorialBody").innerHTML = `<p>这次只教三件事，而且每一步都要<strong>亲手点一遍</strong>：先切换到你要编辑的罪人对象池，再添加角色幻化内容，最后确认规则集已经启用。</p><p>重要位置会高亮，点对了才继续。</p><p>添加的外观再点一次减号就能移出，随时可撤销。</p>`;
         $("#tutorialProgress").textContent = "动手试一遍 · 6 步";
         $("#tutorialPrev").classList.add("hidden");
         $("#tutorialNext").textContent = "开始教程";
