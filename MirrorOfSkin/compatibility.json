@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": "1.4.6",
+ "version": "1.4.7",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
@@ -156,7 +156,7 @@
   "Workbench/ui/open_workbench.ps1": "3e06fbac80c48b8fe30fc2e94fccad00fafa0a00acb1e36dcf8553b758b4147a",
   "Workbench/voice_binding.py": "d533d8dd6f07cb352cdb86e7dd3dbadc48fc12b061fcbecdaa62a9fe63956242",
   "Workbench/workbench.py": "f9b65ca3252de9aafc220a78aa1b87af0b98643d828daa7164d74ce1c7b0237b",
-  "addon_info.json": "8bbc3f9d7d2760d7e1ef68032fb9bfc76516b841de9b4db2e7809ef03b189069",
+  "addon_info.json": "ec17eadf6d71b99526f12d61d0ba8803f10cd9a8c050c5ceb2d46a6bda49603e",
   "auto_discovery.py": "a210acfbb12cafe54b8ca65d7d61ff88d640dc4a532b7f71f119f58bf6f28eac",
   "boss_chapters.json": "672d789f627f49321034845d00eaed8e5c0a4044186f4adc8d33b5f0e0ca40b8",
   "custom_pools.py": "1813b2c131aa72598b8351b7aaccf9fd823676c4784964a10097a8eb07032122",
