@@ -36,6 +36,11 @@ int main(void){
  swprintf(line,512,L"%ls/%ls/%ls",collection,package,filename);
  assert(imported_bundle_relative(bytes,encode(line,bytes),filename,relative,512));
  assert(wcsstr(relative,package)&&!wcschr(relative,L'/'));
+ swprintf(line,512,L"imported-appearance/%ls/%ls",package,filename);
+ assert(imported_bundle_relative(bytes,encode(line,bytes),filename,relative,512));
+ assert(wcsstr(relative,L"imported-appearance\\")&&wcsstr(relative,package));
+ swprintf(line,512,L"imported-appearance/../%ls",filename);
+ assert(!imported_bundle_relative(bytes,encode(line,bytes),filename,relative,512));
  swprintf(line,512,L"%ls/%ls/%ls\r\n",collection,package,filename);
  assert(imported_bundle_relative(bytes,encode(line,bytes),filename,relative,512));
  swprintf(line,512,L"%ls/%ls/%ls\nother",collection,package,filename);
@@ -80,6 +85,17 @@ int main(void){
  assert(!imported_bundle_matches_loaded(look,filename,NULL));
  assert(!imported_bundle_matches_loaded("OtherAppearance",filename,bundle));
 
+ assert(DeleteFileW(bundle)&&RemoveDirectoryW(folder)&&RemoveDirectoryW(top));
+ assert(!imported_bundle_path(look,filename,NULL,out,MAX_PATH));
+ swprintf(line,512,L"imported-appearance/%ls/%ls",package,filename);
+ save(loc,bytes,encode(line,bytes));
+ assert(addon_file_path(top,MAX_PATH,L"imported-appearance")&&CreateDirectoryW(top,NULL));
+ swprintf(folder,MAX_PATH,L"%ls\\%ls",top,package);
+ assert(CreateDirectoryW(folder,NULL));
+ swprintf(bundle,MAX_PATH,L"%ls\\%ls",folder,filename);
+ save(bundle,"bundle",6);
+ assert(imported_bundle_path(look,filename,NULL,out,MAX_PATH)&&!wcscmp(out,bundle));
+ assert(imported_bundle_matches_loaded(look,filename,bundle));
  assert(DeleteFileW(bundle)&&RemoveDirectoryW(folder)&&RemoveDirectoryW(top));
  assert(!imported_bundle_path(look,filename,NULL,out,MAX_PATH));
  assert(DeleteFileW(loc));

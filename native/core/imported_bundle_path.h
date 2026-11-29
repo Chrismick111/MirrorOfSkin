@@ -6,6 +6,7 @@
 static int imported_bundle_relative(const char *bytes,DWORD n,const wchar_t *file,
                                     wchar_t *relative,size_t cap){
  static const wchar_t top[]=L"\u5916\u6765\u5916\u89c2/";
+ static const wchar_t currentTop[]=L"imported-appearance/";
  if(!n||n>=512)return 0;
  if(bytes[n-1]=='\n'){
   --n;
@@ -16,8 +17,11 @@ static int imported_bundle_relative(const char *bytes,DWORD n,const wchar_t *fil
  int length=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,bytes,(int)n,wide,511);
  if(length<=0)return 0;
  wide[length]=0;
- const size_t prefix=(sizeof(top)/sizeof(*top))-1;
- if((size_t)length<=prefix||wcsncmp(wide,top,prefix))return 0;
+ size_t prefix=(sizeof(currentTop)/sizeof(*currentTop))-1;
+ if((size_t)length<=prefix||wcsncmp(wide,currentTop,prefix)){
+  prefix=(sizeof(top)/sizeof(*top))-1;
+  if((size_t)length<=prefix||wcsncmp(wide,top,prefix))return 0;
+ }
  wchar_t *name=wide+prefix,*slash=wcschr(name,L'/');
  if(!slash||slash==name||slash-name>124||slash[-1]==L'.'||slash[-1]==L' '||
     wcscmp(slash+1,file)||(size_t)length>=cap)return 0;

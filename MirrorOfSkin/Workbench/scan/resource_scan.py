@@ -66,7 +66,7 @@ def scan(root,cache,unity,game=None):
     needs_chapters=bool(missing_chapters())
     needs_art_scan=needs_discovery or needs_chapters
     known_sources=set()
-    for value in read(wb/'data/portrait_source_paths.json').values():
+    for value in auto_artwork.load_source_paths(root).values():
         if isinstance(value,str) and value.startswith('Assets/'):
             known_sources.add(value.lower().replace('\\','/'))
     for folder,manifest_name in (('portraits','portrait_manifest.json'),('local_portraits','local_portraits/local_portraits.json')):
@@ -177,7 +177,7 @@ def targeted(root,cache,unity,ids,*,max_newest=400,game=None):
     import auto_artwork
     root=pathlib.Path(root);wb=root/'Workbench'
     pools=read(root/'Assets/runtime/all_sinners_pools.json')
-    source_paths=read(wb/'data/portrait_source_paths.json')
+    source_paths=auto_artwork.load_source_paths(root)
     if not isinstance(source_paths,dict):source_paths={}
     explicit={str(k).lower().replace('\\','/'):str(v) for k,v in source_paths.items() if isinstance(v,str)}
     wanted=set(map(str,ids))

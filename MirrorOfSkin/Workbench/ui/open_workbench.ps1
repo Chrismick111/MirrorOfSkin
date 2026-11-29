@@ -69,11 +69,13 @@ function Show-WorkbenchWindow([string]$url,[int]$serverId){
   New-Item -ItemType Directory -Force -Path $webData|Out-Null
   $form=New-Object System.Windows.Forms.Form
   $form.Text='镜像幻化'
-  $area=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
-  $form.Width=[Math]::Max(1100,[Math]::Min(1400,[int]($area.Width*0.82)))
-  $form.Height=[Math]::Max(760,[Math]::Min(1200,$area.Height-40))
-  $form.MinimumSize=New-Object System.Drawing.Size(1000,650)
-  $form.StartPosition='CenterScreen'
+  $area=[System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position).WorkingArea
+  $width=[Math]::Min($area.Width,[Math]::Max([Math]::Min(1100,$area.Width),[Math]::Min(1400,[int]($area.Width*0.82))))
+  $height=[Math]::Min($area.Height,[Math]::Max([Math]::Min(760,$area.Height),[Math]::Min(1200,[Math]::Max(1,$area.Height-40))))
+  $form.MinimumSize=New-Object System.Drawing.Size([Math]::Min(1000,$area.Width),[Math]::Min(650,$area.Height))
+  $form.Size=New-Object System.Drawing.Size($width,$height)
+  $form.StartPosition='Manual'
+  $form.Location=New-Object System.Drawing.Point(($area.Left+[int](($area.Width-$width)/2)),($area.Top+[int](($area.Height-$height)/2)))
   $icon=Join-Path $launcherRoot 'assets\images\icon\icon.ico'
   if(Test-Path -LiteralPath $icon){try{$form.Icon=New-Object System.Drawing.Icon($icon)}catch{}}
   $web=New-Object Microsoft.Web.WebView2.WinForms.WebView2

@@ -68,6 +68,13 @@ def _acquire_lock(path, server_pid):
     return False
 
 
+def window_geometry(sw, sh, sx=0, sy=0):
+    sw, sh = max(1, int(sw)), max(1, int(sh))
+    width = min(sw, max(min(1100, sw), min(1400, int(sw * .82))))
+    height = min(sh, max(min(760, sh), min(1200, max(1, sh - 40))))
+    return width, height, int(sx) + (sw-width)//2, int(sy) + (sh-height)//2
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", required=True)
@@ -93,10 +100,7 @@ def main():
         if screens:
             screen = screens[0]
             sw, sh = int(screen.width), int(screen.height)
-            width = max(1100, min(1400, int(sw * 0.82)))
-            height = max(760, min(1200, sh - 40))
-            x = int(getattr(screen, "x", 0)) + max(0, (sw - width) // 2)
-            y = int(getattr(screen, "y", 0)) + max(0, (sh - height) // 2)
+            width, height, x, y = window_geometry(sw, sh, getattr(screen, "x", 0), getattr(screen, "y", 0))
     except Exception:
         pass
     icon = launcher / "assets/images/icon/icon.ico"
@@ -105,9 +109,9 @@ def main():
         args.url,
         width=width or 1280,
         height=height or 900,
-        x=x or None,
-        y=y or None,
-        min_size=(1000, 650),
+        x=x if width else None,
+        y=y if height else None,
+        min_size=(min(1000, width) if width else 1000, min(650, height) if height else 650),
         background_color="#17191d",
         text_select=True,
     )

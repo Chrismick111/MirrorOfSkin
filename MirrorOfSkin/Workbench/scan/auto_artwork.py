@@ -34,6 +34,40 @@ def atomic_write(path, data, binary=False):
     os.replace(tmp, path)
 
 
+def _read_source_index(path):
+    try:
+        value = json.loads(path.read_text(encoding='utf-8-sig'))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def load_source_paths(root):
+    wb = pathlib.Path(root) / 'Workbench'
+    base = _read_source_index(wb / 'data/portrait_source_paths.json')
+    local = _read_source_index(wb / 'portrait_source_paths.local.json')
+    result = dict(base) if isinstance(base, dict) else {}
+    if isinstance(local, dict):
+        for identity, key in local.items():
+            if isinstance(identity, str) and isinstance(key, str) and key.startswith('Assets/'):
+                result.setdefault(identity, key)
+    return result
+
+
+def save_source_backfill(root, backfill, appearances):
+    if not backfill:
+        return
+    path = pathlib.Path(root) / 'Workbench/portrait_source_paths.local.json'
+    local = _read_source_index(path)
+    local = dict(local) if isinstance(local, dict) else {}
+    existing = load_source_paths(root)
+    for identity, key in backfill.items():
+        if identity in appearances and isinstance(key, str) and key.startswith('Assets/') and identity not in existing:
+            local[identity] = key
+    if local:
+        atomic_write(path, json.dumps(local, ensure_ascii=False, indent=2) + '\n')
+
+
 def manifest_revision(manifest):
     blob = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
                       separators=(',', ':')).encode('utf8')
@@ -263,8 +297,7 @@ def extract(root, cache, unity, files=None, *, game=None, index=None,
     appearances = {str(e.get('identity_id', '')): str(e.get('appearance_name', ''))
                    for p in pools.values() for e in p.get('entries', [])}
     wanted = candidates(pools, load(wb / 'portrait_manifest.json', {}), manifest, root=root)
-    source_path_file = wb / 'data/portrait_source_paths.json'
-    source_paths = load(source_path_file, {})
+    source_paths = load_source_paths(root)
     if not isinstance(source_paths, dict):
         source_paths = {}
     source_lookup = {}
@@ -405,13 +438,7 @@ def extract(root, cache, unity, files=None, *, game=None, index=None,
                 errors.append({'asset': key, 'error': str(exc)[:200]})
     if added:
         flush_manifest()
-    if backfill:
-        merged = dict(source_paths)
-        for identity, key in backfill.items():
-            if identity in appearances and isinstance(key, str) and key.startswith('Assets/'):
-                merged.setdefault(identity, key)
-        atomic_write(source_path_file,
-                     json.dumps(merged, ensure_ascii=False, indent=2) + '\n')
+    save_source_backfill(root, backfill, appearances)
 
     report('chapter', 0, 1, '正在检查章节图片', added=len(added),
            revision=manifest_revision(manifest))
