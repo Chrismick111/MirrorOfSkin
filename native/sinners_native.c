@@ -2096,65 +2096,251 @@ static void *motion_anim_item_hook(void *retbuf,void *app,int sourceDetail,int d
  return result;
 }
 typedef struct {void *app;int detail,index;} MotionDelivery;
-static MotionDelivery forward_projected_motion(void *app,int detail,uint8_t a1,int index,uint8_t a3,void *cb,uint8_t a5,void *mi,int sourceDetail,int sourceIndex,int coin,int validAction,void *weaponAction,int weaponCoin){
- ProjectionContext saved=g_projection;
- Unit *u=unit_for_app(app);
- Skin *skin=u?skin_for_app(u,app):NULL;int chosen=-1;
- int importedAttack=skin&&skin->imported&&sr_attack_detail(sourceDetail,u->coinKnown,u->coinMotion,u->coinDefense,introApp==app);
- if(u&&skin&&enabled_now()&&!cleanup_pending&&!g_motionDepth&&u->staticHidden&&!u->coinDefense&&
-    !(g_rows[skin->row].excluded&2)&&is_skill_detail(sourceDetail)&&
-    !sr_verified_attack_count(skin->motionCounts)){
-  visible_attack_begin(u,skin,sourceDetail,coin);keep_hidden_timing_active(u);
-  app=u->baseApp;skin=NULL;detail=sourceDetail;index=sourceIndex;
- }
- int specialDetail=-1,specialIndex=-1;
- if(skin_has_coin_groups(skin)&&enabled_now()&&!cleanup_pending&&!g_motionDepth&&introApp!=app&&!u->coinDefense&&is_skill_detail(sourceDetail)){
-  int passthrough=group_source_passthrough(u,skin);
-  detail=group_for_coin(u,skin,weaponAction,weaponCoin,sourceDetail,detail);
-  if(detail>=0&&detail<SR_MOTION_CACHE&&skin->motionCounts[detail]>0){
-   int count=skin->motionCounts[detail];
-   if(passthrough&&detail==sourceDetail&&sourceIndex<count)index=sourceIndex;
-   else if(!passthrough&&weaponAction&&weaponCoin>=0&&weaponCoin<SR_VARIETY_COINS&&skin->weaponGroups[weaponCoin]==detail)index=skin->weaponParts[weaponCoin];
-   else if(index>=count)index=count-1;
-   chosen=detail;
+/*
+ * 把原技能的一个动作投影到目标外观上。
+ *
+ * 流程：
+ *   1. 静态隐藏的攻击先走 visible_attack_begin，把可见外观切换成基础外观；
+ *   2. “每组一个动作”的外观（如武器分组）先由 group_for_coin 决定目标组；
+ *   3. 普通外观再交给 SrSegmentLatch 逐 coin 规划片段，避免源片段编号重复
+ *      导致同一段动画反复播放；
+ *   4. 规划失败时退回“映射 detail + 截断 index”的保守路径；
+ *   5. 输出 segment actual 日志，记录每个 coin 的最终选择与原因。
+ */
+static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1,
+                                               int index, uint8_t a3, void *cb,
+                                               uint8_t a5, void *mi,
+                                               int sourceDetail, int sourceIndex,
+                                               int coin, int validAction,
+                                               void *weaponAction, int weaponCoin)
+{
+  /* 投影过程中可能重入，先保存外层上下文，函数末尾恢复。 */
+  ProjectionContext saved = g_projection;
+
+  Unit *u = unit_for_app(app);
+  Skin *skin = u ? skin_for_app(u, app) : NULL;
+  int chosen = -1;
+
+  /* 该动作是否属于导入外观自身的攻击表。 */
+  int importedAttack =
+      skin && skin->imported &&
+      sr_attack_detail(sourceDetail, u->coinKnown, u->coinMotion,
+                       u->coinDefense, introApp == app);
+
+  /*
+   * 静态隐藏的单位第一次攻击时还没有可见外观：
+   * 切到 baseApp 并交给 visible_attack_begin 处理，本次不再做补位。
+   */
+  if (u && skin && enabled_now() && !cleanup_pending && !g_motionDepth &&
+      u->staticHidden && !u->coinDefense && !(g_rows[skin->row].excluded & 2) &&
+      is_skill_detail(sourceDetail) && !sr_verified_attack_count(skin->motionCounts)) {
+    visible_attack_begin(u, skin, sourceDetail, coin);
+    keep_hidden_timing_active(u);
+    app = u->baseApp;
+    skin = NULL;
+    detail = sourceDetail;
+    index = sourceIndex;
   }
- }
- else if(skin&&importedAttack)chosen=detail;
- /* Local skins still use the common per-coin planner after their authored
-    weapon/group selection; otherwise a repeated source index replays a clip. */
- if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&skin&&introApp!=app&&validAction&&
-    !u->preserveSpecial&&!u->coinDefense&&u->coinKnown&&is_skill_detail(sourceDetail)&&
-    !(skin->imported&&skin->imported->routeCount)&&
-    ((!skin_has_coin_groups(skin)&&!skin->imported)||(detail>=0&&detail<SR_MOTION_CACHE&&skin->ordinaryClips[detail]))&&
-    sourceIndex>=0&&sourceIndex<TC_COINS&&(u->ordinarySourceClips[sourceDetail]&(UINT32_C(1)<<sourceIndex))&&
-    !(g_rows[skin->row].excluded&(SR_STATIC_APPEARANCE_FLAG|2))&&
-    coin>=0&&coin<SR_VARIETY_COINS&&u->observedAction&&u->observedViewer&&u->viewerActive&&
-    sr_verified_paired_attack(skin->motionCounts,paired_source(u,skin),motion_identity(skin),sourceDetail,-1)<0&&
-    !sr_salvador_s3(skin->motionCounts,u->baseName,motion_identity(skin),sourceDetail,coin,&specialDetail,&specialIndex)){
-  SrSegmentLatch *l=&u->segmentLatch;
-  sr_segment_scope(l,u->observedAction,u->observedViewer,app,skin->internalStage,skin->form);
-  TimeRecord *src=NULL,*dst=NULL;
-  if(!l->seen[coin]){
-   for(int k=0;k<g_timeCount;k++){
-    if(!strcmp(g_timeRecords[k]->look,u->baseName))src=g_timeRecords[k];
-    if(!strcmp(g_timeRecords[k]->look,skin_timing_key(skin)))dst=g_timeRecords[k];
-    if(src&&dst)break;
-   }
+
+  int specialDetail = -1;
+  int specialIndex = -1;
+
+  /*
+   * 路径 A：外观自己维护“每个 coin 用哪个动作组”。
+   * group_for_coin 完成原组 -> 目标组的映射。
+   */
+  if (skin_has_coin_groups(skin) && enabled_now() && !cleanup_pending &&
+      !g_motionDepth && introApp != app && !u->coinDefense &&
+      is_skill_detail(sourceDetail)) {
+    int passthrough = group_source_passthrough(u, skin);
+    detail = group_for_coin(u, skin, weaponAction, weaponCoin, sourceDetail,
+                            detail);
+
+    if (detail >= 0 && detail < SR_MOTION_CACHE &&
+        skin->motionCounts[detail] > 0) {
+      int count = skin->motionCounts[detail];
+
+      /*
+       * 片段编号的选择优先级：
+       *   1. 原样透传且源片段在目标组范围内：保留 sourceIndex；
+       *   2. 武器分组：使用为本次 coin 预先分配的武器片段；
+       *   3. 其他情况：越界时截断到组内最后一个片段。
+       */
+      if (passthrough && detail == sourceDetail && sourceIndex < count) {
+        index = sourceIndex;
+      } else if (!passthrough && weaponAction && weaponCoin >= 0 &&
+                 weaponCoin < SR_VARIETY_COINS &&
+                 skin->weaponGroups[weaponCoin] == detail) {
+        index = skin->weaponParts[weaponCoin];
+      } else if (index >= count) {
+        index = count - 1;
+      }
+      chosen = detail;
+    }
+  } else if (skin && importedAttack) {
+    /* 路径 B：导入外观已经有正确的 detail/index，直接使用。 */
+    chosen = detail;
   }
-  if(sr_segment_pick(l,coin,src?src->seconds[sourceDetail][sourceIndex]:0,
-                     dst?dst->seconds:NULL,skin->motionCounts,skin->ordinaryClips,
-                     sourceIndex,(uint8_t)(u&&u->coinKnown&&u->coinLast),&detail,&index))chosen=detail;
- }
- if(chosen<0&&skin&&detail>=0&&detail<SR_MOTION_CACHE&&skin->motionCounts[detail]>0&&
-    !u->coinDefense&&is_skill_detail(sourceDetail)){
-  chosen=detail;
-  if(index>=skin->motionCounts[detail])index=skin->motionCounts[detail]-1;
-  static DWORD lastProjLog[SR_UNIT_MAX];int slot=(int)(u-g_units);DWORD now=GetTickCount();
-  if(slot>=0&&slot<SR_UNIT_MAX&&(DWORD)(now-lastProjLog[slot])>=5000){
-   lastProjLog[slot]=now;char line[192];snprintf(line,sizeof(line),"segment planner unavailable; using mapped detail for projection look=%.63s detail=%d index=%d",skin->look,detail,index);bootlog(line);
+
+  /* 日志用的补位状态；未走规划器时保持 none/0/-1。 */
+  const char *segmentWhy = "none";
+  int segmentPlan = 0;
+  int segmentPos = -1;
+
+  /*
+   * 路径 C：本地外观的逐 coin 补位。
+   *
+   * 条件（全部满足才进入）：
+   *   - 补位开关开启，且不在清理 / 重入 / 特殊保护状态；
+   *   - 这是真正的攻击动作（validAction），且 coin 信息已知；
+   *   - 外观不是“每个 coin 自行分组”的导入路由模式；
+   *   - 目标组存在且有普通片段；
+   *   - 源片段位图确认 sourceIndex 是普通时间轴；
+   *   - 没有已验证的成对攻击，也不是需要特殊处理的 Salvador S3。
+   */
+  if (enabled_now() && !cleanup_pending && !g_motionDepth && skin &&
+      introApp != app && validAction && !u->preserveSpecial && !u->coinDefense &&
+      u->coinKnown && is_skill_detail(sourceDetail) &&
+      !(skin->imported && skin->imported->routeCount) &&
+      ((!skin_has_coin_groups(skin) && !skin->imported) ||
+       (detail >= 0 && detail < SR_MOTION_CACHE &&
+        skin->ordinaryClips[detail])) &&
+      sourceIndex >= 0 && sourceIndex < TC_COINS &&
+      (u->ordinarySourceClips[sourceDetail] & (UINT32_C(1) << sourceIndex)) &&
+      !(g_rows[skin->row].excluded & (SR_STATIC_APPEARANCE_FLAG | 2)) &&
+      coin >= 0 && coin < SR_VARIETY_COINS && u->observedAction &&
+      u->observedViewer && u->viewerActive &&
+      sr_verified_paired_attack(skin->motionCounts, paired_source(u, skin),
+                                motion_identity(skin), sourceDetail, -1) < 0 &&
+      !sr_salvador_s3(skin->motionCounts, u->baseName, motion_identity(skin),
+                      sourceDetail, coin, &specialDetail, &specialIndex)) {
+    SrSegmentLatch *l = &u->segmentLatch;
+
+    /*
+     * coin 0 代表一次新的技能使用：无论动作对象是否被引擎复用，都从这里
+     * 重新开始清单。这样同一个技能每次播放的片段顺序完全一致；同一个
+     * coin 0 的重复回调会因为输入相同而得到相同结果。
+     */
+    if (coin == 0) {
+      sr_segment_clear(l);
+    }
+
+    /* 同一次动作沿用清单；动作/外观/舞台/形态变化时自动重建。 */
+    sr_segment_scope(l, u->observedAction, u->observedViewer, app,
+                     skin->internalStage, skin->form);
+    int planBefore = l->builds;
+
+    /*
+     * 只有新 coin 才查找时长缓存：
+     *   src = 原外观的时间轴时长；
+     *   dst = 目标外观的时间轴时长。
+     * 当前算法尚未使用时长，但保留参数以便后续做“等长片段优先”优化。
+     */
+    TimeRecord *src = NULL;
+    TimeRecord *dst = NULL;
+    if (!l->seen[coin]) {
+      for (int k = 0; k < g_timeCount; k++) {
+        if (!strcmp(g_timeRecords[k]->look, u->baseName)) {
+          src = g_timeRecords[k];
+        }
+        if (!strcmp(g_timeRecords[k]->look, skin_timing_key(skin))) {
+          dst = g_timeRecords[k];
+        }
+        if (src && dst) {
+          break;
+        }
+      }
+    }
+
+    /*
+     * keepGroup=1 表示“每个 coin 自带目标组”，规划器保留该组；
+     * 否则以第一次 coin 的组为锚点，先播完本组再借用邻近组。
+     */
+    if (sr_segment_pick(l, coin, src ? src->seconds[sourceDetail][sourceIndex] : 0,
+                        dst ? dst->seconds : NULL, skin->motionCounts,
+                        skin->ordinaryClips, sourceIndex,
+                        (uint8_t)(u && u->coinKnown && u->coinLast),
+                        skin_has_coin_groups(skin), &detail, &index)) {
+      chosen = detail;
+    }
+
+    /*
+     * 清单刚重建时打印一次顺序摘要：
+     *   segment plan look=<外观> anchor=<锚点组> clips=<总数> order=组:数量 ...
+     * 便于从日志确认“先本组、后邻近组”的顺序是否符合预期。
+     */
+    if (l->builds != planBefore) {
+      char msg[448];
+      int used = 0;
+      used += snprintf(msg + used, sizeof(msg) - used,
+                       "segment plan look=%.64s anchor=%d clips=%d order=",
+                       skin->look, l->anchor, l->planLength);
+      int runStart = 0;
+      while (runStart < l->planLength && used < (int)sizeof(msg) - 24) {
+        int group = sr_segment_entry_group(l->plan[runStart]);
+        int last = runStart;
+        while (last + 1 < l->planLength &&
+               sr_segment_entry_group(l->plan[last + 1]) == group) {
+          last++;
+        }
+        used += snprintf(msg + used, sizeof(msg) - used, "%d:%d ", group,
+                         last - runStart + 1);
+        runStart = last + 1;
+      }
+      bootlog(msg);
+    }
+
+    segmentWhy = l->why ? l->why : "none";
+    segmentPlan = l->planLength;
+    segmentPos = l->pos;
   }
- }
- if(u&&skin&&validAction&&coin>=0&&is_skill_detail(sourceDetail)){char msg[256];snprintf(msg,sizeof(msg),"segment actual look=%.95s source=%d:%d coin=%d target=%d:%d planned=%d",skin->look,sourceDetail,sourceIndex,coin,detail,index,chosen);bootlog(msg);}
+
+  /*
+   * 保底路径：规划器不可用时，仍然使用映射后的 detail，
+   * 并把越界 index 截断到组内最后一个片段。
+   */
+  if (chosen < 0 && skin && detail >= 0 && detail < SR_MOTION_CACHE &&
+      skin->motionCounts[detail] > 0 && !u->coinDefense &&
+      is_skill_detail(sourceDetail)) {
+    chosen = detail;
+    if (index >= skin->motionCounts[detail]) {
+      index = skin->motionCounts[detail] - 1;
+    }
+
+    /* 每个单位最多每 5 秒记录一次，避免保底路径刷屏。 */
+    static DWORD lastProjLog[SR_UNIT_MAX];
+    int slot = (int)(u - g_units);
+    DWORD now = GetTickCount();
+    if (slot >= 0 && slot < SR_UNIT_MAX &&
+        (DWORD)(now - lastProjLog[slot]) >= 5000) {
+      lastProjLog[slot] = now;
+      char line[192];
+      snprintf(line, sizeof(line),
+               "segment planner unavailable; using mapped detail for projection "
+               "look=%.63s detail=%d index=%d",
+               skin->look, detail, index);
+      bootlog(line);
+    }
+  }
+
+  /*
+   * 逐 coin 结果日志。字段含义：
+   *   source=原组:原片段   coin=本动作内序号
+   *   target=最终组:片段   planned=最终使用的 detail（-1 表示未投影）
+   *   plan/pos/why=补位清单长度、当前位置与选择原因
+   *   last=是否为该技能最后一个 coin
+   */
+  if (u && skin && validAction && coin >= 0 &&
+      is_skill_detail(sourceDetail)) {
+    char msg[320];
+    snprintf(msg, sizeof(msg),
+             "segment actual look=%.95s source=%d:%d coin=%d target=%d:%d "
+             "planned=%d plan=%d pos=%d why=%s last=%d",
+             skin->look, sourceDetail, sourceIndex, coin, detail, index, chosen,
+             segmentPlan, segmentPos, segmentWhy,
+             u->coinKnown && u->coinLast);
+    bootlog(msg);
+  }
  if(u&&skin&&(importedAttack||is_skill_detail(sourceDetail)))g_projection=(ProjectionContext){app,sourceDetail,sourceIndex,chosen};
  if(u)fx_plan_close_app(app,0);
  playback_begin(app);

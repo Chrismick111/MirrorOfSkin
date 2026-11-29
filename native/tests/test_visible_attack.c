@@ -390,8 +390,9 @@ static void test_imported_attacks(Unit *u,Skin *skin){
  skin->imported=NULL;g_rows[0].story=0;visible_watch_clear(u);orig_changeMotion=change;
  puts("PASS imported 10109 routing and composite direct/queued authored coins through index 127");
 }
-/* A repeated authored index on a new coin keeps the authored donor clip, while
-   duplicate callbacks for the same coin stay latched to the same clip. */
+/* A repeated authored index on a new coin must advance to the next unused
+   clip (not replay the same one), while duplicate callbacks for the same coin
+   stay latched to the clip chosen for that coin. */
 static void test_local_repeated_coin(Unit *u,Skin *skin){
  ImportedConfig config={0};strcpy(config.layout,"fixture_unpaired");
  strcpy(u->baseName,"10101_YiSang_BaseAppearance");strcpy(skin->look,"WBImp_0123456789abcdef01234567");
@@ -404,25 +405,30 @@ static void test_local_repeated_coin(Unit *u,Skin *skin){
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,0,1,&view,0);
  assert(lastDetail==9&&lastPart==1);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==1);
+ assert(lastDetail==9&&lastPart==2);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==1);
- /* A final coin uses the authored ending even when part zero is unused. */
+ assert(lastDetail==9&&lastPart==2);
+ /* The final coin keeps walking the group instead of jumping back to the
+    authored ending, which used to make the last two coins identical. */
  u->coinLast=1;
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,2,1,&view,2);
- assert(lastDetail==9&&lastPart==2);
+ assert(lastDetail==9&&lastPart==0);
  u->coinLast=0;
  skin->imported=NULL;set_roland_policy(skin);
  strcpy(u->baseName,"10115_YiSang_Index_FatherAppearance");sr_segment_clear(&u->segmentLatch);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,0,1,&view,0);
  assert(lastDetail==9&&lastPart==1);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==1);
+ assert(lastDetail==9&&lastPart==2);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
+ assert(lastDetail==9&&lastPart==2);
+ /* A fresh skill use starts over at coin 0, so replaying the same skill is
+    deterministic even when the engine reuses the action object. */
+ forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,0,1,&view,0);
  assert(lastDetail==9&&lastPart==1);
  u->observedAction=NULL;u->observedViewer=NULL;u->viewerActive=0;
  skin->bundledPolicy=NULL;
- puts("PASS imported and Roland repeated coin clips stay on the authored clip");
+ puts("PASS repeated coin clips advance to unused clips and duplicate callbacks stay latched");
 }
 int main(void){
  open_test_profile();
