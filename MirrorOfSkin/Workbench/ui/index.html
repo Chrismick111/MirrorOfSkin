@@ -2684,10 +2684,8 @@
         <h3 id="tutorialTourTitle">人格池</h3>
         <div id="tutorialTourBody" class="tutorial-tip-body"></div>
         <div class="tutorial-tip-footer">
-          <span id="tutorialTourProgress" class="tutorial-progress"></span>
           <div class="tutorial-tip-actions">
-            <button id="tutorialTourTry" type="button" class="hidden">帮我点一下</button>
-            <button id="tutorialTourSkip" type="button">跳过教程</button>
+            <button id="tutorialTourSkip" type="button">跳过</button>
             <button id="tutorialTourPrev" type="button">上一步</button>
             <button id="tutorialTourNext" class="primary" type="button">下一步</button>
           </div>
@@ -2719,7 +2717,7 @@
         <div class="tutorial-footer">
           <span id="tutorialProgress" class="tutorial-progress"></span>
           <div class="modal-actions">
-            <button id="tutorialSkip" type="button">跳过教程</button>
+            <button id="tutorialSkip" type="button">跳过</button>
             <button id="tutorialPrev" type="button">上一步</button>
             <button id="tutorialNext" class="primary" type="button">开始教程</button>
           </div>
@@ -3335,23 +3333,24 @@
         },
         {
           page: "rulesets",
-          action: '#rulesetList .ruleset-card[data-kind="identity"]',
-          selector: '#rulesetList .ruleset-card[data-kind="identity"]',
+          action: '#rulesetList .ruleset-card[data-kind="sinner"]',
+          selector: '#rulesetList .ruleset-card[data-kind="sinner"]',
           title: "切换到你要编辑的罪人池",
           html: `<p>请点击一张<strong>单人格规则集</strong>卡片，切换到对应罪人的对象池。</p><ul><li>顶部会显示当前正在编辑的罪人。</li><li>只有选对池子，后面添加的外观才会用到正确的角色身上。</li></ul>`,
         },
         {
-          page: "settings",
-          action: "#settingMaster",
-          selector: "#settingMaster",
-          title: "点启用，才算真正打开",
-          html: `<p>最后请勾选<strong>启用外观覆盖</strong>。勾选后会立即保存并生效。</p><ul><li>没勾选之前，插件只是在准备内容，游戏仍保持原生外观。</li><li>只有这里打开了，随机幻化才真正开始工作。</li></ul>`,
+          page: "rulesets",
+          action: '#rulesetList .ruleset-card.active .ruleset-orb',
+          event: "mouseover",
+          selector: '#rulesetList .ruleset-card.active .ruleset-orb',
+          title: "规则集必须处于已启用状态",
+          html: `<p>把鼠标移到当前规则集的<strong>头像</strong>上。卡片右上角出现“已启用”标记，它才会真正参与随机。</p><ul><li>未启用的规则集不会生效，添加再多外观也不会被抽到。</li><li>点击规则集卡片可以启用或停用；启用后卡片会显示“已启用”。</li></ul>`,
         },
       ];
       let tutorialOpen = false, tutorialIndex = -1;
       function tutorialIntro() {
         $("#tutorialTitle").textContent = "欢迎使用镜像幻化";
-        $("#tutorialBody").innerHTML = `<p>这次只教三件事，而且每一步都要<strong>亲手点一遍</strong>：怎么添加角色幻化内容、怎么切换到你要编辑的罪人对象池、最后怎么真正启用。</p><p>重要按钮会发光，点对了才继续；不想动手也可以点“帮我点一下”。</p><p>添加的外观再点一次减号就能移出，随时可撤销。</p>`;
+        $("#tutorialBody").innerHTML = `<p>这次只教三件事，而且每一步都要<strong>亲手点一遍</strong>：怎么添加角色幻化内容、怎么切换到你要编辑的罪人对象池、最后怎么确认规则集已经启用。</p><p>重要位置会高亮，点对了才继续。</p><p>添加的外观再点一次减号就能移出，随时可撤销。</p>`;
         $("#tutorialProgress").textContent = "动手试一遍 · 5 步";
         $("#tutorialPrev").classList.add("hidden");
         $("#tutorialNext").textContent = "开始教程";
@@ -3441,11 +3440,8 @@
         $("#tutorialKicker").textContent = "使用教程 · " + (tutorialIndex + 1);
         $("#tutorialTourTitle").textContent = step.title;
         $("#tutorialTourBody").innerHTML = step.html;
-        $("#tutorialTourProgress").textContent =
           `${tutorialIndex + 1} / ${tutorialSteps.length}` +
           (step.action ? " · 点高亮处继续" : " · 继续");
-        $("#tutorialTourTry").classList.toggle("hidden", !step.action);
-        $("#tutorialTourTry").textContent = step.tryLabel || "帮我点一下";
         tutorialActionDone = false;
         $("#tutorialTourPrev").classList.toggle("hidden", tutorialIndex === 0);
         $("#tutorialTourNext").textContent =
@@ -3506,7 +3502,7 @@
       }
       async function requestSkipTutorial() {
         if (!tutorialOpen) return;
-        if (await askConfirm("确定要跳过教程吗？以后仍可以从右上角问号按钮重新打开。", "跳过教程")) {
+        if (await askConfirm("确定要跳过教程吗？以后仍可以从右上角问号按钮重新打开。", "跳过")) {
           await finishTutorial(true);
         }
       }
@@ -3566,27 +3562,6 @@
       ["click", "contextmenu", "mouseover"].forEach((type) =>
         document.addEventListener(type, listenTutorialAction, true),
       );
-      $("#tutorialTourTry").onclick = () => {
-        if (!tutorialOpen || tutorialIndex < 0) return;
-        const step = tutorialSteps[tutorialIndex];
-        const target = tourStepTarget(step);
-        if (!target) return;
-        if (step.event === "contextmenu") {
-          const rect = target.getBoundingClientRect();
-          target.dispatchEvent(
-            new MouseEvent("contextmenu", {
-              bubbles: true,
-              cancelable: true,
-              clientX: rect.left + rect.width / 2,
-              clientY: rect.top + rect.height / 2,
-            }),
-          );
-        } else if (step.event === "mouseover") {
-          target.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-        } else {
-          target.click();
-        }
-      };
       document.addEventListener("keydown", (event) => {
         if (!tutorialOpen || tutorialIndex < 0) return;
         if (event.target.closest("input, select, textarea")) return;
@@ -5456,9 +5431,8 @@
           status(e.message);
         }
       }
-      $("#settingMaster").onchange = async () => {
+      $("#settingMaster").onchange = () => {
         applyFeatureEnable();
-        await saveSettings();
       };
       $("#settingSave").onclick = () => saveSettings();
       let scanPollAt = 0;
