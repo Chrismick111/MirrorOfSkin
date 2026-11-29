@@ -602,20 +602,20 @@
         scrollbar-gutter: stable;
       }
       .run-log .log-tag {
-        color: #7ee787;
+        color: #79c0ff;
         font-weight: 700;
       }
       .run-log .log-time {
-        color: #79c0ff;
+        color: #7ee787;
       }
       .run-log .log-key {
         color: #d2a8ff;
       }
       .run-log .log-num {
-        color: #ffd479;
+        color: #9ece6a;
       }
       .run-log .log-warn {
-        color: #ff7b72;
+        color: #79c0ff;
         font-weight: 700;
       }
       .scheme-tip {
@@ -5309,21 +5309,21 @@
         }
       }
       function highlightRunLog(line) {
-        let s = esc(line);
-        s = s.replace(
-          /^(\[MOS\]) (\[[^\]]+\])/,
-          '<span class="log-tag">$1</span> <span class="log-time">$2</span>',
-        );
-        s = s.replace(
+        const s = esc(line);
+        // 时间整体着色，后续数字/关键字只处理正文，避免时间戳被数字规则覆盖成别的颜色。
+        const head = s.match(/^(\[MOS\]) (\[[^\]]+\]) ?([\s\S]*)$/);
+        if (!head) return s;
+        let body = head[3];
+        body = body.replace(
           /([\u4e00-\u9fa5][\u4e00-\u9fa5A-Za-z]*=)/g,
           '<span class="log-key">$1</span>',
         );
-        s = s.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="log-num">$1</span>');
-        s = s.replace(
+        body = body.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="log-num">$1</span>');
+        body = body.replace(
           /(不可用|失败|被占用|错误|回退)/g,
           '<span class="log-warn">$1</span>',
         );
-        return s;
+        return `<span class="log-tag">${head[1]}</span> <span class="log-time">${head[2]}</span> ${body}`;
       }
       function renderEvents() {
         const log = $("#eventLog");
