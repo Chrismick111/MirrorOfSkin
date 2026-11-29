@@ -517,6 +517,12 @@ def main(argv=None):
             run = json.loads((addon/'Workbench/weekly_scan_status.json').read_text(encoding='utf-8')).get('started')
         except (ValueError, OSError):
             run = None
+    def portrait_count():
+        try:
+            raw = (addon/'Workbench/local_portraits/local_portraits.json').read_text(encoding='utf-8-sig')
+            return len(json.loads(raw))
+        except (OSError, ValueError):
+            return 0
     last_phase, last_time = None, 0
     def progress(phase, done=0, total=0, message='', **extra):
         nonlocal last_phase, last_time
@@ -527,7 +533,8 @@ def main(argv=None):
             return
         last_phase, last_time = phase, now
         try:
-            payload = dict(run=run, phase=phase, done=done, total=total)
+            payload = dict(run=run, phase=phase, done=done, total=total,
+                           added=portrait_count())
             if message: payload['message'] = message
             for key in ('added', 'revision'):
                 if key in extra: payload[key] = extra[key]
@@ -618,15 +625,19 @@ def main(argv=None):
                 print('  checkpoint skipped: %s' % exc)
 
     progress("bundles", len(bundles), len(bundles))
-    progress("units")
     name_dir, by_combo, by_family = build_group_lookup(pool, seen)
+    units_total = sum(len(info.get('entries') or {}) for info in seen.values()) or 1
+    progress("units", 0, units_total)
     # 名字没被 APPEARANCE 认出来的 prefab 不参与发现，但留下计数，免得无声漏报。
     unmatched = unmatched_total
 
     discovered = {}
     known_hits = 0
+    built = 0
     for key, info in seen.items():
         for name, payload in (info.get('entries') or {}).items():
+            built += 1
+            if built % 100 == 0: progress('units', built, units_total)
             if name in pool:
                 known_hits += 1
                 continue
@@ -651,6 +662,7 @@ def main(argv=None):
                 'bundle': key,
             }
 
+    progress('units', units_total, units_total)
     by_confidence = {}
     for name, payload in discovered.items():
         by_confidence.setdefault(payload['group_confidence'], []).append(name)

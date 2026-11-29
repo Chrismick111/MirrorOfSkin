@@ -419,12 +419,12 @@
       .scan-mini {
         position: fixed;
         right: 24px;
-        bottom: 84px;
+        bottom: 0;
         z-index: 90;
         width: 270px;
         padding: 10px 12px;
         text-align: left;
-        border-radius: 12px;
+        border-radius: 12px 12px 0 0;
         box-shadow: 0 14px 40px #000a;
       }
       .scan-mini-top {
@@ -5488,7 +5488,7 @@
       $("#settingSave").onclick = () => saveSettings();
       let scanPollAt = 0;
       async function pollScanStatus() {
-        if (Date.now() - scanPollAt < 1500) return;
+        if (Date.now() - scanPollAt < 500) return;
         scanPollAt = Date.now();
         try {
           const d = await api("discovered");
@@ -5646,7 +5646,8 @@
         if ($("#scanProgress")) $("#scanProgress").hidden = !sc.running;
         if ($("#scanError")) $("#scanError").textContent = sc.error || "";
         let description = scanStages[progress.phase] || scanStages.prepare;
-        if (progress.total > 0)
+        const hasTotal = progress.total > 0;
+        if (hasTotal)
           description +=
             "　" +
             progress.done +
@@ -5655,6 +5656,9 @@
             "（" +
             Math.floor((100 * (progress.done || 0)) / progress.total) +
             "%）";
+        else description += "（处理中…）";
+        if (Number(progress.added) > 0)
+          description += " · 已恢复 " + progress.added + " 张";
         if (bar) {
           if (progress.total > 0) {
             bar.max = progress.total;
@@ -5666,16 +5670,15 @@
         if (mini) {
           mini.classList.toggle("hidden", !sc.running);
           if (sc.running) {
-            const pct =
-              progress.total > 0
-                ? Math.floor((100 * (progress.done || 0)) / progress.total)
-                : 0;
+            const pct = hasTotal
+              ? Math.floor((100 * (progress.done || 0)) / progress.total)
+              : 0;
             $("#scanMiniLabel").textContent = description.replace(
               /（\d+%）$/,
               "",
             );
-            $("#scanMiniPercent").textContent = pct + "%";
-            $("#scanMiniBar").style.width = pct + "%";
+            $("#scanMiniPercent").textContent = hasTotal ? pct + "%" : "处理中";
+            $("#scanMiniBar").style.width = (hasTotal ? pct : 100) + "%";
           }
         }
       }
