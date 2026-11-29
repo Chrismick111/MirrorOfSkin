@@ -302,7 +302,6 @@ static int random_double(double *out){
 /* ---------------- units ---------------- */
 #include "imported_skin.h"
 #include "segment_latch.h"
-#include "ordinary_body_index.h"
 typedef struct BodyVisibility BodyVisibility;
 typedef struct {
   const ImportedConfig *imported;
@@ -316,7 +315,6 @@ typedef struct {
   DWORD chapterRetry;
   int motionCounts[SR_MOTION_CACHE];
   uint32_t ordinaryClips[SR_MOTION_CACHE];
-  SrOrdinaryBodies *ordinaryBodies;
   BodyVisibility *bodyVisibility;
   int nativeMotionDetail[SR_MOTION_CACHE];
   unsigned motionMapped[4],motionMissing[4];
@@ -361,7 +359,6 @@ typedef struct {
   int coinKnown,coinLast,coinTier,coinMotion,coinIndex,dead;
   SrSegmentLatch segmentLatch;
   uint32_t ordinarySourceClips[SR_MOTION_CACHE];
-  unsigned segmentSequence;
   int segmentPrewarmAttempted;
   DWORD segmentPrewarmAfter;
   void *cycleAction,*cycleViewer;
@@ -1325,13 +1322,6 @@ static void cache_ordinary_clips(void *app,uint32_t mask[128],Skin *donor){
    void *text=getter?call_obj(getter,tl,NULL,&ok):NULL;
    if(!ok||!string_ascii(text,name,sizeof(name))||!sr_ordinary_timeline(name))continue;
    mask[d]|=UINT32_C(1)<<k;
-   if(donor){
-    unsigned body=sr_ordinary_body_class(donor->look,d,k);
-    if(body){
-     if(!donor->ordinaryBodies)donor->ordinaryBodies=HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,sizeof(*donor->ordinaryBodies));
-     if(donor->ordinaryBodies)donor->ordinaryBodies->classes[sr_attack_group_slot(d)][k]=body;
-    }
-   }
   }
  }
 }
@@ -1420,7 +1410,6 @@ static void retire_skin(Skin *s){
     call_obj(m_destroyObject,NULL,args,&ok);
   }
   retire_slot(NULL,s->handleBox,s->handleRoot);
-  if(s->ordinaryBodies)HeapFree(GetProcessHeap(),0,s->ordinaryBodies);
   if(s->bodyVisibility)HeapFree(GetProcessHeap(),0,s->bodyVisibility);
   ui_unroot(s->appRoot);ui_unroot(s->goRoot);ui_unroot(s->metaRoot);ui_unroot(s->storyRoot);
   s->used=0;
@@ -2143,7 +2132,7 @@ static MotionDelivery forward_projected_motion(void *app,int detail,uint8_t a1,i
     sr_verified_paired_attack(skin->motionCounts,paired_source(u,skin),motion_identity(skin),sourceDetail,-1)<0&&
     !sr_salvador_s3(skin->motionCounts,u->baseName,motion_identity(skin),sourceDetail,coin,&specialDetail,&specialIndex)){
   SrSegmentLatch *l=&u->segmentLatch;
-  if(sr_segment_scope(l,u->observedAction,u->observedViewer,app,skin->internalStage,skin->form))u->segmentSequence++;
+  sr_segment_scope(l,u->observedAction,u->observedViewer,app,skin->internalStage,skin->form);
   TimeRecord *src=NULL,*dst=NULL;
   if(!l->seen[coin]){
    for(int k=0;k<g_timeCount;k++){
@@ -2152,8 +2141,8 @@ static MotionDelivery forward_projected_motion(void *app,int detail,uint8_t a1,i
     if(src&&dst)break;
    }
   }
-  if(sr_segment_pick(l,coin,u->segmentSequence-1,src?src->seconds[sourceDetail][sourceIndex]:0,
-                     dst?dst->seconds:NULL,skin->motionCounts,skin->ordinaryClips,skin->ordinaryBodies,
+  if(sr_segment_pick(l,coin,src?src->seconds[sourceDetail][sourceIndex]:0,
+                     dst?dst->seconds:NULL,skin->motionCounts,skin->ordinaryClips,
                      sourceIndex,(uint8_t)(u&&u->coinKnown&&u->coinLast),&detail,&index))chosen=detail;
  }
  if(chosen<0&&skin&&detail>=0&&detail<SR_MOTION_CACHE&&skin->motionCounts[detail]>0&&

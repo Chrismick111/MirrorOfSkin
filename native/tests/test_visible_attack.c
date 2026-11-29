@@ -390,7 +390,7 @@ static void test_imported_attacks(Unit *u,Skin *skin){
  skin->imported=NULL;g_rows[0].story=0;visible_watch_clear(u);orig_changeMotion=change;
  puts("PASS imported 10109 routing and composite direct/queued authored coins through index 127");
 }
-/* A repeated authored index on a new coin must advance on the donor, while
+/* A repeated authored index on a new coin keeps the authored donor clip, while
    duplicate callbacks for the same coin stay latched to the same clip. */
 static void test_local_repeated_coin(Unit *u,Skin *skin){
  ImportedConfig config={0};strcpy(config.layout,"fixture_unpaired");
@@ -404,9 +404,9 @@ static void test_local_repeated_coin(Unit *u,Skin *skin){
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,0,1,&view,0);
  assert(lastDetail==9&&lastPart==1);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==2);
+ assert(lastDetail==9&&lastPart==1);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==2);
+ assert(lastDetail==9&&lastPart==1);
  /* A final coin uses the authored ending even when part zero is unused. */
  u->coinLast=1;
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,2,1,&view,2);
@@ -417,12 +417,12 @@ static void test_local_repeated_coin(Unit *u,Skin *skin){
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,0,1,&view,0);
  assert(lastDetail==9&&lastPart==1);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==2);
+ assert(lastDetail==9&&lastPart==1);
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,1,1,&view,1);
- assert(lastDetail==9&&lastPart==2);
+ assert(lastDetail==9&&lastPart==1);
  u->observedAction=NULL;u->observedViewer=NULL;u->viewerActive=0;
  skin->bundledPolicy=NULL;
- puts("PASS imported and Roland repeated coin clips advance and remain latched");
+ puts("PASS imported and Roland repeated coin clips stay on the authored clip");
 }
 int main(void){
  open_test_profile();
