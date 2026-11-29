@@ -173,7 +173,7 @@
   "Workbench/skill_ui.py": "2b63bac2e98aaaaec85e9e38f9c1e6aac35aca03446750d41d539c2f034301e0",
   "Workbench/skill_ui_merge.py": "90b9a48de6119afb0bfb7800014737619d978dbe8044192a52804185a9452734",
   "Workbench/skill_ui_import.py": "2006b45d7c29a19466a58c9aea09189ec55aa6c85d48ce43a30ca18ae2d3c9b9",
-  "Workbench/core/feature_settings.py": "519b7fa30ee838cecf381bf980f6ece62d6b08089cf4121bf18c15fb2944c1a2",
+  "Workbench/core/feature_settings.py": "615468534d4f564f8ddd88ac43881766c63c7aa492291bf67ebacd9ee2e8d9d2",
   "settings.example.json": "31cd5f1b4d53ee9aca136cff1698d72c585ab1078593520faa3fae6070fce614"
  },
  "game_files": {
