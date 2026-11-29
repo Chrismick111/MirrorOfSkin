@@ -274,21 +274,172 @@ static int sr_segment_group_next(const SrSegmentLatch *s, int group, int from,
   return -1;
 }
 
+/* 返回播放清单中第一个仍有未播放片段的组号；没有则返回 -1。
+ * 清单本身按“锚点组 -> 距离最近的组”排列，所以第一个还有余量的组
+ * 就是下一步应该借用的组：不能为了凑时长直接跳到更远的组。 */
+static int sr_segment_pending_group(const SrSegmentLatch *s)
+{
+  for (int i = 0; i < s->planLength; i++) {
+    int group = sr_segment_entry_group(s->plan[i]);
+    int clip = sr_segment_entry_clip(s->plan[i]);
+    if (!(s->used[group] & (UINT32_C(1) << clip))) {
+      return group;
+    }
+  }
+  return -1;
+}
+
+/* 组内最后一个普通（非连线）片段；没有则返回 -1。
+ * 保底路径用它，避免把连线/越界片段交给引擎。 */
+static int sr_segment_last_ordinary(int group, const int counts[128],
+                                    const uint32_t ordinary[128])
+{
+  if (!counts || !ordinary || group < 0 || group >= 128) {
+    return -1;
+  }
+  int count = counts[group];
+  if (count < 1 || count > 32) {
+    return -1;
+  }
+  for (int clip = count - 1; clip >= 0; clip--) {
+    if (ordinary[group] & (UINT32_C(1) << clip)) {
+      return clip;
+    }
+  }
+  return -1;
+}
+
+/* 统计某个组里普通片段的数量，仅用于诊断日志。 */
+static int sr_segment_ordinary_count(int group, const uint32_t ordinary[128])
+{
+  if (!ordinary || group < 0 || group >= 128) {
+    return 0;
+  }
+  uint32_t mask = ordinary[group];
+  int count = 0;
+  while (mask) {
+    mask &= mask - 1;
+    count++;
+  }
+  return count;
+}
+
+/*
+ * 判断候选片段的时长是否比当前最优更贴合源片段。
+ *
+ * 目标外观的片段时长差异很大（例如同一组里既有 0.55s 也有 2.05s）。
+ * 如果只按序号选，很容易把 0.55s 的片段塞进 1s 以上的动作窗口，
+ * 片段播完后角色只能原地停住，看上去就是“动画残缺”。
+ *
+ * 规则：
+ *   1. 与源片段时长的绝对差更小者优先；差距在 0.05s 内视为相同，
+ *      避免在几乎等长的片段之间来回抖动；
+ *   2. 差距接近时优先选“不短于源片段”的一侧：宁可被下一个 coin
+ *      打断（游戏原本也会这样切），也不要提前播完留下空档。
+ *
+ * 返回值：1 表示 candidate 更优，0 表示保持 current。
+ */
+static int sr_segment_fit_better(double candidate, double current, double source)
+{
+  if (candidate <= 0 || current <= 0) {
+    return 0;
+  }
+  double candidateDiff = candidate - source;
+  double currentDiff = current - source;
+  if (candidateDiff < 0) {
+    candidateDiff = -candidateDiff;
+  }
+  if (currentDiff < 0) {
+    currentDiff = -currentDiff;
+  }
+  if (candidateDiff + 0.05 < currentDiff) {
+    return 1;
+  }
+  if (candidateDiff > currentDiff + 0.05) {
+    return 0;
+  }
+  return candidate >= source && current < source;
+}
+
+/*
+ * 在单个组内挑选一个未播放的普通片段。
+ *
+ * 参数：
+ *   from         组内环形起点（一般是源片段序号，保留“从指定位置继续”的语义）；
+ *   source       源外观这个 coin 的片段时长，<=0 表示没有时长数据；
+ *   donor        目标外观的时长表，可能为 NULL；
+ *   useDuration  是否启用时长匹配（源时长有效且时长表存在时才为 1）。
+ *
+ * 没有时长数据时退化为“从 from 起第一个未播放片段”，与旧实现完全一致，
+ * 因此不会影响没有缓存时长的新外观。
+ */
+static int sr_segment_pick_in_group(const SrSegmentLatch *s, int group, int from,
+                                    double source, const double donor[128][32],
+                                    const int counts[128],
+                                    const uint32_t ordinary[128],
+                                    int useDuration)
+{
+  int count = counts[group];
+  if (count < 1 || count > 32) {
+    return -1;
+  }
+
+  int begin = from > 0 ? from % count : 0;
+  int first = -1; /* 组内第一个未播放片段，作为时长数据缺失时的保底 */
+  int best = -1;
+  double bestDuration = 0;
+
+  for (int step = 0; step < count; step++) {
+    int clip = (begin + step) % count;
+    uint32_t bit = UINT32_C(1) << clip;
+    if (!(ordinary[group] & bit) || (s->used[group] & bit)) {
+      continue;
+    }
+    if (first < 0) {
+      first = clip;
+    }
+    if (!useDuration) {
+      return clip;
+    }
+    double duration = donor ? donor[group][clip] : 0;
+    if (duration <= 0) {
+      continue; /* 没有该片段的时长，不参与比较 */
+    }
+    if (best < 0) {
+      best = clip;
+      bestDuration = duration;
+      continue;
+    }
+    if (sr_segment_fit_better(duration, bestDuration, source)) {
+      best = clip;
+      bestDuration = duration;
+    }
+  }
+  return best >= 0 ? best : first;
+}
+
 /*
  * 为本个 coin 选择一个可播放片段。
  *
  * 参数：
  *   coin        本次动作内的 coin 序号（从 0 递增），用于去重与缓存；
+ *   source      源外观这个 coin 的片段时长，用于时长匹配（<=0 表示未知）；
+ *   donor       目标外观的时长表，用于时长匹配（可为 NULL）；
  *   sourceIndex 原技能给出的片段编号，用作锚点组内的起始位置；
  *   keepGroup   外观是否“每个 coin 指定一个组”（导入的组模式）；
  *   detail/index  输入为映射后的目标组/片段，输出为最终选择。
  *
  * 选择顺序：
- *   1. 锚点组内指定的片段若还没播过，直接使用；
+ *   1. 锚点组内指定的片段若还没播过，作为首选；
  *   2. 否则从该位置继续找锚点组内下一个未播放片段；
- *   3. 锚点组用完后，按播放清单借用其他组的未播放片段；
- *   4. 整个外观都播完后才循环，循环起点避开刚播出的片段；
- *   5. keepGroup 模式下每个 coin 保留自己的组，只在该组内推进。
+ *   3. 有源时长时，在第 1/2 步圈定的锚点组未播片段里改选时长最贴合的
+ *      一个（why=fit）——只改变组内顺序，不改变“先播完本组”的规则；
+ *   4. 锚点组用完后，按清单顺序借用距离最近的组，同样按源时长挑选；
+ *   5. 整个外观都播完后才循环，循环起点避开刚播出的片段；
+ *   6. keepGroup 模式下每个 coin 保留自己的组，只在该组内推进。
+ *
+ * 不变式：同一动作内每个 (组,片段) 只播一次；整条清单播完才循环；
+ * 同一个 coin 的重复回调返回同一结果。
  *
  * 返回值：1 表示成功并写回 detail/index；0 表示无法分配。
  */
@@ -299,8 +450,6 @@ static int sr_segment_pick(SrSegmentLatch *s, int coin, double source,
                            uint8_t last, int keepGroup, int *detail,
                            int *index)
 {
-  (void)source;
-  (void)donor;
   (void)last;
 
   if (coin < 0 || coin >= SR_VARIETY_COINS || !s || !detail || !index ||
@@ -330,54 +479,81 @@ static int sr_segment_pick(SrSegmentLatch *s, int coin, double source,
   int wantValid = base >= 0 && base < 128 && count >= 1 && count <= 32 &&
                   want >= 0 && want < count &&
                   (ordinary[base] & (UINT32_C(1) << want));
+  int useDuration = source > 0 && donor != NULL;
 
   int chosenGroup = -1;
   int chosenClip = -1;
 
   if (!keepGroup || requested == s->anchor) {
+    /* 1/2. 先在锚点组内确定“顺序上的下一个”片段。 */
+    int natural = -1;
+    const char *naturalWhy = "advance";
     if (wantValid && !(s->used[base] & (UINT32_C(1) << want))) {
-      /* 1. 首选：锚点组内尚未播放的指定片段。 */
-      chosenGroup = base;
-      chosenClip = want;
-      s->pos = sr_segment_plan_find(s, base, want);
-      s->why = "anchor";
+      natural = want;
+      naturalWhy = "anchor";
     } else {
-      /* 2. 指定片段已播放过（或无效）：在锚点组内继续向后找。 */
-      int clip = sr_segment_group_next(s, base, want, counts, ordinary);
-      if (clip >= 0) {
-        chosenGroup = base;
-        chosenClip = clip;
-        s->pos = sr_segment_plan_find(s, base, clip);
-        s->why = "advance";
-      }
+      natural = sr_segment_group_next(s, base, want, counts, ordinary);
     }
 
-    /* 3. 锚点组已用完：按清单顺序借用其他组的未播放片段。 */
+    /* 3. 组内还有候选时，用源时长改选更贴合的片段。
+     *    注意只在锚点组内比较，绝不因为别的组时长更合适就提前借用。 */
+    if (natural >= 0) {
+      int clip = sr_segment_pick_in_group(s, base, natural, source, donor,
+                                          counts, ordinary, useDuration);
+      if (clip < 0) {
+        clip = natural;
+      }
+      chosenGroup = base;
+      chosenClip = clip;
+      s->pos = sr_segment_plan_find(s, base, clip);
+      s->why = clip == natural ? naturalWhy : "fit";
+    }
+
+    /* 4. 锚点组已用完：借用清单里第一个还有余量的组。 */
     if (chosenGroup < 0) {
-      int entry = sr_segment_plan_next(s, 0);
-      if (entry >= 0) {
-        chosenGroup = sr_segment_entry_group(s->plan[entry]);
-        chosenClip = sr_segment_entry_clip(s->plan[entry]);
-        s->pos = entry;
-        s->why = "donor";
+      int group = sr_segment_pending_group(s);
+      if (group >= 0) {
+        int clip = sr_segment_pick_in_group(s, group, 0, source, donor,
+                                            counts, ordinary, useDuration);
+        if (clip < 0) {
+          clip = sr_segment_group_next(s, group, 0, counts, ordinary);
+        }
+        if (clip >= 0) {
+          chosenGroup = group;
+          chosenClip = clip;
+          s->pos = sr_segment_plan_find(s, group, clip);
+          s->why = "donor";
+        }
       }
     }
   } else {
     /* keepGroup：每个 coin 指定一个组，只在该组内顺序推进。 */
-    int clip = sr_segment_group_next(s, requested, wantValid ? want : 0,
-                                     counts, ordinary);
-    if (clip >= 0) {
+    int natural = sr_segment_group_next(s, requested, wantValid ? want : 0,
+                                        counts, ordinary);
+    if (natural >= 0) {
+      int clip = sr_segment_pick_in_group(s, requested, natural, source, donor,
+                                          counts, ordinary, useDuration);
+      if (clip < 0) {
+        clip = natural;
+      }
       chosenGroup = requested;
       chosenClip = clip;
       s->pos = -1;
-      s->why = "group";
+      s->why = clip == natural ? "group" : "fit";
     } else {
-      int entry = sr_segment_plan_next(s, 0);
-      if (entry >= 0) {
-        chosenGroup = sr_segment_entry_group(s->plan[entry]);
-        chosenClip = sr_segment_entry_clip(s->plan[entry]);
-        s->pos = entry;
-        s->why = "donor";
+      int group = sr_segment_pending_group(s);
+      if (group >= 0) {
+        int clip = sr_segment_pick_in_group(s, group, 0, source, donor,
+                                            counts, ordinary, useDuration);
+        if (clip < 0) {
+          clip = sr_segment_group_next(s, group, 0, counts, ordinary);
+        }
+        if (clip >= 0) {
+          chosenGroup = group;
+          chosenClip = clip;
+          s->pos = sr_segment_plan_find(s, group, clip);
+          s->why = "donor";
+        }
       }
     }
   }

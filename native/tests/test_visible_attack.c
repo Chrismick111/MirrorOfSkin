@@ -426,6 +426,15 @@ static void test_local_repeated_coin(Unit *u,Skin *skin){
     deterministic even when the engine reuses the action object. */
  forward_projected_motion(&donor,9,0,1,0,NULL,0,NULL,9,1,0,1,&view,0);
  assert(lastDetail==9&&lastPart==1);
+ /* A tail coin can request a source index past the base look's ordinary
+    clips (that look's group 9 only has 3). It must still go through the
+    planner so the clip is recorded as used; passing the raw index through
+    would let later coins repeat it (the tail-coin repeat bug). */
+ u->coinLast=1;
+ forward_projected_motion(&donor,9,0,2,0,NULL,0,NULL,9,3,3,1,&view,3);
+ assert(lastDetail==9&&lastPart==0);
+ assert(u->segmentLatch.seen[3]&&u->segmentLatch.groups[3]==9);
+ u->coinLast=0;
  u->observedAction=NULL;u->observedViewer=NULL;u->viewerActive=0;
  skin->bundledPolicy=NULL;
  puts("PASS repeated coin clips advance to unused clips and duplicate callbacks stay latched");

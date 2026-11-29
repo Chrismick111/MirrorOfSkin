@@ -6,7 +6,7 @@
 #include "segment_latch.h"
 
 /* 构造一组测试数据：counts 是每组片段数，ordinary 是普通片段位图，
-   donor 是目标外观的时长表（当前实现保留但未使用）。 */
+   donor 是目标外观的时长表（用于时长匹配测试）。 */
 static void setup(int counts[128], uint32_t ordinary[128],
                   double donor[128][32])
 {
@@ -19,13 +19,22 @@ static void setup(int counts[128], uint32_t ordinary[128],
   }
 }
 
-/* 测试入口的薄封装，省掉未使用的时长参数。 */
+/* 测试入口的薄封装：不带源时长，验证“无时长数据时退化为旧顺序逻辑”。 */
 static int pick(SrSegmentLatch *s, int coin, int sourceIndex, uint8_t last,
                 double donor[128][32], int counts[128],
                 uint32_t ordinary[128], int keepGroup, int *detail, int *index)
 {
   return sr_segment_pick(s, coin, 0, donor, counts, ordinary, sourceIndex, last,
                          keepGroup, detail, index);
+}
+
+/* 带源片段时长的封装，验证“等长片段优先”。 */
+static int pick_fit(SrSegmentLatch *s, int coin, double source, int sourceIndex,
+                    uint8_t last, double donor[128][32], int counts[128],
+                    uint32_t ordinary[128], int *detail, int *index)
+{
+  return sr_segment_pick(s, coin, source, donor, counts, ordinary, sourceIndex,
+                         last, 0, detail, index);
 }
 
 int main(void)
@@ -195,6 +204,89 @@ int main(void)
   detail = 7;
   index = 0;
   assert(!pick(&latch, 0, 0, 0, donor, counts, ordinary, 0, &detail, &index));
+
+  /* 12. 有源时长时，在锚点组内改选时长最接近的未播放片段。
+         源 1.600s，候选 0.550/0.750/1.583/1.683/2.050/0.600，
+         1.583 的差值最小，应选中 2 号片段（why=fit）。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[9] = 6;
+  ordinary[9] = 0x3f;
+  donor[9][0] = 0.550;
+  donor[9][1] = 0.750;
+  donor[9][2] = 1.583;
+  donor[9][3] = 1.683;
+  donor[9][4] = 2.050;
+  donor[9][5] = 0.600;
+  detail = 9;
+  index = 0;
+  assert(pick_fit(&latch, 0, 1.600, 0, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 9 && index == 2);
+  assert(!strcmp(latch.why, "fit"));
+
+  /* 13. 两个候选与源时长的偏差都在 0.05s 内时，优先选“不短于源片段”
+         的一侧：源 1.000s，0.950 与 1.050 都差 0.05，应选 1.050。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[9] = 2;
+  ordinary[9] = 0x3;
+  donor[9][0] = 0.950;
+  donor[9][1] = 1.050;
+  detail = 9;
+  index = 0;
+  assert(pick_fit(&latch, 0, 1.000, 0, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 9 && index == 1);
+
+  /* 14. 时长匹配只在“当前优先级档”内生效：锚点组还有未播片段时，
+         即使别的组时长更贴合也不能提前借用。源 1.000s 时组 9 的
+         0.550 比组 8 的 1.000 差，但仍应先播完组 9。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[9] = 2;
+  ordinary[9] = 0x3;
+  counts[8] = 1;
+  ordinary[8] = 0x1;
+  donor[9][0] = 0.550;
+  donor[9][1] = 2.050;
+  donor[8][0] = 1.000;
+  detail = 9;
+  index = 0;
+  assert(pick_fit(&latch, 0, 1.000, 0, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 9 && index == 0);
+  assert(!strcmp(latch.why, "anchor"));
+  assert(pick_fit(&latch, 1, 1.000, 1, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 9 && index == 1);
+  /* 锚点组播完后才借用组 8。 */
+  assert(pick_fit(&latch, 2, 1.000, 2, 0, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 8 && index == 0);
+  assert(!strcmp(latch.why, "donor"));
+
+  /* 15. 尾币请求越界序号（源组只有 3 个普通片段却请求 index=3）时，
+         规划器仍应继续推进锚点组，而不是直接失败或原地复读。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[9] = 3;
+  ordinary[9] = 0x7;
+  detail = 9;
+  index = 3; /* 越界：组内只有 0/1/2 */
+  assert(pick(&latch, 0, 3, 1, donor, counts, ordinary, 0, &detail, &index));
+  assert(detail == 9 && (index == 0 || index == 1 || index == 2));
+  int firstDetail = detail;
+  int firstIndex = index;
+  /* 同一 coin 的重复回调保持一致。 */
+  int againDetail = 9;
+  int againIndex = 3;
+  assert(pick(&latch, 0, 3, 1, donor, counts, ordinary, 0, &againDetail,
+              &againIndex));
+  assert(againDetail == firstDetail && againIndex == firstIndex);
+  /* 后续 coin 继续使用组内其它未播放片段，不能重复。 */
+  assert(pick(&latch, 1, 3, 0, donor, counts, ordinary, 0, &detail, &index));
+  assert(detail == 9 && index != firstIndex);
 
   puts("PASS segment allocation: anchor walk, skip linked clips, neighbour "
        "continuation, stable per-coin cache and safe cycle");

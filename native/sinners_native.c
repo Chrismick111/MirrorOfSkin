@@ -2188,6 +2188,19 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
   int segmentPos = -1;
 
   /*
+   * 源片段是否是基础外观该组的“普通时间轴”。
+   * 只用于诊断：尾币/收尾 coin 可能给出越界序号或零时长的连线片段
+   * （例如基础外观 group 9 只有 3 个普通片段，游戏却请求 index=3），
+   * 这种情况不能成为“整体跳过规划器”的理由。
+   */
+  int sourceOrdinary = 0;
+  if (u && sourceDetail >= 0 && sourceDetail < SR_MOTION_CACHE &&
+      sourceIndex >= 0 && sourceIndex < 32) {
+    sourceOrdinary =
+        (int)((u->ordinarySourceClips[sourceDetail] >> sourceIndex) & 1u);
+  }
+
+  /*
    * 路径 C：本地外观的逐 coin 补位。
    *
    * 条件（全部满足才进入）：
@@ -2195,7 +2208,10 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    *   - 这是真正的攻击动作（validAction），且 coin 信息已知；
    *   - 外观不是“每个 coin 自行分组”的导入路由模式；
    *   - 目标组存在且有普通片段；
-   *   - 源片段位图确认 sourceIndex 是普通时间轴；
+   *   - 源组确实是攻击组（至少有一个普通片段）。这里刻意不再要求
+   *     “sourceIndex 对应的源片段是普通片段”：尾币可能请求越界序号或
+   *     连线片段，此时应交由规划器把 want 视为无效并继续推进，而不是
+   *     绕过规划器直接播放原始索引（会产生尾币复读与残缺）；
    *   - 没有已验证的成对攻击，也不是需要特殊处理的 Salvador S3。
    */
   if (enabled_now() && !cleanup_pending && !g_motionDepth && skin &&
@@ -2206,7 +2222,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
        (detail >= 0 && detail < SR_MOTION_CACHE &&
         skin->ordinaryClips[detail])) &&
       sourceIndex >= 0 && sourceIndex < TC_COINS &&
-      (u->ordinarySourceClips[sourceDetail] & (UINT32_C(1) << sourceIndex)) &&
+      u->ordinarySourceClips[sourceDetail] != 0 &&
       !(g_rows[skin->row].excluded & (SR_STATIC_APPEARANCE_FLAG | 2)) &&
       coin >= 0 && coin < SR_VARIETY_COINS && u->observedAction &&
       u->observedViewer && u->viewerActive &&
@@ -2232,9 +2248,11 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
 
     /*
      * 只有新 coin 才查找时长缓存：
-     *   src = 原外观的时间轴时长；
-     *   dst = 目标外观的时间轴时长。
-     * 当前算法尚未使用时长，但保留参数以便后续做“等长片段优先”优化。
+     *   src = 原外观（u->baseName）该 coin 片段的时长，即这个动作原本的节拍；
+     *   dst = 目标外观的时间轴时长表。
+     * 规划器会用两者做“等长片段优先”匹配，避免选到远短于源节拍的片段，
+     * 导致动画提前播完、角色原地停住。找不到缓存时返回 0/NULL，
+     * 规划器自动退化为旧的顺序选择逻辑。
      */
     TimeRecord *src = NULL;
     TimeRecord *dst = NULL;
@@ -2297,28 +2315,49 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
 
   /*
    * 保底路径：规划器不可用时，仍然使用映射后的 detail，
-   * 并把越界 index 截断到组内最后一个片段。
+   * 并把越界 index 截断到组内最后一个片段；若该片段是连线/非普通片段，
+   * 则退到组内最后一个普通片段，避免把 `_Link` 交给引擎。
    */
   if (chosen < 0 && skin && detail >= 0 && detail < SR_MOTION_CACHE &&
       skin->motionCounts[detail] > 0 && !u->coinDefense &&
       is_skill_detail(sourceDetail)) {
     chosen = detail;
-    if (index >= skin->motionCounts[detail]) {
-      index = skin->motionCounts[detail] - 1;
+    int fallbackCount = skin->motionCounts[detail];
+    /*
+     * 负索引是引擎的哨兵值（表示“不指定片段”），必须原样透传；
+     * 只有非负的越界序号才截断到组内最后一个片段。
+     */
+    if (index >= fallbackCount) {
+      index = fallbackCount - 1;
+    }
+    if (index >= 0 &&
+        (index >= 32 ||
+         !(skin->ordinaryClips[detail] & (UINT32_C(1) << index)))) {
+      int ordinaryIndex = sr_segment_last_ordinary(
+          detail, skin->motionCounts, skin->ordinaryClips);
+      if (ordinaryIndex >= 0) {
+        index = ordinaryIndex;
+      }
     }
 
-    /* 每个单位最多每 5 秒记录一次，避免保底路径刷屏。 */
+    /* 每个单位最多每 5 秒记录一次，避免保底路径刷屏。
+       日志附带源片段信息：sourceOrdinary=0 且 sourceClips<=index 时，
+       说明是“越界序号 / 收尾 coin”，可直接确认重试后的门槛行为。 */
     static DWORD lastProjLog[SR_UNIT_MAX];
     int slot = (int)(u - g_units);
     DWORD now = GetTickCount();
     if (slot >= 0 && slot < SR_UNIT_MAX &&
         (DWORD)(now - lastProjLog[slot]) >= 5000) {
       lastProjLog[slot] = now;
-      char line[192];
+      char line[288];
       snprintf(line, sizeof(line),
                "segment planner unavailable; using mapped detail for projection "
-               "look=%.63s detail=%d index=%d",
-               skin->look, detail, index);
+               "look=%.63s detail=%d index=%d source=%d:%d sourceOrdinary=%d "
+               "sourceClips=%d coin=%d last=%d",
+               skin->look, detail, index, sourceDetail, sourceIndex,
+               sourceOrdinary,
+               sr_segment_ordinary_count(sourceDetail, u->ordinarySourceClips),
+               coin, u && u->coinKnown && u->coinLast);
       bootlog(line);
     }
   }
