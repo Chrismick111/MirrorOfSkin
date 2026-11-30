@@ -146,9 +146,14 @@ def _delete_images(root):
  return {'count':count,'bytes':size}
 
 def _portraits_missing(root):
- folder=pathlib.Path(root)/'Workbench/portraits'
- try:return not any(p.suffix.lower()=='.png' for p in folder.iterdir())
- except OSError:return True
+ # 恢复出来的头像保存在 local_portraits，不能只看发布包自带的 portraits 文件夹，
+ # 否则每次启动都会误判为缺图并触发一次全量资源搜索。
+ for name in ('portraits','local_portraits'):
+  folder=pathlib.Path(root)/'Workbench'/name
+  try:
+   if any(p.suffix.lower()=='.png' for p in folder.iterdir()):return False
+  except OSError:pass
+ return True
 
 def _portrait_start(root):
  global _PORTRAIT_THREAD
