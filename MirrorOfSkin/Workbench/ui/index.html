@@ -4782,7 +4782,7 @@
         }
         try {
           await api("ruleset-create", { sinner, identity });
-          await api("ruleset-select", {
+          await api("ruleset-activate", {
             rule: {
               id: "identity:" + identity,
               kind: "identity",

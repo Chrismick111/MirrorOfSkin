@@ -531,12 +531,19 @@ def _prepare_native_pools_unlocked():
             resolved = True
         if resolved:
             continue
-        # 显式清空的全局规则集就是“不要随机”，不能悄悄回退成默认候选。
-        intentional_empty = source == 'global' and isinstance(global_rule, dict) and (
-            ('entries' in global_rule and not global_rule.get('entries')) or
-            ('pools' in global_rule and not global_rule.get('pools')))
+        # 显式清空的规则集就是“不要幻化”：任何类型都不回退成默认候选。
+        active_rule = None
+        if source == 'global':
+            active_rule = global_rule
+        elif source == 'sinner:' + key:
+            active_rule = (custom.get('characters') or {}).get(key)
+        elif source.startswith('identity:'):
+            active_rule = _identity_ruleset(base)
+        intentional_empty = isinstance(active_rule, dict) and (
+            ('entries' in active_rule and not active_rule.get('entries')) or
+            ('pools' in active_rule and not active_rule.get('pools')))
         if intentional_empty:
-            log('规则集 global 对罪人=%s 为空；保持空池，不回退默认候选' % key)
+            log('规则集 %s 对罪人=%s 为空；保持空池，不回退默认候选' % (source, key))
             continue
         fallback = default_entries(sinner)
         if not fallback:
@@ -698,7 +705,7 @@ def worker():
     applied_warned = False
     pid_misses = 0
     try:
-        while not STOP.wait(.5):
+        while not STOP.wait(.2):
             try:
                 import warphook
                 pid, pid_misses = _confirmed_pid(warphook.find_game_pid(), current, pid_misses)
