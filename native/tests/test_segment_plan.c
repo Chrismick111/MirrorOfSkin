@@ -205,9 +205,7 @@ int main(void)
   index = 0;
   assert(!pick(&latch, 0, 0, 0, donor, counts, ordinary, 0, &detail, &index));
 
-  /* 12. 有源时长时，在锚点组内改选时长最接近的未播放片段。
-         源 1.600s，候选 0.550/0.750/1.583/1.683/2.050/0.600，
-         1.583 的差值最小，应选中 2 号片段（why=fit）。 */
+  /* 12. 恢复按源片段序号顺序播放：首个 coin 不再因为时长匹配跳到组内最后一个片段。 */
   setup(counts, ordinary, donor);
   sr_segment_clear(&latch);
   counts[9] = 6;
@@ -222,11 +220,10 @@ int main(void)
   index = 0;
   assert(pick_fit(&latch, 0, 1.600, 0, 0, donor, counts, ordinary, &detail,
                   &index));
-  assert(detail == 9 && index == 2);
-  assert(!strcmp(latch.why, "fit"));
+  assert(detail == 9 && index == 0);
+  assert(!strcmp(latch.why, "anchor"));
 
-  /* 13. 两个候选与源时长的偏差都在 0.05s 内时，优先选“不短于源片段”
-         的一侧：源 1.000s，0.950 与 1.050 都差 0.05，应选 1.050。 */
+  /* 13. 即使时长表存在，也不改变组内序号顺序。 */
   setup(counts, ordinary, donor);
   sr_segment_clear(&latch);
   counts[9] = 2;
@@ -237,11 +234,9 @@ int main(void)
   index = 0;
   assert(pick_fit(&latch, 0, 1.000, 0, 0, donor, counts, ordinary, &detail,
                   &index));
-  assert(detail == 9 && index == 1);
+  assert(detail == 9 && index == 0);
 
-  /* 14. 时长匹配只在“当前优先级档”内生效：锚点组还有未播片段时，
-         即使别的组时长更贴合也不能提前借用。源 1.000s 时组 9 的
-         0.550 比组 8 的 1.000 差，但仍应先播完组 9。 */
+  /* 14. 锚点组还有未播片段时，不能提前借用其他组。 */
   setup(counts, ordinary, donor);
   sr_segment_clear(&latch);
   counts[9] = 2;
@@ -288,10 +283,7 @@ int main(void)
   assert(pick(&latch, 1, 3, 0, donor, counts, ordinary, 0, &detail, &index));
   assert(detail == 9 && index != firstIndex);
 
-  /* 16. 规范源组：时长匹配必须用本次技能首币的源组查时长。
-   *     源表 12:1=1.200、10:1=1.467；目标组 8 的 8:1=1.267、8:2=1.367。
-   *     即使用例模拟后续 coin 改传 detail=10，只要规范源组仍是 12，
-   *     两次施放都应选中 8:1，不会出现片段顺序漂移。 */
+  /* 16. 规范源组仍随技能首币缓存，但片段选择按序号顺序推进。 */
   setup(counts, ordinary, donor);
   sr_segment_clear(&latch);
   counts[8] = 3;
@@ -314,13 +306,12 @@ int main(void)
   assert(sr_segment_source_seconds(NULL, 12, 1) == 0);
   assert(pick_fit(&latch, 0, first, 0, 0, donor, counts, ordinary, &detail,
                   &index));
-  assert(detail == 8 && index == 1);
-  assert(!strcmp(latch.why, "fit"));
-  /* 下一币继续使用规范时长 12:1，与首币顺序一致；若误用变体 10:1，
-   * 这里会改选 8:2，正是需要避免的“微微偏移”。 */
+  assert(detail == 8 && index == 0);
+  assert(!strcmp(latch.why, "anchor"));
+  /* 下一币按组内序号继续推进。 */
   assert(pick_fit(&latch, 1, first, 1, 0, donor, counts, ordinary, &detail,
                   &index));
-  assert(detail == 8 && index == 2);
+  assert(detail == 8 && index == 1);
 
   /* 17. 非攻击演出过滤：Reload/Buff/Special 是独立 token 时排除；
    *     角色名里的 Buffe/Buffet 必须保留，Duel_Win 不在过滤范围内。 */

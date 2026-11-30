@@ -632,7 +632,8 @@ static int sr_segment_pick(SrSegmentLatch *s, int coin, double source,
   int wantValid = base >= 0 && base < 128 && count >= 1 && count <= 32 &&
                   want >= 0 && want < count &&
                   (ordinary[base] & (UINT32_C(1) << want));
-  int useDuration = source > 0 && donor != NULL;
+  /* 恢复按源片段序号顺序播放：首个 coin 不再因为时长匹配跳到组内最后一个片段。 */
+  int useDuration = 0;
 
   int chosenGroup = -1;
   int chosenClip = -1;
