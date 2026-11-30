@@ -4409,8 +4409,6 @@
         const role = $("#addRole").value;
         const chapter = $("#addChapter").value;
         return data.catalog.filter((entry) => {
-          if (entry.unavailable && !selected.has(String(entry.identity_id)))
-            return false;
           if (
             source === "paired" &&
             !entry.paired_identities?.includes(
@@ -4532,7 +4530,6 @@
         const role = $("#importedRole").value;
         const chapter = $("#importedChapter").value;
         renderIdentityRows($("#importedRows"), data.catalog.filter((entry) => {
-          if (entry.unavailable && !selected.has(String(entry.identity_id))) return false;
           if (!isImportedIdentity(String(entry.identity_id))) return false;
           const owner = personalityRole(entry) ||
             (entry.category !== "humanoid_boss" ? String(entry.source) : "");

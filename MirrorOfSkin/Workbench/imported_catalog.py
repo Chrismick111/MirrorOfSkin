@@ -1,6 +1,5 @@
 """Catalog presentation for cosmetics published by the local importer."""
 import re
-import pathlib
 
 CHAPTER = 'imported_skins'
 LABEL = '外来人格'
@@ -50,21 +49,3 @@ def apply(catalog, root=None, addon=None):
             memberships.append({'chapter':old,'label':entry.get('chapter_label') or old})
         entry.update(chapter=CHAPTER, chapter_rank=-10000, chapter_label=LABEL,
                      chapter_memberships=[{'chapter':CHAPTER,'label':LABEL}]+[g for g in memberships if g.get('chapter')!=CHAPTER])
-
-
-def mark_unavailable(catalog, root=None, addon=None):
-    """内置罗兰配置包即使随插件发布，未导入资源时也不该出现在可选外来人格里。"""
-    identity = 'story_BRolandBaseAppearance'
-    if identity not in catalog:
-        return
-    available = False
-    for base in (root, addon):
-        if not base:
-            continue
-        base = pathlib.Path(base)
-        if ((base / 'Workbench' / 'BRolandBaseAppearance.loc').is_file() or
-                (base / 'Assets' / 'Roland' / 'BRoland.bundle').is_file()):
-            available = True
-            break
-    if not available:
-        catalog[identity]['unavailable'] = True
