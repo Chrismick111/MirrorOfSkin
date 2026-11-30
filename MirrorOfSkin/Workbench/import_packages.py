@@ -187,7 +187,10 @@ def ensure_library(root, addon):
     if not known_library:
         marker = parent / LIBRARY_MARKER if observed is not None else None
         if any(child != marker for child in parent.iterdir()):
-            raise ValueError('当前安装目录与外观库索引不匹配，请确认原外来外观文件夹还在')
+            # 索引里没有任何包时，切换插件目录或清空 MOS_data 后可以安全接管
+            # 磁盘上已有的外观库；有包时仍保持严格校验，避免误认领别人的素材。
+            if index['packages'] or observed is None:
+                raise ValueError('当前安装目录与外观库索引不匹配，请确认原外来外观文件夹还在')
 
     if observed is not None or not index.get('creating_library'):
         library = observed or uuid4().hex
