@@ -365,6 +365,7 @@ typedef struct {
   int startupPending,startupRow;
   SrDrawState drawState[3];
   int coinKnown,coinLast,coinTier,coinMotion,coinIndex,dead;
+ uint8_t reapplyBase; /* 规则集切换后需要在安全时机恢复原外观 */
   SrSegmentLatch segmentLatch;
   /* 跨施放锚点缓存：按外观 + 技能档位记住第一次的锚点组与规范源组。 */
   char anchorLook[96];
@@ -425,6 +426,12 @@ static int base_rule_match(Unit *u,const PoolRow *r){
  if(!u||!u->baseName[0])return 0;
  size_t n=strlen(r->base_identity);
  return !strncmp(u->baseName,r->base_identity,n)&&(u->baseName[n]=='\0'||u->baseName[n]=='_');
+}
+static uint32_t candidate_signature(Unit *u){
+ uint32_t hash=UINT32_C(2166136261);
+ if(!u)return hash;
+ for(int i=0;i<u->ncand;i++){hash^=(uint32_t)u->cand[i]+1u;hash*=UINT32_C(16777619);}
+ return hash;
 }
 static void rebuild_candidates(Unit *u){
  u->ncand=0;u->segmentPrewarmAttempted=0;memset(u->ordinarySourceClips,0,sizeof(u->ordinarySourceClips));sr_segment_clear(&u->segmentLatch);memset(u->drawState,0,sizeof(u->drawState));
@@ -3773,8 +3780,15 @@ static void reload_probabilities(void){
   Unit *u=&g_units[i];if(!u->used||u->dead)continue;
   u->pending=u->wanted=-1;u->stageWanted=-1;u->attackDrawValid=0;u->ncand=0;u->warmCursor=0;
   if(u->preserveSpecial)continue;
+  uint32_t previous=candidate_signature(u);
   rebuild_candidates(u);
   startup_pool_changed(u);
+  /* 规则集启用/停用会改变候选集合：下一次空闲帧立刻重新抽外观。 */
+  if(candidate_signature(u)!=previous){
+   u->startupRow=-1;
+   if(u->ncand>0)u->startupPending=1;
+   else{u->startupPending=0;u->reapplyBase=1;}
+  }
  }
  g_cfg->reserved[1]=revision;
  bootlog("概率重载已应用；成员与权重将在下次决策生效");
@@ -3815,6 +3829,13 @@ static void tick(void){
   discovery_tick();
   if(g_rowCount)reload_probabilities();
   startup_assets_tick();
+  for(int i=0;i<SR_UNIT_MAX;i++){
+   Unit *u=&g_units[i];
+   if(u->used&&!u->dead&&u->reapplyBase&&!u->switching&&
+      (!enabled_now()||(!u->viewerActive&&!u->motionCount))){
+    if(unit_switch(u,NULL))u->reapplyBase=0;
+   }
+  }
   if(!g_ready){
     if(!g_cfg||!(g_cfg->enabled)||(DWORD)(GetTickCount()-g_cfg->heartbeat)>=3000)return;
     setup_staging();
