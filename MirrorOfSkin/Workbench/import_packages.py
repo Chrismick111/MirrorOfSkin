@@ -76,6 +76,16 @@ def migrate_legacy(addon, *roots):
                     pass
 
 
+def builtin_available(root, addon=None):
+    """内置罗兰是否已导入：只看运行数据里的定位文件，完全由外部导入流程决定。"""
+    for base in (root, addon):
+        if not base:
+            continue
+        if (Path(base) / 'Assets/ImportedSkins/BRolandBaseAppearance.loc').is_file():
+            return True
+    return False
+
+
 def managed_root(addon, *, create=False):
     addon = Path(addon).resolve(strict=True)
     migrate_legacy(addon)

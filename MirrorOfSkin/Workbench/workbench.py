@@ -20,6 +20,7 @@ import director
 import stage_files
 import custom_portraits
 import imported_portraits
+import import_packages
 import mod_packages
 import rulesets
 import group_entries
@@ -450,6 +451,8 @@ class Store:
   if pools is None:pools=read(self.root/'Assets/runtime/all_sinners_pools.json',{})
   if portrait_ok is None:portrait_ok=self.portrait_lookup()
   catalog={str(e['identity_id']):dict(e,source="Boss" if e.get("category")=="humanoid_boss" else key) for key,p in pools.items() for e in p.get('entries',[])}
+  if not import_packages.builtin_available(self.root,getattr(self,'addon_root',self.root)):
+   catalog.pop('story_BRolandBaseAppearance',None)
   for e in read(self.root/'identity_catalog.json',{}).get('rows',[]):
    catalog.setdefault(str(e['id']),{'identity_id':str(e['id']),'name':e['appearance'],'source':str(100+int(e['character']))})
   translations=name_translations.load(self.root)
