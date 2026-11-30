@@ -429,6 +429,8 @@
         bottom: 18px;
         z-index: 90;
         width: 320px;
+        background: #202329;
+        border: 1px solid #565b66;
         padding: 10px 12px;
         text-align: left;
         border-radius: 12px;
@@ -1135,20 +1137,39 @@
       }
       .mini-progress {
         position: fixed;
-        right: 22px;
+        right: 24px;
         bottom: 18px;
-        width: 230px;
+        width: 320px;
         background: #202329;
         border: 1px solid #565b66;
-        border-radius: 10px;
+        border-radius: 12px;
         padding: 10px 12px;
         box-shadow: 0 14px 40px #000a;
         z-index: 90;
         cursor: pointer;
       }
       .mini-progress .progress-track {
-        height: 6px;
+        height: 7px;
         margin: 9px 0 0;
+        border-radius: 999px;
+        background: #343840;
+        overflow: hidden;
+      }
+      .mini-progress .progress-bar {
+        background: linear-gradient(90deg, #b98d3c, #f0d79b);
+      }
+      .scan-mini:not(.hidden) ~ .mini-progress:not(.hidden) {
+        bottom: 88px;
+      }
+      .mini-top {
+        font-size: 12px;
+        color: #d8dbe1;
+      }
+      .mini-top .mini-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .mini-top {
         display: flex;
@@ -5191,6 +5212,7 @@
         $("#portraitStageIcon").classList.toggle("error", stage === "error");
         $("#portraitRetry").classList.toggle("hidden", stage !== "error");
         portraitActive = stage === "error" || portraitRunning(stage);
+        syncMiniPositions();
       }
       async function portraitPoll() {
         try {
@@ -5642,6 +5664,11 @@
         }
         if (!report.scan?.running) lastCatalogScan = stamp;
       }
+      function syncMiniPositions() {
+        const scan = $("#scanMini"), portrait = $("#portraitMini");
+        if (scan && portrait)
+          portrait.style.bottom = scan.classList.contains("hidden") ? "18px" : "88px";
+      }
       const scanStages = {
         prepare: "准备扫描",
         bundles: "检查资源包",
@@ -5697,6 +5724,7 @@
             $("#scanMiniBar").style.width = (hasTotal ? pct : 100) + "%";
           }
         }
+        syncMiniPositions();
       }
       function scanDetailText() {
         const sc = lastScanState || {},
