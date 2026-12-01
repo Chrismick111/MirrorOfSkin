@@ -6,7 +6,7 @@ DLL status into native.log. No Frida, no bundled Python.
 """
 import ctypes as C
 from ctypes import wintypes as W
-import json, mmap, os, pathlib, re, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request
+import json, mmap, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent if '__file__' in globals() else (pathlib.Path('addons') / ADDON_ARG['AddonName']).resolve()
 MANAGER = ADDON_ARG['AddonManager']; NAME = ADDON_ARG['AddonName']
@@ -1066,7 +1066,100 @@ def _wrapper_args():
             '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'Workbench/ui/open_workbench.ps1')]
 
 
+def _venv_python():
+    """The launcher's bundled CPython, the only interpreter that carries UnityPy."""
+    override = os.environ.get('FAUST_MOS_PYTHON')
+    if override and pathlib.Path(override).is_file():
+        return override
+    candidate = ROOT.parent.parent / 'resources/mod_loader/_internal/venv/Bins/python.exe'
+    if candidate.is_file():
+        return str(candidate)
+    if not getattr(sys, 'frozen', False):
+        return sys.executable
+    return shutil.which('python')
+
+
+def _local_version():
+    try:
+        return json.loads((ROOT / 'addon_info.json').read_text(encoding='utf-8-sig')).get('version')
+    except (OSError, ValueError):
+        return None
+
+
+def _published_server():
+    """URL and ping of a live workbench server published by an earlier launch."""
+    try:
+        state = json.loads((DATA_ROOT / 'workbench-instance.json').read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError):
+        return None
+    url = state.get('url')
+    if not isinstance(url, str) or not re.fullmatch(_URL_PATTERN, url):
+        return None
+    ping = _panel_request(url, 'instance-ping')
+    if not ping.get('workbench'):
+        return None
+    return url, ping
+
+
 def _start_workbench_server(game_pid):
+    """Run workbench.py with the launcher's own Python.
+
+    The service must live in a separate interpreter: the frozen launcher is
+    CPython 3.14 while UnityPy only exists as a cp39 extension inside the
+    mod-loader venv. Anything unexpected here falls back to the PowerShell
+    wrapper, so a moved runtime cannot take the panel away.
+    """
+    python = _venv_python()
+    if not python:
+        warn('未找到工作台 Python，回退到 PowerShell 包装器')
+        return _start_workbench_server_wrapper(game_pid)
+
+    # Reuse a server an earlier launch left running, but never one built from a
+    # different plugin version.
+    running = _published_server()
+    if running:
+        url, ping = running
+        if ping.get('version') == _local_version():
+            _panel_request(url, 'instance-attach', host_pid=os.getpid(), game_pid=game_pid)
+            return url
+        _panel_request(url, 'instance-shutdown', host_pid=0)
+        deadline = time.monotonic() + 3
+        while time.monotonic() < deadline and _published_server():
+            STOP.wait(.15)
+
+    args = [python, str(ROOT / 'Workbench' / 'workbench.py'), '--addon', str(ROOT),
+            '--no-browser', '--host-pid', str(os.getpid())]
+    if game_pid:
+        args.extend(['--game-pid', str(game_pid)])
+    try:
+        deadline = time.monotonic() + 60
+        with tempfile.TemporaryFile() as output:
+            child = subprocess.Popen(args, cwd=str(ROOT), stdout=output, stderr=subprocess.STDOUT,
+                                     env=dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT),
+                                              PYTHONIOENCODING='utf-8', PYTHONUTF8='1'),
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+            url = None
+            while time.monotonic() < deadline:
+                if STOP.is_set() or _GAME_STATE[0] != _PANEL_EPOCH or child.poll() is not None:
+                    break
+                published = _published_server()
+                if published and published[1].get('pid') == child.pid:
+                    url = published[0]
+                    break
+                STOP.wait(.15)
+            output.seek(0)
+            message = output.read().decode('utf8', 'replace')
+        if url:
+            return url
+        if not STOP.is_set():
+            warn('工作台服务启动未返回地址：' + message[:300])
+    except (OSError, subprocess.TimeoutExpired):
+        warn('工作台服务启动失败：' + traceback.format_exc())
+    return _start_workbench_server_wrapper(game_pid)
+
+
+def _start_workbench_server_wrapper(game_pid):
+    """PowerShell fallback kept until the in-process launcher path is verified."""
     args = _wrapper_args() + ['-ServerOnly', '-HostProcessId', str(os.getpid())]
     if game_pid:
         args.extend(['-GameProcessId', str(game_pid)])
@@ -1101,6 +1194,8 @@ def _start_workbench_server(game_pid):
     return None
 
 
+
+
 def _reload_workbench_window(window):
     if not _WORKBENCH_URL or window is None:
         return
@@ -1114,6 +1209,56 @@ def _reload_workbench_window(window):
         window.evaluate_js('location.replace(' + json.dumps(_WORKBENCH_URL) + ')')
     except Exception:
         pass
+
+
+def _open_window_in_launcher(url):
+    """Show the panel as another pywebview window in the running launcher.
+
+    pywebview displays a window immediately when create_window is called during
+    the GUI loop, so the panel no longer needs its own window process. Returns
+    False whenever that is not possible, leaving the wrapper path in charge.
+    """
+    global _WORKBENCH_WINDOW
+    try:
+        import webview
+    except Exception:
+        return False
+    if getattr(webview, 'guilib', None) is None:
+        return False
+    for window in list(getattr(webview, 'windows', []) or []):
+        try:
+            if getattr(window, 'title', '') == '镜像幻化':
+                _WORKBENCH_WINDOW = window
+                window.show()
+                _reload_workbench_window(window)
+                return True
+        except Exception:
+            continue
+    try:
+        width, height, x, y = _workbench_window_bounds()
+        window = webview.create_window(
+            '镜像幻化', url, width=width, height=height, x=x, y=y,
+            min_size=(min(1000, width), min(650, height)),
+            background_color='#17191d', text_select=True,
+        )
+        if window is None:
+            return False
+        _WORKBENCH_WINDOW = window
+        try:
+            def _closing(window=window):
+                try:
+                    window.hide()
+                except Exception:
+                    pass
+                return False
+            window.events.closing += _closing
+        except Exception:
+            pass
+        log('工作台窗口已由启动器进程创建')
+        return True
+    except Exception:
+        warn('工作台窗口创建失败：' + traceback.format_exc())
+        return False
 
 
 def _show_workbench_window():
@@ -1259,6 +1404,8 @@ def open_workbench(*unused, from_menu=False):
             return
         _sync_panel()
         if not _WORKBENCH_URL or STOP.is_set():
+            return
+        if _open_window_in_launcher(_WORKBENCH_URL):
             return
         if _install_workbench_webview():
             import webview
