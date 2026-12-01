@@ -21,11 +21,31 @@ def safe_name(name):
 def _fingerprint(bundle):
     """bundle 内容没变就可以直接复用上次的索引，不必再次 UnityPy.load。"""
     try:
-        stat=(bundle/'__data').stat()
+        # bundle 已经是 __data 文件本身，再拼一次 __data 会让指纹恒为空串，
+        # 于是缓存永远命中、游戏更新后也不再重扫。这里直接 stat 文件。
+        stat=bundle.stat()
         return '%d:%d'%(stat.st_mtime_ns,stat.st_size)
     except OSError:
         return ''
 
+
+def _targeted_bundles(game,cache,full_walk):
+    """Bundles the catalog says can hold art, or every cached bundle.
+
+    The catalog maps each sprite's internal path to the bundle that stores it, so
+    the art pass opens only the bundles that can contribute instead of the whole
+    download cache. Anything unexpected keeps the full walk.
+    """
+    if not game:return full_walk
+    try:
+        import catalog_index,resource_catalog
+        index_dir=resource_catalog.resolve_roots(game_dir=game)['index_dir']
+        paths=catalog_index.bundle_paths_for(game,[cache],index_dir,catalog_index.RELEVANT_PATTERNS)
+    except Exception:
+        return full_walk
+    # An implausibly small set means the bundle naming moved; walk everything.
+    if not paths or len(paths)<10:return full_walk
+    return paths
 
 def scan(root,cache,unity,game=None):
     wb=root/'Workbench'; targets={}; chapters={}
@@ -89,19 +109,20 @@ def scan(root,cache,unity,game=None):
         if safe_name(destname) and isinstance(source,str) and not (wb/'chapter_art'/destname).is_file():
             targets.setdefault(source.lower().replace('\\','/'),set()).add(wb/'chapter_art'/destname)
     total_missing=len(missing_looks(local_manifest))+len(missing_chapters())
-    bundles=[pathlib.Path(d)/'__data' for d,_,files in os.walk(cache) if '__data' in files]
+    full_walk=[pathlib.Path(d)/'__data' for d,_,files in os.walk(cache) if '__data' in files]
+    bundles=_targeted_bundles(game,cache,full_walk)
     index_path=wb/'bundle-index.json'
     cached=read(index_path)
     cached_bundles=cached.get('bundles',{}) if isinstance(cached.get('bundles'),dict) else {}
     aliases=cached.get('aliases',{}) if isinstance(cached.get('aliases'),dict) else {}
-    art_index={};changed=[]
+    # 从已有索引起步：本轮没扫到的包保留上次的 art_keys，提取阶段仍能命中。
+    art_index={rel:dict(row) for rel,row in cached_bundles.items() if isinstance(row,dict)}
+    changed=[]
     for bundle in bundles:
         rel=str(bundle.relative_to(cache));mark=_fingerprint(bundle)
         row=cached_bundles.get(rel)
-        if isinstance(row,dict) and row.get('fingerprint')==mark:
-            art_index[rel]=dict(row)
-        else:
-            changed.append((bundle,rel,mark))
+        if isinstance(row,dict) and row.get('fingerprint')==mark:continue
+        changed.append((bundle,rel,mark))
     if not targets and not chapters and not candidates and not changed:
         emit('done',0,0,'图片已完整，无需重新扫描',count=0,missing=0,errors=0,added=0,revision='0')
         return {'count':0,'missing':0,'errors':0}
@@ -151,7 +172,8 @@ def scan(root,cache,unity,game=None):
             emit(stage,done,total,message,**extra)
         artwork=auto_artwork.extract(root,cache,unity,index=art_index,game=game,
                                      aliases=aliases,portraits=needs_discovery,
-                                     progress=progress)
+                                     progress=progress,
+                                     search_bundles=None if bundles is full_walk else full_walk)
         saved+=len(artwork['added'])
         saved+=len(artwork['chapter_extracted'])
         failed+=len(artwork['errors'])
