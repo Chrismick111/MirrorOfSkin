@@ -6,10 +6,18 @@ DLL status into native.log. No Frida, no bundled Python.
 """
 import ctypes as C
 from ctypes import wintypes as W
-import json, mmap, os, pathlib, re, struct, subprocess, tempfile, threading, time, traceback, urllib.request
+import json, mmap, os, pathlib, re, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent if '__file__' in globals() else (pathlib.Path('addons') / ADDON_ARG['AddonName']).resolve()
 MANAGER = ADDON_ARG['AddonManager']; NAME = ADDON_ARG['AddonName']
+# 本插件的 Workbench 子模块一律用扁平名导入；把自有目录放到最前，
+# 避免与别的插件的 core/scan 等通用包名互相覆盖。
+for _folder in ('core', 'pool', 'scan', 'fx', 'tools'):
+    _path = ROOT / 'Workbench' / _folder
+    if _path.is_dir() and str(_path) in sys.path:
+        sys.path.remove(str(_path))
+    if _path.is_dir():
+        sys.path.insert(0, str(_path))
 STOP = threading.Event()
 _NAMESPACES = ADDON_ARG.get('Namespaces')
 if _NAMESPACES is None:

@@ -61,7 +61,7 @@ class StandaloneMaterials:
         if not materials:
             return
 
-        from scan.resource_catalog import resolve_roots
+        from resource_catalog import resolve_roots
 
         game = resolve_roots()['game_dir']
         if game is None:

@@ -167,7 +167,7 @@ def _published(env):
 
 def discover_private_bodies(archive, declarations, all_declarations, unity):
     from addressable_materials import _cab_files
-    from scan.resource_catalog import bundle_files, resolve_roots
+    from resource_catalog import bundle_files, resolve_roots
 
     options = defaultdict(list)
     missing_cabs = set()

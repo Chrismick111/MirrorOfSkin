@@ -366,7 +366,7 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
             if dialogue_scans:
                 rec['dialogue_detection'] = detected_status(rec, dialogue_scans, records)
         if default_portrait is not None:
-            from scan.custom_portraits import validate_png
+            from custom_portraits import validate_png
             validate_png(default_portrait, max_dimension=512)
             produced = {'story_' + rec['look'] for rec in records if rec.get('builtin') != 'roland'}
             if any(rec.get('builtin') == 'roland' for rec in records):

@@ -26,7 +26,7 @@ from bundle_migration import MANIFEST as RECIPE_MANIFEST, MAX_RECIPE
 from custom_asset_manifest import MAX_BUNDLE, UNITY_BUNDLE_MAGIC
 import imported_portraits
 from model_workspace import import_workspace, model_tempdir
-from scan.custom_portraits import validate_png
+from custom_portraits import validate_png
 
 
 MANIFEST = 'mos-mod.json'

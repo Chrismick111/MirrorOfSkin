@@ -236,7 +236,7 @@ class MaterialSegment:
 
 def resolve_materials(env, root_pid, unity, builtin_ids, *, progress=None):
     from import_progress import progress_range
-    from scan.resource_catalog import build_index, bundle_files, load_index, resolve_roots
+    from resource_catalog import build_index, bundle_files, load_index, resolve_roots
 
     file, = env.assets
     wanted = defaultdict(set)

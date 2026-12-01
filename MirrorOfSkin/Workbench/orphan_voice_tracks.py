@@ -31,7 +31,7 @@ def verified_orphans(original, timeline_id, tracks, stock):
 
 def resolve_orphan_voice_tracks(env, root_pid, unity):
     from skin_assets import _roots
-    from scan.resource_catalog import build_index, load_index, resolve_roots
+    from resource_catalog import build_index, load_index, resolve_roots
 
     file, = env.assets
     orphans = {}

@@ -5,7 +5,7 @@ import re
 import stat
 from zipfile import ZipFile
 
-from scan.custom_portraits import MAX_BYTES, validate_png
+from custom_portraits import MAX_BYTES, validate_png
 
 
 MANIFEST = 'mos-portraits.json'

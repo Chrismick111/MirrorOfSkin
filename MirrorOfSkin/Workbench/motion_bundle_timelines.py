@@ -123,7 +123,7 @@ def import_game_marker(prefab, source, path_id, kind):
 
 
 def _find_game_markers(prefab, unity, needed):
-    from scan.resource_catalog import fingerprint, load_index, resolve_roots
+    from resource_catalog import fingerprint, load_index, resolve_roots
 
     roots = resolve_roots()
     root = roots['resource_root']

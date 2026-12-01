@@ -9,7 +9,7 @@ from typing import Optional
 from zipfile import ZipInfo
 
 from custom_asset_manifest import relative_path
-from scan.custom_portraits import validate_png
+from custom_portraits import validate_png
 
 
 MAX_METADATA = 1024 * 1024

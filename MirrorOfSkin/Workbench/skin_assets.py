@@ -374,7 +374,7 @@ def _identity_group(path, archive, group):
 
 def _stock_voice_lookup(unity):
     """Return a lazy comparison against exact stock roots already indexed locally."""
-    from scan.resource_catalog import fingerprint, load_index, resolve_roots
+    from resource_catalog import fingerprint, load_index, resolve_roots
     from skin_motions import stock_voice_events
 
     @lru_cache(maxsize=1)

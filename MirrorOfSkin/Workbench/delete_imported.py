@@ -9,7 +9,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from core.mos_data import imported_config_shape
+from mos_data import imported_config_shape
 import imported_portraits
 
 IDENTITY = re.compile(r'story_(WBImp_[0-9a-f]{24})\Z')

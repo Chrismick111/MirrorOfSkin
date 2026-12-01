@@ -27,7 +27,7 @@ def _script_key(file, file_id, path_id):
 
 
 def _game_files(unity, cache):
-    from scan.resource_catalog import bundle_files, load_index, resolve_roots
+    from resource_catalog import bundle_files, load_index, resolve_roots
 
     roots = resolve_roots(resource_root=cache)
     index, _ = load_index(roots['index_dir'], cache, auto_build=False)
@@ -254,7 +254,7 @@ def expanded(path,root,unity=None,*,source_members=None):
             import resource_tools
             unity=resource_tools.unity()
         if not unity.config.FALLBACK_UNITY_VERSION:unity.config.FALLBACK_UNITY_VERSION='6000.3.0f1'
-        from scan.resource_catalog import resolve_roots
+        from resource_catalog import resolve_roots
         cache=resolve_roots(base=root)['resource_root']
         sources=defaultdict(list)
         for info,p in _members(outer):

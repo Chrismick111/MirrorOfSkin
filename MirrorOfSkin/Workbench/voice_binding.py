@@ -78,7 +78,7 @@ def model_info(root,entry):
     path=root/'Assets/ImportedSkins'/(look+'.cfg')
     if not path.is_file():return None
     lines=path.read_text(encoding='ascii').splitlines()
-    from core.mos_data import imported_config_shape
+    from mos_data import imported_config_shape
     if not imported_config_shape(lines):return None
     owners=set()
     for key in ([] if lines[0] == 'WBMOD3' else lines[1:3]+[lines[4]]):
