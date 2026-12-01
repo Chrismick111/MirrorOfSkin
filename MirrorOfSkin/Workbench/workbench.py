@@ -156,6 +156,13 @@ def _portraits_missing(root):
   except OSError:pass
  return True
 
+def _images_missing(root):
+ """头像或章节图仍然缺失，值得再跑一次本地资源恢复。"""
+ if _portraits_missing(root):return True
+ folder=pathlib.Path(root)/'Workbench/chapter_art'
+ try:return not any(p.is_file() and p.suffix.lower()=='.png' for p in folder.iterdir())
+ except OSError:return True
+
 def _portrait_start(root):
  global _PORTRAIT_THREAD
  with _PORTRAIT_LOCK:
@@ -604,7 +611,7 @@ def start_scan(root):
   # finish with portraits/ still empty. Hand off to the restore pass once it has
   # released image_resources.lock, otherwise the first run ends with no art.
   try:
-   if not SCAN['error'] and _portraits_missing(root):_portrait_start(root)
+   if not SCAN['error'] and _images_missing(root):_portrait_start(root)
   except Exception:pass
  threading.Thread(target=work,daemon=True).start()
  return {'running':True,'started':SCAN['started']}

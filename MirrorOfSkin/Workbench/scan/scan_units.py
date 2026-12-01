@@ -198,6 +198,20 @@ def catalog_groups(game_dir):
     return records
 
 
+def catalog_pending(catalog_map, pool):
+    """Prefab names the catalog knows and the pool does not.
+
+    Limited to names a discovery import could actually accept: an appearance
+    family we model, and either a known Addressables group or an ambiguous one
+    (which the heuristic classifier may still resolve). Everything else stays out
+    so a permanent catalog resident cannot keep the bundle pass alive forever.
+    """
+    return sorted(
+        name for name, group in catalog_map.items()
+        if name not in pool and APPEARANCE.match(name) and (group in GROUP_NAMES or group is None)
+    )
+
+
 def catalog_hash(game_dir):
     """Detect catalog updates without reopening Unity bundles."""
     paths = _catalog_paths(game_dir)
@@ -511,6 +525,21 @@ def main(argv=None):
             print('另一个扫描正在进行，稍后再试。', file=sys.stderr)
             return 4
 
+    def release_lock():
+        if lock_handle is None:
+            return
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock_handle.seek(0)
+                msvcrt.locking(lock_handle.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        try:
+            lock_handle.close()
+        except OSError:
+            pass
+
     run = os.environ.get('FAUST_SCAN_RUN', '')
     if args.weekly:
         try:
@@ -575,6 +604,53 @@ def main(argv=None):
         if hash_before and hash_now != hash_before:
             print('catalog changed since the last scan: %s -> %s' % (hash_before, hash_now))
         print('catalog.hash: %s' % hash_now)
+    # Catalog-first discovery. The Addressables catalog lists every prefab and its
+    # group without opening a single bundle, so "did the game add a prefab the pool
+    # has never seen" is answerable from one file read. When the answer is no, the
+    # bundle pass would only rediscover what is already known and is skipped; one
+    # new name still takes the full pass, because motions and attack contracts can
+    # only come from bundle contents.
+    if catalog_map and not args.full:
+        pending = catalog_pending(catalog_map, pool)
+        if not pending:
+            print('catalog lists no new prefab; skipping the bundle pass')
+            progress('finish', 0, 0, '目录无新增外观，跳过资源包扫描')
+            if not args.no_write:
+                report = {
+                    'generated': time.strftime('%Y-%m-%dT%H:%M:%S'),
+                    'catalog_hash': hash_now,
+                    'catalog_previous': hash_before,
+                    'catalog_changed': bool(hash_now and hash_before and hash_now != hash_before),
+                    'catalog_short_circuit': True,
+                    'game_dir': str(game) if game else None,
+                    'bundles_total': 0,
+                    'bundles_rescanned': 0,
+                    'bundle_errors': {},
+                    'pool_entries': len(pool),
+                    'known_prefabs_seen': len(catalog_map),
+                    'new_prefabs': 0,
+                    'unmatched_count': 0,
+                    'new_by_confidence': {},
+                    'units': {},
+                }
+                atomic_write(addon / 'Workbench' / REPORT_NAME,
+                             json.dumps(report, ensure_ascii=False, indent=1))
+                # Record the catalog so the next run only reports a real change.
+                # Per-bundle entries are kept: nothing about them went stale.
+                merged = dict(state)
+                merged['__version__'] = SCAN_VERSION
+                merged['__known_aliases__'] = known_aliases
+                merged['__catalog__'] = hash_now
+                try:
+                    atomic_write(state_path, state_text(merged))
+                except OSError as exc:
+                    print('state write skipped: %s' % exc)
+                try:
+                    (addon / 'Workbench/scan_last_error.txt').unlink()
+                except OSError:
+                    pass
+            release_lock()
+            return 0
     bundles = bundle_paths(root)
     print('bundles: %d' % len(bundles))
     started = time.time()
@@ -834,16 +910,7 @@ def main(argv=None):
             print('wrote %s' % out.name)
         else:
             print('缓存为空，未写入报告，稍后重试。')
-    if lock_handle is not None:
-        try:
-            if os.name == 'nt':
-                import msvcrt
-                lock_handle.seek(0)
-                msvcrt.locking(lock_handle.fileno(), msvcrt.LK_UNLCK, 1)
-        except OSError:
-            pass
-        try: lock_handle.close()
-        except OSError: pass
+    release_lock()
     return 7 if failed else (0 if complete else 3)
 
 
