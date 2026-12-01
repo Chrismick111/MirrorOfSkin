@@ -112,23 +112,32 @@ GROUP_NAMES = ('SD_Enemy', 'SD_Personality', 'SD_Abnormality', 'SD_EGO', 'SD_Dea
 
 
 def _catalog_paths(game_dir):
+    import catalog_index
+    return catalog_index.catalog_paths(game_dir)
+
+
+def _targeted_bundles(game_dir, root):
+    """Only the bundles that can hold an SD appearance prefab.
+
+    The catalog maps every prefab's internal path to the bundle that stores it,
+    so a pass touches the 326 bundles that carry appearances instead of every
+    cached bundle. Anything unexpected returns None and the caller keeps the
+    complete walk.
+    """
     if game_dir is None:
-        return ()
-    data = pathlib.Path(game_dir) / 'LimbusCompany_Data'
-    installed = data / 'StreamingAssets/aa/catalog.bin'
-    override = os.environ.get('LIMBUS_ADDRESSABLE_CATALOG_DIR')
-    if override:
-        downloaded = pathlib.Path(override)
-    else:
-        try:
-            title = [line.strip() for line in (data / 'app.info').read_text(encoding='utf-8-sig').splitlines()[:2]]
-        except (OSError, ValueError):
-            return (installed,)
-        if len(title) != 2 or any(part in ('', '.', '..') or pathlib.Path(part).name != part for part in title):
-            return (installed,)
-        profile = pathlib.Path(os.environ.get('USERPROFILE') or pathlib.Path.home())
-        downloaded = profile / 'AppData/LocalLow' / title[0] / title[1] / 'com.unity.addressables'
-    return (installed, *sorted(downloaded.glob('catalog*.bin')))
+        return None
+    try:
+        import catalog_index
+        import resource_catalog
+        index_dir = resource_catalog.resolve_roots(game_dir=game_dir)['index_dir']
+        paths = catalog_index.bundle_paths_for(
+            game_dir, [root], index_dir, catalog_index.RELEVANT_PATTERNS,
+            prefix=catalog_index.PREFAB_PREFIX)
+    except Exception:
+        return None
+    if not paths or len(paths) < 10:
+        return None
+    return paths
 
 
 def _read_catalog_groups(path):
@@ -651,8 +660,12 @@ def main(argv=None):
                     pass
             release_lock()
             return 0
-    bundles = bundle_paths(root)
-    print('bundles: %d' % len(bundles))
+    bundles = _targeted_bundles(game, root)
+    if bundles is None:
+        bundles = bundle_paths(root)
+        print('bundles: %d (full walk)' % len(bundles))
+    else:
+        print('bundles: %d (catalog)' % len(bundles))
     started = time.time()
     seen = {}
     changed = 0

@@ -134,7 +134,7 @@
   "Workbench/scan/resource_scan.py": "fe086bc87202a99ebcdf8bfb7788577ec60c1867678cace29d8fdf62f860a201",
   "Workbench/scan/resource_tools.py": "96a2149c885b5c7b3b1c2dfec4e22fc05e4ad0bd45af82cc96e02a53a82a64f2",
   "Workbench/scan/scan_chapters.py": "bb6aeb476905c0ebb78c3e39146911f354ae0cbcf5eef91b39886050834ba4ed",
-  "Workbench/scan/scan_units.py": "d79d7822f0fd6ce0c6307edfdfab6cf8c532a5d12b0bd32b09392772446a4b7b",
+  "Workbench/scan/scan_units.py": "5ba1a10b344aa36087c333b88be344ce6253b1ce9cf36eadf84d141a7fda240d",
   "Workbench/scan/walpurgis_catalog.py": "7ce4709947032dbfe6ca4b64949a89b8516e0d772598318e7f2a30024ef280ad",
   "Workbench/skin_assets.py": "aa20592a3b872a4e1d5ffa758882e21217f92c7cc4f33d433b0e02fb3cec208f",
   "Workbench/skin_import.py": "de99b59ec4cf84c9e6620c0287cc393bba553bb07b3117e7af5e1a787533e88b",
