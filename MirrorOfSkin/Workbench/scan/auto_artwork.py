@@ -10,6 +10,9 @@ import scan_chapters
 ENV_CACHE = {}
 ENV_CACHE_LIMIT = 12
 
+# 外观 prefab 在 bundle 内的容器路径前缀；catalog_index.PREFAB_PREFIX 与之相同。
+SD_PREFAB_PREFIX = 'Assets/Resources_moved/Prefab/SD/'
+
 
 def load_env(unity, path):
     key = str(path)
@@ -277,7 +280,7 @@ class BundleReader:
 
 def extract(root, cache, unity, files=None, *, game=None, index=None,
             progress=lambda *args, **kwargs: None, portraits=True, images=True,
-            aliases=None, search_bundles=None, pools=None):
+            aliases=None, search_bundles=None, pools=None, sources=None):
     root = pathlib.Path(root); cache = pathlib.Path(cache)
     wb = root / 'Workbench'; out = wb / 'local_portraits'
     out.mkdir(parents=True, exist_ok=True)
@@ -334,7 +337,14 @@ def extract(root, cache, unity, files=None, *, game=None, index=None,
         known_paths = set(ordered)
         ordered.extend(str(p) for p in search_bundles if str(p) not in known_paths)
         reader.paths = iter(ordered)
-    paths = ((cache / key, row['art_keys']) for key, row in index.items()) if index is not None else ((p, None) for p in bundle_paths)
+    if sources is not None:
+        # 目录只用来补 prefab 索引，不参与 art 路径：候选取自 index，这样
+        # BundleReader 仍拿得到 cab_keys，外部贴图 CAB 才能 O(1) 命中。
+        pass
+    if index is not None:
+        paths = ((cache / key, row['art_keys']) for key, row in index.items())
+    else:
+        paths = ((p, None) for p in bundle_paths)
     for path, keys in paths:
         try:
             if keys is None:
@@ -399,7 +409,13 @@ def extract(root, cache, unity, files=None, *, game=None, index=None,
     report('prefab', 0, 1, '正在检查外观 prefab', added=len(added),
            revision=manifest_revision(manifest))
     prefab_index = {}
-    if index:
+    if sources is not None:
+        if portraits:
+            for key, path in sources.items():
+                if key.startswith(SD_PREFAB_PREFIX) and key.endswith('.prefab'):
+                    prefab_index.setdefault(pathlib.PurePosixPath(key).stem, []).append(
+                        (pathlib.Path(path), key))
+    elif index:
         for rel, row in index.items():
             for key in row.get('prefab_keys', []):
                 prefab_index.setdefault(pathlib.PurePosixPath(key).stem, []).append((cache / rel, key))

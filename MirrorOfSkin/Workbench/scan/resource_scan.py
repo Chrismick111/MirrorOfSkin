@@ -6,6 +6,9 @@ sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 import _module_paths
 from file_lock import FileLock
 
+# 外观 prefab 的容器路径前缀；catalog_index.PREFAB_PREFIX 与之相同。
+_PREFAB_PREFIX='Assets/Resources_moved/Prefab/SD/'
+
 def emit(stage,done=0,total=0,message='',**extra):
     print(json.dumps(dict(stage=stage,done=done,total=total,message=message,**extra),ensure_ascii=False),flush=True)
 
@@ -46,6 +49,59 @@ def _targeted_bundles(game,cache,full_walk):
     # An implausibly small set means the bundle naming moved; walk everything.
     if not paths or len(paths)<10:return full_walk
     return paths
+
+def _catalog_sources(game,cache):
+    """{internal asset path: cache __data path} for everything the workbench uses.
+
+    The catalog names the bundle each asset lives in, so discovery no longer needs
+    to open bundles and enumerate their containers to learn the same thing.
+    """
+    if not game:return None
+    try:
+        import catalog_index,resource_catalog
+        index_dir=resource_catalog.resolve_roots(game_dir=game)['index_dir']
+        mapping=catalog_index.internal_map(game,index_dir,catalog_index.RELEVANT_PATTERNS)
+    except Exception:
+        return None
+    if not mapping:return None
+    found={}
+    for internal,(outer,inner) in mapping.items():
+        candidate=pathlib.Path(cache)/outer/inner/'__data'
+        if candidate.is_file():found[internal]=str(candidate)
+    return found or None
+
+
+def _fill_destinations(target_map,chapter_targets,sources,unity):
+    """Save the exact assets existing manifest rows point at, without a scan.
+
+    A row whose file went missing is restored by decoding that one key from the
+    bundle the catalog named, instead of walking the whole cache for it.
+    """
+    import auto_artwork
+    saved=0
+    for key,path in sources.items():
+        low=key.lower().replace('\\','/')
+        dests=list(target_map.get(low,()))
+        if '/sprite/chapter/' in low:
+            basename=low.rsplit('/',1)[-1]
+            if basename in chapter_targets:dests.append(chapter_targets[basename])
+        if not dests:continue
+        try:
+            image=auto_artwork.load_env(unity,path).container[key].read().image
+        except Exception:
+            continue
+        for dest in dests:
+            target=pathlib.Path(dest)
+            if target.is_file():continue
+            try:
+                target.parent.mkdir(parents=True,exist_ok=True)
+                tmp=target.with_name(target.name+'.resource-tmp')
+                image.save(tmp,format='PNG');os.replace(tmp,target)
+                saved+=1
+            except Exception:
+                pass
+    return saved
+
 
 def scan(root,cache,unity,game=None):
     wb=root/'Workbench'; targets={}; chapters={}
@@ -110,7 +166,14 @@ def scan(root,cache,unity,game=None):
             targets.setdefault(source.lower().replace('\\','/'),set()).add(wb/'chapter_art'/destname)
     total_missing=len(missing_looks(local_manifest))+len(missing_chapters())
     full_walk=[pathlib.Path(d)/'__data' for d,_,files in os.walk(cache) if '__data' in files]
-    bundles=_targeted_bundles(game,cache,full_walk)
+    sources=_catalog_sources(game,cache)
+    # 有 catalog 时只需扫艺术相关的包：外观 prefab 的索引由 catalog 直接给出，
+    # 那 326 个包不必为了建索引而打开。艺术包仍要扫，因为提取阶段需要
+    # cab_keys 才能 O(1) 解析外部贴图 CAB。
+    art_bundles=(sorted({pathlib.Path(path) for key,path in sources.items()
+                         if not key.startswith(_PREFAB_PREFIX)})
+                 if sources is not None else None)
+    bundles=art_bundles or _targeted_bundles(game,cache,full_walk)
     index_path=wb/'bundle-index.json'
     cached=read(index_path)
     cached_bundles=cached.get('bundles',{}) if isinstance(cached.get('bundles'),dict) else {}
@@ -129,6 +192,16 @@ def scan(root,cache,unity,game=None):
     emit('scanning',0,len(bundles),'正在检索本地游戏资源',missing=total_missing,added=0,revision='0')
     target_map={key:[str(p) for p in dests] for key,dests in targets.items()}
     chapter_targets={name:str(dest) for name,dest in chapters.items()}
+    saved=0;failed=0
+    def merge(result,payload):
+        nonlocal saved,failed,aliases
+        rel=payload['rel']
+        if rel:art_index[rel]=result['row']
+        saved+=result['saved'];failed+=result['failed']
+        for key,values in result['aliases'].items():
+            existing=aliases.setdefault(key,[])
+            for value in values:
+                if value not in existing:existing.append(value)
     payloads=[]
     for bundle,rel,mark in changed:
         payloads.append(dict(rel=rel,bundle=str(bundle),fingerprint=mark,
@@ -136,15 +209,6 @@ def scan(root,cache,unity,game=None):
                              known_sources=sorted(known_sources),
                              appearance_names=sorted(appearance_names),
                              needs_discovery=needs_discovery,needs_art_scan=needs_art_scan))
-    saved=0;failed=0
-    def merge(result,payload):
-        nonlocal saved,failed,aliases
-        rel=payload['rel'];art_index[rel]=result['row']
-        saved+=result['saved'];failed+=result['failed']
-        for key,values in result['aliases'].items():
-            existing=aliases.setdefault(key,[])
-            for value in values:
-                if value not in existing:existing.append(value)
     if payloads:
         import types
         real_unity=isinstance(unity,types.ModuleType) and getattr(unity,'__name__','')=='UnityPy'
@@ -170,8 +234,8 @@ def scan(root,cache,unity,game=None):
     if needs_art_scan:
         def progress(stage,done,total,message='',**extra):
             emit(stage,done,total,message,**extra)
-        artwork=auto_artwork.extract(root,cache,unity,index=art_index,game=game,
-                                     aliases=aliases,portraits=needs_discovery,
+        artwork=auto_artwork.extract(root,cache,unity,index=art_index,sources=sources,
+                                     game=game,aliases=aliases,portraits=needs_discovery,
                                      progress=progress,
                                      search_bundles=None if bundles is full_walk else full_walk)
         saved+=len(artwork['added'])

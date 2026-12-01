@@ -33,9 +33,10 @@ MASK_DYN, MASK_UNI, MASK_OFF = 0x40000000, 0x80000000, 0x3FFFFFFF
 ENV_CATALOG_DIR = 'LIMBUS_ADDRESSABLE_CATALOG_DIR'
 MAP_NAME = 'catalog-map-%s-%s.json'
 
-# Internal ids the workbench can use: appearance prefabs plus every sprite family
-# auto_artwork.classify_asset recognises. Both scanners share this one set so the
-# parsed map is built once and read from disk afterwards.
+# Internal ids the workbench can use: appearance prefabs, every sprite family
+# auto_artwork.classify_asset recognises, and the static tables that map an
+# appearance name to the portrait id it actually uses. Both scanners share this
+# one set so the parsed map is built once and read from disk afterwards.
 PREFAB_PREFIX = 'Assets/Resources_moved/Prefab/SD/'
 RELEVANT_PATTERNS = (
     r'/Prefab/SD/.*\.prefab$',
@@ -46,6 +47,7 @@ RELEVANT_PATTERNS = (
     r'card_pack/Canto_Pilgrimage',
     r'Sprite/Banner/banner_Dawn_en',
     r'stage-node-id_910603',
+    r'static-data/(?:enemy|abnormality-unit)/',
 )
 
 
