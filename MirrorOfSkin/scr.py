@@ -6,7 +6,7 @@ DLL status into native.log. No Frida, no bundled Python.
 """
 import ctypes as C
 from ctypes import wintypes as W
-import json, mmap, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request
+import json, mmap, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request, webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent if '__file__' in globals() else (pathlib.Path('addons') / ADDON_ARG['AddonName']).resolve()
 MANAGER = ADDON_ARG['AddonManager']; NAME = ADDON_ARG['AddonName']
@@ -944,7 +944,6 @@ _GAME_STATE = (0, None)
 _PANEL_EPOCH = 0
 _WORKBENCH_URL = None
 _WORKBENCH_WINDOW = None
-_WEBVIEW_HOOKED = False
 _WEEKLY_STOP = threading.Event()
 _weekly = None
 _weekly_thread = None
@@ -1061,11 +1060,6 @@ def on_unload(*unused):
 disabled = deleted = on_unload
 
 
-def _wrapper_args():
-    return ['powershell.exe', '-NoProfile', '-STA', '-WindowStyle', 'Hidden',
-            '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'Workbench/ui/open_workbench.ps1')]
-
-
 def _venv_python():
     """The launcher's bundled CPython, the only interpreter that carries UnityPy."""
     override = os.environ.get('FAUST_MOS_PYTHON')
@@ -1155,42 +1149,6 @@ def _start_workbench_server(game_pid):
             warn('工作台服务启动未返回地址：' + message[:300])
     except (OSError, subprocess.TimeoutExpired):
         warn('工作台服务启动失败：' + traceback.format_exc())
-    return _start_workbench_server_wrapper(game_pid)
-
-
-def _start_workbench_server_wrapper(game_pid):
-    """PowerShell fallback kept until the in-process launcher path is verified."""
-    args = _wrapper_args() + ['-ServerOnly', '-HostProcessId', str(os.getpid())]
-    if game_pid:
-        args.extend(['-GameProcessId', str(game_pid)])
-    try:
-        # A private output file keeps cancellation independent of inherited pipes.
-        deadline = time.monotonic() + 45
-        with tempfile.TemporaryFile() as output:
-            wrapper = subprocess.Popen(args, cwd=str(ROOT), stdout=output, stderr=subprocess.STDOUT,
-                                       env=dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT)),
-                                       creationflags=subprocess.CREATE_NO_WINDOW)
-            while wrapper.poll() is None:
-                if STOP.is_set() or _GAME_STATE[0] != _PANEL_EPOCH or time.monotonic() >= deadline:
-                    wrapper.terminate()
-                    wrapper.wait(timeout=2)
-                    break
-                STOP.wait(.15)
-            output.seek(0)
-            message = output.read().decode('utf8', 'replace')
-        match = re.search(_URL_PATTERN, message)
-        if wrapper.returncode == 0 and match:
-            return match.group(0)
-        if not STOP.is_set():
-            warn('工作台服务启动未返回地址：' + message[:300])
-    except (OSError, subprocess.TimeoutExpired):
-        warn('工作台服务启动失败：' + traceback.format_exc())
-    # A wrapper may exit after binding the host but before printing its URL.
-    try:
-        state = json.loads((DATA_ROOT / 'workbench-instance.json').read_text(encoding='utf-8-sig'))
-        _panel_request(state.get('url'), 'instance-release', host_pid=os.getpid())
-    except (OSError, ValueError):
-        pass
     return None
 
 
@@ -1224,7 +1182,15 @@ def _open_window_in_launcher(url):
     except Exception:
         return False
     if getattr(webview, 'guilib', None) is None:
-        return False
+        # The launcher may still be starting its GUI loop; wait for it instead of
+        # dropping to a browser tab on a cold start.
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and getattr(webview, 'guilib', None) is None:
+            if STOP.is_set():
+                return False
+            STOP.wait(.2)
+        if getattr(webview, 'guilib', None) is None:
+            return False
     for window in list(getattr(webview, 'windows', []) or []):
         try:
             if getattr(window, 'title', '') == '镜像幻化':
@@ -1261,35 +1227,14 @@ def _open_window_in_launcher(url):
         return False
 
 
-def _show_workbench_window():
-    global _WORKBENCH_WINDOW
-    try:
-        import webview
-    except Exception:
-        return False
-    if _WORKBENCH_WINDOW is None:
-        for window in list(getattr(webview, 'windows', []) or []):
-            try:
-                if getattr(window, 'title', '') == '镜像幻化':
-                    _WORKBENCH_WINDOW = window
-                    break
-            except Exception:
-                continue
-    if _WORKBENCH_WINDOW is None:
-        return False
-    try:
-        _WORKBENCH_WINDOW.show()
-        try:
-            _WORKBENCH_WINDOW.restore()
-        except Exception:
-            pass
-        _reload_workbench_window(_WORKBENCH_WINDOW)
-        return True
-    except Exception:
-        return False
-
-
 def _workbench_window_bounds():
+    """Window geometry in logical pixels, which is what create_window expects.
+
+    webview.screens already reports logical pixels, so no DPI conversion happens
+    here. The fixed default only covers a GUI loop that has not reported screens
+    yet; mixing in GetSystemMetrics would inject physical pixels into a logical
+    API and scale the window wrongly on a high-DPI display.
+    """
     screen_w = screen_h = 0
     screen_x = screen_y = 0
     try:
@@ -1302,14 +1247,6 @@ def _workbench_window_bounds():
     except Exception:
         pass
     if screen_w <= 0 or screen_h <= 0:
-        try:
-            import ctypes
-            user32 = ctypes.windll.user32
-            screen_w = int(user32.GetSystemMetrics(0) or 0)
-            screen_h = int(user32.GetSystemMetrics(1) or 0)
-        except Exception:
-            screen_w = screen_h = 0
-    if screen_w <= 0 or screen_h <= 0:
         screen_w, screen_h = 1536, 864
     width = max(1100, min(1400, int(screen_w * 0.82)))
     height = max(760, min(1200, screen_h - 40))
@@ -1318,71 +1255,12 @@ def _workbench_window_bounds():
     return width, height, x, y
 
 
-def _install_workbench_webview():
-    global _WEBVIEW_HOOKED
-    if _WEBVIEW_HOOKED:
-        return True
-    try:
-        import webview
-    except Exception:
-        warn('pywebview 不可用；工作台回退到启动器窗口')
-        return False
-    original = getattr(webview, 'start', None)
-    if not callable(original):
-        return False
-    original = getattr(original, '_mos_workbench_original', original)
-
-    def start(*args, **kwargs):
-        global _WORKBENCH_WINDOW
-        try:
-            if _WORKBENCH_URL and not STOP.is_set():
-                existing = None
-                for window in list(getattr(webview, 'windows', []) or []):
-                    try:
-                        if getattr(window, 'title', '') == '镜像幻化':
-                            existing = window
-                            break
-                    except Exception:
-                        continue
-                if existing is not None:
-                    _WORKBENCH_WINDOW = existing
-                    try:
-                        existing.show()
-                    except Exception:
-                        pass
-                    _reload_workbench_window(existing)
-                else:
-                    width, height, x, y = _workbench_window_bounds()
-                    _WORKBENCH_WINDOW = webview.create_window(
-                        '镜像幻化', _WORKBENCH_URL, width=width, height=height,
-                        x=x, y=y, min_size=(1000, 650),
-                        background_color='#17191d', text_select=True,
-                    )
-                    try:
-                        def _closing(window=_WORKBENCH_WINDOW):
-                            try:
-                                window.hide()
-                            except Exception:
-                                pass
-                            return False
-                        _WORKBENCH_WINDOW.events.closing += _closing
-                    except Exception:
-                        pass
-                    log('工作台 pywebview 窗口已注册')
-        except Exception:
-            warn('工作台 pywebview 窗口失败：' + traceback.format_exc())
-        return original(*args, **kwargs)
-
-    start._mos_workbench_original = original
-    webview.start = start
-    _WEBVIEW_HOOKED = True
-    return True
-
-
 def _fallback_open_workbench():
-    subprocess.Popen(_wrapper_args() + ['-ExistingUrl', _WORKBENCH_URL], cwd=str(ROOT),
-                     env=dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT)),
-                     creationflags=subprocess.CREATE_NO_WINDOW)
+    """Last resort when pywebview cannot host the panel."""
+    try:
+        webbrowser.open(_WORKBENCH_URL)
+    except Exception:
+        warn('工作台无法显示：' + str(_WORKBENCH_URL))
 
 
 def open_workbench(*unused, from_menu=False):
@@ -1407,12 +1285,6 @@ def open_workbench(*unused, from_menu=False):
             return
         if _open_window_in_launcher(_WORKBENCH_URL):
             return
-        if _install_workbench_webview():
-            import webview
-            if not from_menu and getattr(webview, 'guilib', None) is None:
-                return
-            if _show_workbench_window():
-                return
         _fallback_open_workbench()
 
 

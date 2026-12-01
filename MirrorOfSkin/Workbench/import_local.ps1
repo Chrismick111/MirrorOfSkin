@@ -1,4 +1,4 @@
-﻿param([switch]$OpenWorkbench,[switch]$PickOnly,[Parameter(Position=0,ValueFromRemainingArguments=$true)][string[]]$Archives)
+param([switch]$OpenWorkbench,[switch]$PickOnly,[Parameter(Position=0,ValueFromRemainingArguments=$true)][string[]]$Archives)
 $ErrorActionPreference='Stop'
 $addon=Split-Path $PSScriptRoot -Parent
 $launcher=Split-Path (Split-Path $addon -Parent) -Parent
@@ -8,7 +8,7 @@ if (-not (Test-Path -LiteralPath $python)) {
     $python=(Get-Command python.exe -ErrorAction Stop).Source
 }
 if ($OpenWorkbench) {
-    & (Join-Path $PSScriptRoot 'ui/open_workbench.ps1')
+    & $python (Join-Path $PSScriptRoot 'workbench.py') --addon $addon
     exit $LASTEXITCODE
 }
 if (-not $Archives) {
