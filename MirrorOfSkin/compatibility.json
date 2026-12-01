@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "version": "1.4.24",
+ "version": "1.4.25",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
@@ -154,7 +154,7 @@
   "Workbench/voice_binding.py": "93d25aadfb79c242427477337d1b17076cba236ce0dfa8f1d897b8c74a0f1ff4",
   "Workbench/workbench.py": "e50678a7d4831265910870c9320c8090af2898c0263f0d6634c2362feda802ea",
   "Workbench/mod_packages.py": "f9abb19c893c3254c004f90495dfc3f6f1f273b446e94cc45dc6981a1f489abc",
-  "addon_info.json": "b232abf6483e3134c413a0d2d4a173b64e849c06588c3def53a0bb002c6373c0",
+  "addon_info.json": "8fb41fa14dcb0f6ac53cb5a0b5899061a40e30842eb7dc692e6575be571ce14b",
   "icon.png": "8cad80e3ab75f2e41cbe9417bcc99fafc9f47128d6f39843c8f4ff969bef1d30",
   "auto_discovery.py": "a210acfbb12cafe54b8ca65d7d61ff88d640dc4a532b7f71f119f58bf6f28eac",
   "boss_chapters.json": "672d789f627f49321034845d00eaed8e5c0a4044186f4adc8d33b5f0e0ca40b8",
