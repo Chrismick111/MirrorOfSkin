@@ -14,6 +14,7 @@ for _folder in (_HERE.parent / 'MirrorOfSkin/Workbench', _HERE.parent / 'MirrorO
     if _folder.is_dir():
         sys.path.append(str(_folder))
 
+import _module_paths  # noqa: F401
 import mod_packages
 import skin_import
 
@@ -156,6 +157,46 @@ class ModPackageTest(unittest.TestCase):
         portrait = mod_packages._portrait(self.mods / 'roland' / 'icon.png')
         self.assertTrue(portrait.startswith(b'\x89PNG'))
         self.assertLessEqual(len(portrait), 1024 * 1024)
+
+    def test_private_strategy_preserves_the_private_archive_layout(self):
+        folder = self.package('zena')
+        contract = json.loads((folder / mod_packages.MANIFEST).read_text(encoding='utf-8'))
+        contract['strategy'] = 'private'
+        contract['payload'] = 'payload'
+        contract.pop('bundles', None)
+        contract['identity'] = 'story_WBImp_' + 'a' * 24
+        (folder / mod_packages.MANIFEST).write_text(json.dumps(contract, ensure_ascii=False), encoding='utf-8')
+        payload = folder / 'payload' / 'Zena'
+        (payload / 'custom_bundles').mkdir(parents=True)
+        (payload / 'custom_limbus_data/personality').mkdir(parents=True)
+        (payload / 'custom_bundles/asset_manifest.json').write_text('{}', encoding='utf-8')
+        (payload / 'custom_bundles/zena_lines').write_bytes(MAGIC + b'zena')
+        (payload / 'custom_limbus_data/personality/Zena.json').write_text('{"list":[]}', encoding='utf-8')
+        self.assertEqual(mod_packages.find(self.addon, 'zena')['status'], 'ready')
+        with patch('mos_data.data_dir', return_value=self.base / 'empty-profile'):
+            with mod_packages.prepared_archive(self.addon, 'zena') as prepared:
+                with ZipFile(prepared.archive) as archive:
+                    names = set(archive.namelist())
+                    self.assertIn('payload/Zena/custom_bundles/asset_manifest.json', names)
+                    self.assertIn('payload/Zena/custom_bundles/zena_lines', names)
+                    self.assertIn('payload/Zena/custom_limbus_data/personality/Zena.json', names)
+                    self.assertNotIn('custom_appearance/BRoland.bundle', names)
+                    self.assertIn('mos-portraits.json', names)
+                    self.assertIn('mos_portraits/story_WBImp_' + 'a' * 24 + '.png', names)
+
+    def test_private_strategy_rejects_missing_or_unsafe_payload(self):
+        folder = self.package('escape')
+        contract = json.loads((folder / mod_packages.MANIFEST).read_text(encoding='utf-8'))
+        contract['strategy'] = 'private'
+        contract.pop('bundles', None)
+        (folder / mod_packages.MANIFEST).write_text(json.dumps(contract, ensure_ascii=False), encoding='utf-8')
+        self.assertEqual(mod_packages.find(self.addon, 'escape')['status'], 'invalid')
+        contract['payload'] = '../outside'
+        (folder / mod_packages.MANIFEST).write_text(json.dumps(contract, ensure_ascii=False), encoding='utf-8')
+        self.assertEqual(mod_packages.find(self.addon, 'escape')['status'], 'invalid')
+        contract['payload'] = 'payload'
+        (folder / mod_packages.MANIFEST).write_text(json.dumps(contract, ensure_ascii=False), encoding='utf-8')
+        self.assertEqual(mod_packages.find(self.addon, 'escape')['status'], 'invalid')
 
     def test_undeclared_identity_returns_default_portrait(self):
         self.package('plain', manifest={'identity': None})

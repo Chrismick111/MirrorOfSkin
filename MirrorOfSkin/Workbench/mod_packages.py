@@ -42,7 +42,7 @@ _ID = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}\Z', re.ASCII)
 _REPARSE = getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)
 
 
-class _Manifest(namedtuple('Manifest', 'data bundles icon recipe')):
+class _Manifest(namedtuple('Manifest', 'data bundles icon recipe payload')):
     """Manifest payload plus the resolved payload paths."""
 
     __slots__ = ()
@@ -259,12 +259,35 @@ def _recipe(folder, value):
     return path
 
 
+def _payload(folder, value):
+    if value is None:
+        raise ValueError('私服资源包策略缺少 payload 目录')
+    relative, path = _relative(folder, value, '私服资源包')
+    if len(relative.parts) != 1 or not _plain_directory(path):
+        raise ValueError('私服资源包必须直接放在包目录中：' + value)
+    files = [item for item in path.rglob('*') if item.is_file()]
+    if not files or len(files) > 8192:
+        raise ValueError('私服资源包文件数量超出读取上限')
+    total = 0
+    for item in files:
+        try:
+            size = item.stat().st_size
+        except OSError as exc:
+            raise ValueError('私服资源包无法读取') from exc
+        if not _plain_file(item) or not 0 <= size <= MAX_BUNDLE:
+            raise ValueError('私服资源包包含无效文件：' + item.name)
+        total += size
+    if total > 4 * 1024**3:
+        raise ValueError('私服资源包大小超出读取上限')
+    return path
+
+
 def _manifest(folder):
     data = _read_json(folder / MANIFEST, MANIFEST)
     if not isinstance(data, dict):
         raise ValueError(MANIFEST + '格式无效')
     allowed = {'schema', 'id', 'name', 'version', 'authors', 'description',
-               'strategy', 'icon', 'identity', 'bundles', 'recipe', 'requires'}
+               'strategy', 'icon', 'identity', 'bundles', 'recipe', 'requires', 'payload'}
     if not set(data) <= allowed:
         raise ValueError('清单包含不支持的字段：' + ', '.join(sorted(set(data) - allowed)))
     if type(data.get('schema')) is not int or data['schema'] != 1:
@@ -272,7 +295,8 @@ def _manifest(folder):
     package_id = data.get('id')
     if not isinstance(package_id, str) or not _ID.fullmatch(package_id):
         raise ValueError('包标识无效，只允许小写字母、数字、下划线和连字符')
-    if data.get('strategy') != 'bundles':
+    strategy = data.get('strategy')
+    if strategy not in ('bundles', 'private'):
         raise ValueError('暂不支持的外观包导入策略')
     name = data.get('name')
     if not isinstance(name, str) or not name.strip() or len(name) > 100:
@@ -294,10 +318,15 @@ def _manifest(folder):
                                  or not imported_portraits.IDENTITY.fullmatch(identity)):
         raise ValueError('清单 identity 不是受支持的人格标识')
     _requirements(data.get('requires'))
-    bundles = _bundles(folder, data.get('bundles'))
+    if strategy == 'private':
+        bundles = ()
+        payload = _payload(folder, data.get('payload'))
+    else:
+        bundles = _bundles(folder, data.get('bundles'))
+        payload = None
     icon = _icon(folder, data.get('icon', 'icon.png'))
     recipe = _recipe(folder, data.get('recipe'))
-    return _Manifest(dict(data), bundles, icon, recipe)
+    return _Manifest(dict(data), bundles, icon, recipe, payload)
 
 
 def _inspect(folder, addon_names):
@@ -498,8 +527,15 @@ def prepared_archive(addon_root, key, *, progress=None):
         raise ValueError(item['error'] or '外观包不可导入')
     manifest = item['_manifest']
     bundles = manifest.bundles
+    payload = manifest.payload
     source = manifest['id']
-    total = sum(path.stat().st_size for _, path in bundles)
+    folder = item['_folder']
+    if payload is not None:
+        payload_files = sorted(path for path in payload.rglob('*') if path.is_file())
+        total = sum(path.stat().st_size for path in payload_files)
+    else:
+        payload_files = ()
+        total = sum(path.stat().st_size for _, path in bundles)
     reported = -1
 
     def advance(written):
@@ -517,10 +553,16 @@ def prepared_archive(addon_root, key, *, progress=None):
         written = 0
         advance(0)
         with ZipFile(archive_path, 'w', ZIP_STORED, allowZip64=True) as archive:
-            for name, path in bundles:
-                archive.write(path, 'custom_appearance/' + name)
-                written += path.stat().st_size
-                advance(written)
+            if payload is not None:
+                for path in payload_files:
+                    archive.write(path, str(path.relative_to(folder)))
+                    written += path.stat().st_size
+                    advance(written)
+            else:
+                for name, path in bundles:
+                    archive.write(path, 'custom_appearance/' + name)
+                    written += path.stat().st_size
+                    advance(written)
             if manifest.recipe is not None:
                 archive.writestr(RECIPE_MANIFEST, manifest.recipe.read_bytes())
             if manifest.icon is not None:
