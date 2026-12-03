@@ -105,7 +105,6 @@ def validate(root, game_dir, modules, dll_name, pointer_size=None, allow_existin
             raise CompatibilityError('插件版本与兼容性清单不一致')
         stable_files = {name: digest for name, digest in manifest['package_files'].items() if name != 'addon_info.json'}
         verify_files(root, stable_files, '插件')
-        select_game_files(game_dir, manifest)
         for path in (root / dll_name, pathlib.Path(game_dir) / 'GameAssembly.dll'):
             if pe_machine(path) != 0x8664:
                 raise CompatibilityError('需要AMD64/x64程序，已停止加载')
