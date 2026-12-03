@@ -62782,6 +62782,16 @@
             "label": "未归档"
           }
         ]
+      },
+      {
+        "identity_id": "10117",
+        "appearance_name": "10117_Yisang_LeNoir_ControllerAppearance",
+        "asset_key": "SD_Personality/10117_Yisang_LeNoir_ControllerAppearance.prefab",
+        "forms": [
+          "10117_Yisang_LeNoir_ControllerAppearance"
+        ],
+        "name": "高级定制:: 黑派 B3F 干燥室 李箱",
+        "weight": 1
       }
     ]
   },
@@ -68524,6 +68534,16 @@
         ],
         "metadata_evidence": "actual serialized damage m_Time and info.afterDelay; Timeline fixed/clip duration; native -1 end sentinel",
         "auto_discovered": true
+      },
+      {
+        "identity_id": "11217",
+        "appearance_name": "11217_Gregor_B2FloorManagerAppearance",
+        "asset_key": "SD_Personality/11217_Gregor_B2FloorManagerAppearance.prefab",
+        "forms": [
+          "11217_Gregor_B2FloorManagerAppearance"
+        ],
+        "name": "高级定制:: 红派 B2F 线团之巢 格里高尔",
+        "weight": 1
       }
     ]
   }

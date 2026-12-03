@@ -11,7 +11,7 @@
     "是否自动打开调整面板": true,
     "是否展示教程": false
   },
-  "version": "1.4.26",
+  "version": "1.4.27",
   "requires": [
     "WarpHook"
   ]
