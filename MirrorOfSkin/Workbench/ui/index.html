@@ -798,12 +798,10 @@
         overflow: hidden;
         overflow-wrap: anywhere;
         color: #e7e7e7;
-        background: rgba(15, 18, 24, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        border-radius: 16px;
-        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
+        background: #202329;
+        border: 1px solid #565b66;
+        border-radius: 12px;
+        box-shadow: 0 14px 40px #000a;
         transform-origin: bottom right;
         transition:
           opacity 0.18s ease,
@@ -831,8 +829,8 @@
         height: 7px;
         margin-top: 6px;
         border-radius: 50%;
-        background: #deb970;
-        box-shadow: 0 0 0 3px rgba(222, 185, 112, 0.12);
+        background: #f0d79b;
+        box-shadow: 0 0 0 3px rgba(240, 215, 155, 0.12);
         animation: importDotPulse 1.8s ease-out infinite;
       }
       #importNotice[data-stage="done"] .import-notice-dot {
@@ -861,8 +859,8 @@
       .import-notice-stage {
         padding: 1px 6px;
         border-radius: 999px;
-        background: rgba(222, 185, 112, 0.12);
-        color: #e4bd76;
+        background: rgba(240, 215, 155, 0.12);
+        color: #f0d79b;
         font-size: 10.5px;
         letter-spacing: 0.04em;
       }
@@ -886,7 +884,7 @@
         gap: 4px;
       }
       .import-notice-percent {
-        color: #c9b184;
+        color: #efe0b6;
         font-size: 11.5px;
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.02em;
@@ -935,7 +933,7 @@
         height: 100%;
         overflow: hidden;
         border-radius: inherit;
-        background: linear-gradient(90deg, #8a6a2f, #deb970);
+        background: linear-gradient(90deg, #b98d3c, #f0d79b);
         transition: width 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
       }
       #importNotice[data-stage="done"] .import-notice-bar > i {
