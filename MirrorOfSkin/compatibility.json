@@ -173,7 +173,8 @@
   "Workbench/skill_ui_merge.py": "90b9a48de6119afb0bfb7800014737619d978dbe8044192a52804185a9452734",
   "Workbench/skill_ui_import.py": "2006b45d7c29a19466a58c9aea09189ec55aa6c85d48ce43a30ca18ae2d3c9b9",
   "Workbench/core/feature_settings.py": "615468534d4f564f8ddd88ac43881766c63c7aa492291bf67ebacd9ee2e8d9d2",
-  "settings.example.json": "31cd5f1b4d53ee9aca136cff1698d72c585ab1078593520faa3fae6070fce614"
+  "settings.example.json": "31cd5f1b4d53ee9aca136cff1698d72c585ab1078593520faa3fae6070fce614",
+  "Assets/runtime/story_native/story_6001_LeRouge_BrandDirectorAppearance.bin": "c1fe01a78147e383cdfb8f9bf68b54abeabcd4337201ec27ce678568636aee5e"
  },
  "game_files": {
   "GameAssembly.dll": "baadb8e242cf4408bf9ab6c82eb2b0fbec40c6116e8cb7ed7dcfc52d22ac8ddc",
