@@ -62784,14 +62784,202 @@
         ]
       },
       {
-        "identity_id": "10117",
-        "appearance_name": "10117_Yisang_LeNoir_ControllerAppearance",
-        "asset_key": "SD_Personality/10117_Yisang_LeNoir_ControllerAppearance.prefab",
-        "forms": [
-          "10117_Yisang_LeNoir_ControllerAppearance"
+        "sinner": "101",
+        "identity_id": "story_6001_LeRouge_BrandDirectorAppearance",
+        "appearance_name": "6001_LeRouge_BrandDirectorAppearance",
+        "asset_key": "SD_Abnormality/6001_LeRouge_BrandDirectorAppearance.prefab",
+        "name": "品牌总监",
+        "weight": 1,
+        "story_metadata": {
+          "AppearanceName": "6001_LeRouge_BrandDirectorAppearance",
+          "motionList": [
+            {
+              "motionDetail": 7,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.55,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                }
+              ]
+            },
+            {
+              "motionDetail": 8,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.3833333333333342,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.4499999999999999,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                }
+              ]
+            },
+            {
+              "motionDetail": 9,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.55,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 1.183333333332,
+                  "hitMarkerTime": 0.24999999999999992,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 1.3333333333319999,
+                  "hitMarkerTime": 0.33333333333333337,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.30000001192092896
+                }
+              ]
+            },
+            {
+              "motionDetail": 10,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.3833333333333342,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.4499999999999999,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.0
+                },
+                {
+                  "motionIndex": 2,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.4499999999999999,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.0
+                },
+                {
+                  "motionIndex": 3,
+                  "duration": 1.083333333332,
+                  "hitMarkerTime": 0.5500000000000009,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                }
+              ]
+            },
+            {
+              "motionDetail": 11,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 2.066666666666,
+                  "hitMarkerTime": 1.0666666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.5
+                },
+                {
+                  "motionIndex": 1,
+                  "duration": 2.066666666666,
+                  "hitMarkerTime": 1.0666666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.800000011920929
+                }
+              ]
+            },
+            {
+              "motionDetail": 12,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.0833333333319999,
+                  "hitMarkerTime": 0.55,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.15000000596046448
+                }
+              ]
+            },
+            {
+              "motionDetail": 13,
+              "motionTimelineDatas": [
+                {
+                  "motionIndex": 0,
+                  "duration": 1.816666666666,
+                  "hitMarkerTime": 0.8166666666666667,
+                  "endMarkerTime": -1,
+                  "giveDamageDelay": 0.4000000059604645
+                }
+              ]
+            }
+          ]
+        },
+        "story_timeline_names": {
+          "7": [
+            "LeRouge_BrandDirector_S1_Timeline_1"
+          ],
+          "8": [
+            "LeRouge_BrandDirector_S2_Timeline_1_",
+            "LeRouge_BrandDirector_S2_Timeline_2_"
+          ],
+          "9": [
+            "LeRouge_BrandDirector_S3_Timeline_",
+            "LeRouge_BrandDirector_S3_Timeline 1_",
+            "LeRouge_BrandDirector_S3_Timeline 2_"
+          ],
+          "10": [
+            "LeRouge_BrandDirector_S4_Timeline_",
+            "LeRouge_BrandDirector_S4_Timeline 2_",
+            "LeRouge_BrandDirector_S4_Timeline 3_",
+            "LeRouge_BrandDirector_S4_Timeline 4_"
+          ],
+          "11": [
+            "LeRouge_BrandDirector_S5_Timeline 3_",
+            "LeRouge_BrandDirector_S5_Timeline 4_"
+          ],
+          "12": [
+            "LeRouge_BrandDirector_S6_Timeline 3_"
+          ],
+          "13": [
+            "LeRouge_BrandDirector_S7_Timeline_"
+          ]
+        },
+        "excluded_actions": [],
+        "category": "humanoid_boss",
+        "verified_attack_details": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
         ],
-        "name": "高级定制:: 黑派 B3F 干燥室 李箱",
-        "weight": 1
+        "metadata_evidence": "serialized timelines",
+        "discovery_source": "local_cache",
+        "translation_status": "本地中文",
+        "chapter": "unassigned",
+        "chapter_label": "未归档",
+        "chapter_memberships": [
+          {
+            "chapter": "unassigned",
+            "label": "未归档"
+          }
+        ]
       }
     ]
   },
@@ -68534,16 +68722,6 @@
         ],
         "metadata_evidence": "actual serialized damage m_Time and info.afterDelay; Timeline fixed/clip duration; native -1 end sentinel",
         "auto_discovered": true
-      },
-      {
-        "identity_id": "11217",
-        "appearance_name": "11217_Gregor_B2FloorManagerAppearance",
-        "asset_key": "SD_Personality/11217_Gregor_B2FloorManagerAppearance.prefab",
-        "forms": [
-          "11217_Gregor_B2FloorManagerAppearance"
-        ],
-        "name": "高级定制:: 红派 B2F 线团之巢 格里高尔",
-        "weight": 1
       }
     ]
   }
