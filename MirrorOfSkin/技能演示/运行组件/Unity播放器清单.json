@@ -1,0 +1,670 @@
+{
+  "schema": 1,
+  "archive": "25f05be47a341657ec7f1789e8f2e4f7d619db84f1cbf85d8141bb6a477ba0d3",
+  "files": {
+    "D3D12/D3D12Core.dll": {
+      "size": 4725304,
+      "sha256": "625bd40005b1c3708695d5256ecf230d278e6b8edba5a88af70f3d91324f3052"
+    },
+    "MirrorPreview.exe": {
+      "size": 667648,
+      "sha256": "b89b1e4d3d8ec95d9f6d600e4a852d95ddeae61f5572a9e7e22d7da5a7838f43"
+    },
+    "MirrorPreview_Data/Managed/Assembly-CSharp.dll": {
+      "size": 24064,
+      "sha256": "58d4582041820e70a1faa35378c63349e42d7476b6b31702a1a16839561ca57d"
+    },
+    "MirrorPreview_Data/Managed/Mono.Security.dll": {
+      "size": 241152,
+      "sha256": "618009319dbf3ae374f9b5dc0d0522e1e1bdd172200c120a5471747b7991a584"
+    },
+    "MirrorPreview_Data/Managed/System.ComponentModel.Composition.dll": {
+      "size": 257024,
+      "sha256": "0c3e81771a5fe9657bea02887996de72606c3cb247e4fbe413f743f40e2af244"
+    },
+    "MirrorPreview_Data/Managed/System.Configuration.dll": {
+      "size": 124928,
+      "sha256": "04907729e87a101e62d3a5c93cfa16688bee745d05440d6daa0c541964be27ab"
+    },
+    "MirrorPreview_Data/Managed/System.Core.dll": {
+      "size": 1113088,
+      "sha256": "a5e7d47313da0eca0b92a901a30498f5e970916faf63b70b74dd62b09760ed72"
+    },
+    "MirrorPreview_Data/Managed/System.Data.DataSetExtensions.dll": {
+      "size": 29696,
+      "sha256": "498f14c37d83f946a47a79e01de777e62f269ee9c3820f2026b59ab1c1b9222f"
+    },
+    "MirrorPreview_Data/Managed/System.Data.dll": {
+      "size": 2125312,
+      "sha256": "427478545ce66b632414ca838088ea073f250ed16b21c70005f48cb571350e47"
+    },
+    "MirrorPreview_Data/Managed/System.Drawing.dll": {
+      "size": 489984,
+      "sha256": "e182e688223acedb8135227e8fbff17d5ed22f47f81141aa9cb96ef1ab9926fc"
+    },
+    "MirrorPreview_Data/Managed/System.EnterpriseServices.dll": {
+      "size": 44544,
+      "sha256": "84af394ad863e31407eb2b9555ca7e96a9f1966630f5d7f0eec54f0011f6babc"
+    },
+    "MirrorPreview_Data/Managed/System.IO.Compression.FileSystem.dll": {
+      "size": 18432,
+      "sha256": "2730d2a27f9362259a406ea14727e5f0a71bc21a6825be94f8623a84bd9f9c79"
+    },
+    "MirrorPreview_Data/Managed/System.IO.Compression.dll": {
+      "size": 114688,
+      "sha256": "80421a67b4162a5f1b4aad6a8327c6d1fb4b04dedd39dae14a770b812594fae2"
+    },
+    "MirrorPreview_Data/Managed/System.IO.Hashing.dll": {
+      "size": 50488,
+      "sha256": "ac7ac3e83805b0b621c48b90543dc733c9a89106835278618357d6187e3da74e"
+    },
+    "MirrorPreview_Data/Managed/System.Memory.dll": {
+      "size": 4608,
+      "sha256": "c4f030a2cba7da7cdcf493257c24560e203d355904aee490d645a935842f834a"
+    },
+    "MirrorPreview_Data/Managed/System.Net.Http.dll": {
+      "size": 122880,
+      "sha256": "3cd3ac19050d5031c13644cd87958ad8029b79ce16c7747faf3d0542e7fb45a3"
+    },
+    "MirrorPreview_Data/Managed/System.Numerics.dll": {
+      "size": 119296,
+      "sha256": "ac9224b32355a09f09b706cab568384f64cf8116825c5911cef1e13221c61c38"
+    },
+    "MirrorPreview_Data/Managed/System.Runtime.CompilerServices.Unsafe.dll": {
+      "size": 18024,
+      "sha256": "01748200f2400c742aa689f1f5101bd6298efdfd92c00c18f4fa473847235ba9"
+    },
+    "MirrorPreview_Data/Managed/System.Runtime.Serialization.dll": {
+      "size": 934400,
+      "sha256": "1152ef687dbe39e0ccb6b9a68f6501004415a729072df29abab3bc7c66840217"
+    },
+    "MirrorPreview_Data/Managed/System.Runtime.dll": {
+      "size": 12288,
+      "sha256": "e0a7334b7ba419aaab6bd3bb6992d693e689341a9178172c9bf99c2aa6a085bd"
+    },
+    "MirrorPreview_Data/Managed/System.Security.dll": {
+      "size": 320000,
+      "sha256": "2101a4dd4475285f96b1ac3ba1715a52aa8067690709e675cc49a9eb8ed901a4"
+    },
+    "MirrorPreview_Data/Managed/System.ServiceModel.Internals.dll": {
+      "size": 215040,
+      "sha256": "888ec94a59c127854871b76afa49fdcefdf723c0f0b6fd78e87f73a8495b63b5"
+    },
+    "MirrorPreview_Data/Managed/System.Transactions.dll": {
+      "size": 35328,
+      "sha256": "f65dbc257d26a361dcc01edd58bf3e542d186c8ee492a4f7a62b0dd7d59f7050"
+    },
+    "MirrorPreview_Data/Managed/System.Xml.Linq.dll": {
+      "size": 136704,
+      "sha256": "4f5d6bf313cbf091e7bff83d07dd03ed93d0ecb3ddb025ae786aadd6b5f477fb"
+    },
+    "MirrorPreview_Data/Managed/System.Xml.dll": {
+      "size": 3160064,
+      "sha256": "79194220adfcf027a334c87b1adcc6d07b9660a4061e04b3d9500c10d30f7d49"
+    },
+    "MirrorPreview_Data/Managed/System.dll": {
+      "size": 2641920,
+      "sha256": "7019d6b6dbfa07cf30f62e7d3ccb969f70cbf001fd72112938ffb535c7f75d81"
+    },
+    "MirrorPreview_Data/Managed/Unity.Burst.Unsafe.dll": {
+      "size": 5632,
+      "sha256": "9d9c1ff52411decbee5d9f0d1cd61ebeaa222077aa77a52101ea3debafae98e2"
+    },
+    "MirrorPreview_Data/Managed/Unity.Burst.dll": {
+      "size": 304640,
+      "sha256": "7befe9d53a996912d6d91cf13eb6347520914196b5b94453f721816b930f0d7a"
+    },
+    "MirrorPreview_Data/Managed/Unity.Collections.LowLevel.ILSupport.dll": {
+      "size": 5120,
+      "sha256": "ff50383f807f9692e4913b97e47d86fefcb8faa33d6d48cd3e3fd6fc7ffb448d"
+    },
+    "MirrorPreview_Data/Managed/Unity.Collections.dll": {
+      "size": 453632,
+      "sha256": "cdaaf6b3716afbcd052168e6dfdb3008b2577b960dadf8cccecdf674d4f02059"
+    },
+    "MirrorPreview_Data/Managed/Unity.InternalAPIEngineBridge.004.dll": {
+      "size": 4608,
+      "sha256": "0bbc1692d958f7c75b5700d3c0bcd74878e026a9c05ec76ddb89441351ebe571"
+    },
+    "MirrorPreview_Data/Managed/Unity.Mathematics.dll": {
+      "size": 752640,
+      "sha256": "1cccf2c028740b5ac85e24ed6c6994e6d77fcb9487eb6a85ad097e83eb47e7ba"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipeline.Universal.ShaderLibrary.dll": {
+      "size": 9216,
+      "sha256": "6e5db16bb262074b49bf723c556385537c482c06f674fc0d1fa62a0f078acc44"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Core.Runtime.Shared.dll": {
+      "size": 5632,
+      "sha256": "ae1deea507653bafb45c8ea8dc2f89d23eca6e6f278e61933c2dcd14ad1240a1"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Core.Runtime.dll": {
+      "size": 1189376,
+      "sha256": "f342cba3634c0d5ae9cf8fa37a13a28564d0833b917e1b8d7d9eb0c48b2b4a5f"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Core.ShaderLibrary.dll": {
+      "size": 4608,
+      "sha256": "ac0ca43c83b96c4daf433e9f68b54472a53b71f17533cc2c03698fa2e73e0a9f"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.GPUDriven.Runtime.dll": {
+      "size": 235008,
+      "sha256": "ef75855e3e4236a5e780b205382adc99ab729beae0445063a16cad2a5aae26f9"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.ShaderGraph.ShaderGraphLibrary.dll": {
+      "size": 4608,
+      "sha256": "399440c77e3b0309339d3474420a8710eff69cbfb6f1eb49c83a4a4bc0188b8c"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Universal.2D.Runtime.dll": {
+      "size": 232448,
+      "sha256": "f35bdf0ce5c68ed9154cc9c8eb012ff0aa472eec53d066d74f593767006f2d90"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Universal.Config.Runtime.dll": {
+      "size": 5632,
+      "sha256": "02e07594eab49499f819106285fc621c0d2a426397b7fd67e6f2b05be1fa7a95"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Universal.Runtime.dll": {
+      "size": 745472,
+      "sha256": "312ba8a350324ef7f7be1d805be5add9185665bd72445cbea534917ecf9be0ae"
+    },
+    "MirrorPreview_Data/Managed/Unity.RenderPipelines.Universal.Shaders.dll": {
+      "size": 4608,
+      "sha256": "344a71877bc4a71566964c43508c1236d93560164fc2861a2ebd7023bb59e962"
+    },
+    "MirrorPreview_Data/Managed/Unity.TextMeshPro.dll": {
+      "size": 445952,
+      "sha256": "af18c9d737fcd404e2c1da2886d775257aa0c7ab8bac366ebf32613ff3274216"
+    },
+    "MirrorPreview_Data/Managed/Unity.UnifiedRayTracing.Runtime.dll": {
+      "size": 101376,
+      "sha256": "28a2d443c12471f685cdacac8b0957333598e3f0b17bec74339f2099537d2d37"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AIModule.dll": {
+      "size": 77232,
+      "sha256": "6aa3a8de3fe0321c87d9e05e7294f116f985378bfa80ee02a855783fbaa99566"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AMDModule.dll": {
+      "size": 21936,
+      "sha256": "811e4f69f2c6109243f7491561ef1d075785d4ef8b8fd0aa540e10bc97fa48be"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ARModule.dll": {
+      "size": 25520,
+      "sha256": "899afa436347f827e5d55e868c94cc52e59d7b3de534871e8084b7f06c974e07"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AccessibilityModule.dll": {
+      "size": 50096,
+      "sha256": "8711ef4f7e751559f1a1098412045e351e8021e5eab157d591ed2ef3232dfe4d"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AdaptivePerformanceModule.dll": {
+      "size": 124328,
+      "sha256": "66826ee7ed189c472c261e918ddacdc0209e2a301031abe7019a50da4c88ffdf"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AndroidJNIModule.dll": {
+      "size": 121264,
+      "sha256": "1bb305bfedcee8ac1c6ab6e9a12b0b6ac943913ca6b70773581ee4063bd1fbec"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AnimationModule.dll": {
+      "size": 225192,
+      "sha256": "3806c797bb808bce1566e6f5f2d19579ee76d5ac10191ebdcd32c3ba85055025"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AssetBundleModule.dll": {
+      "size": 41904,
+      "sha256": "4f8f2e230918da852fdb0d53e182b63bb66c5c6872ba665df455f8dc7239716e"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.AudioModule.dll": {
+      "size": 142256,
+      "sha256": "0e1ba881c7ad47799b860c368ed617e420144a54757a91304d4268dc15c64d0a"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ClothModule.dll": {
+      "size": 36264,
+      "sha256": "a09b7085bfca51633ecded49a0dfc873a826b615a91de706242a0d7951e35597"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ClusterInputModule.dll": {
+      "size": 28072,
+      "sha256": "df75ac6228ea60d7e4d5223dad560f34c3797944e134daabe29e800c21e36c98"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ClusterRendererModule.dll": {
+      "size": 26536,
+      "sha256": "2624c1223e566a0dbbc4c7f11940e3998b318ddd604b6224577ff2ee3068f504"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ContentLoadModule.dll": {
+      "size": 32680,
+      "sha256": "5859a0eb0f68f8958920289c395bc7aa6c44facc1beddb757feb057b5930dd0a"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.CoreModule.dll": {
+      "size": 1982376,
+      "sha256": "0106d389a6f4db7e1c5c77312294ceb81684184d70a075776d9915c14acf59aa"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.CrashReportingModule.dll": {
+      "size": 26536,
+      "sha256": "4bbb4abf2a721dee083d08583a4dbe9135ab919679c0ded6e431300f4421039b"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.DSPGraphModule.dll": {
+      "size": 31664,
+      "sha256": "9c4689d4aa82bf69757de1f9df274b0b246324ce1d2392faf83aed3f1bc3cc11"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.DirectorModule.dll": {
+      "size": 41384,
+      "sha256": "002d7b48f0aa8803f560681f2291d7b350ecc294a7ce6d919f94ded200325a26"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.GIModule.dll": {
+      "size": 24488,
+      "sha256": "0d897317bb67e94da6e9dd4050f20e524c12963fac46838be2379b16f7d26dda"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.GameCenterModule.dll": {
+      "size": 45488,
+      "sha256": "9eff182681b7266126b7e272a093afff1efbe68637349e51d8b4f2b984eb0d21"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.GraphicsStateCollectionSerializerModule.dll": {
+      "size": 14256,
+      "sha256": "b3f21461b8900a1f314e8a6758981bd9d203db49f863b0ad3daf00884cc4c99a"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.GridModule.dll": {
+      "size": 30128,
+      "sha256": "98342091f178396c946392888a1a0e2415b336e1edfa7511d2bf37492c925b5d"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.HierarchyCoreModule.dll": {
+      "size": 109480,
+      "sha256": "d6716a786c091c8e088be802a03b37deb5d6dda4c48955f6a363db1151496f22"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.HierarchyModule.dll": {
+      "size": 102320,
+      "sha256": "944312f5d96485b83ef27365bb65efeee595500513a7c9aaf22ff22aa3a27d84"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.HotReloadModule.dll": {
+      "size": 24488,
+      "sha256": "1e0144d70c4748db7dd821e27540b01502bb8e814b8e79083418ca5ff9aada35"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.IMGUIModule.dll": {
+      "size": 213936,
+      "sha256": "c77ad969057d5e7ba3b573739eba936e56d6e45d85b86804521c59ad60bed4be"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.IdentifiersModule.dll": {
+      "size": 14760,
+      "sha256": "5996d6a2d7c99ca406b8c45371e22927a62e0ec566035c9c55c90a1941380ac5"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ImageConversionModule.dll": {
+      "size": 31144,
+      "sha256": "55d757c54e1d8d102bc0ef18caec67928adf529f1b1131a7eec86f6e940ca701"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.InputForUIModule.dll": {
+      "size": 57776,
+      "sha256": "f13f871d88cbf233b8b36493298587cba662300bf5ce7f70620bbd40a5e7b7ee"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.InputLegacyModule.dll": {
+      "size": 45480,
+      "sha256": "8942c2c94267f4494f4e3da89be7ef91c9c5fe1e5aeadfa3b55fd6b68b438331"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.InputModule.dll": {
+      "size": 28072,
+      "sha256": "1aab89b50703681774601f23c76c1494a392329252e5502c8b25aa9ad65173ca"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.InsightsModule.dll": {
+      "size": 14248,
+      "sha256": "af78ffd9b87a08fbd85d5268b79e0afbcc3376fa2ba5fc5b01ae38f3b84fab74"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.JSONSerializeModule.dll": {
+      "size": 27048,
+      "sha256": "d6c8a70c3bb7fa8b9371695938adc276379b9797a77fd82e63f2b0cb041990e2"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.LocalizationModule.dll": {
+      "size": 27048,
+      "sha256": "1cdd5bc16a0db79538dfe9a9e4dd9c1e2f314794b7311e26ceea9fb7726bd2c0"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.MarshallingModule.dll": {
+      "size": 83376,
+      "sha256": "3028d8b5276e738a748fe67aafc0f03e573ef4940755d5917702169cc332195e"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.MultiplayerModule.dll": {
+      "size": 17840,
+      "sha256": "a3db6b4c9d416245eee57b392c4517756a71531111126945dc2f660e9d9913ad"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.NVIDIAModule.dll": {
+      "size": 40360,
+      "sha256": "8e29adedc0fe9285805a97bbd2221f23b7ab160f32a5b5a98e884fd103376605"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ParticleSystemModule.dll": {
+      "size": 171440,
+      "sha256": "7809b3952d1f43f8feb348d2320b6686c93a2612e2ace1bd9a42fd48db03f618"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.PerformanceReportingModule.dll": {
+      "size": 25008,
+      "sha256": "ccb84555b307c91dc18747419226396241ad7cb6ad36e38606dcd3f920d73a1d"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.Physics2DModule.dll": {
+      "size": 579504,
+      "sha256": "8b68495a227afd7f47d811fbeed25ee470dfe92447c9b8136d16d2f7e676cc26"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.PhysicsBackendPhysXModule.dll": {
+      "size": 14248,
+      "sha256": "3a4667dfff1998d2ac39809cc52f2a21169513564a7ffa06441fed0e6730a512"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.PhysicsModule.dll": {
+      "size": 182184,
+      "sha256": "efd2ead74bd9a3d32412c87321dafd2dbaf74aedcf6ce778e7bfd650381b279e"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.PropertiesModule.dll": {
+      "size": 133032,
+      "sha256": "f535ad9fe0b6d68b9b3b90e5da3f2cc6dbea6870b126813799f4f79dc8cf7eaa"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.RenderAs2DModule.dll": {
+      "size": 25512,
+      "sha256": "2f0dbf35e0866f79f2970d6caafe1d23c0c8570402974b15230c4c5c6c5f5488"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule.dll": {
+      "size": 24488,
+      "sha256": "09fd78012c8eff3b1b7cd899863e00670444778a9312c28d393a63aef3cd45c0"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ScreenCaptureModule.dll": {
+      "size": 26024,
+      "sha256": "8800aa1d2defbbae928dbc850222c6a855a0510f8206cfc751290d415d7b09bc"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ShaderRuntimeModule.dll": {
+      "size": 25512,
+      "sha256": "90717a76c4ea2336b2a89ffb8f65b25113e8726a8fb748780e96900f802d2286"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.ShaderVariantAnalyticsModule.dll": {
+      "size": 24496,
+      "sha256": "60866a48ca5428a55511a38657caee9031f24080a7c5e3d1f9ba906fe25af7ab"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.SharedInternalsModule.dll": {
+      "size": 37800,
+      "sha256": "791e9ac25f3de1890fba2a9d45c98d77978fb026e9f57b1bb0f937399d00d444"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.SpriteMaskModule.dll": {
+      "size": 28592,
+      "sha256": "8a4a755135c7a0aac3b2ec229ec264e45369f03dc5f47fd6472930d8692d95e3"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.SpriteShapeModule.dll": {
+      "size": 31664,
+      "sha256": "beac045e55592d5f0a5f4dd14bda51c3702f3fb4a66615ae16f26c78bcbc021c"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.StreamingModule.dll": {
+      "size": 25512,
+      "sha256": "263fd2a2f050dceecc276af99f2b556f6d60cdc275c3e52bf461122ca5c68463"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.SubstanceModule.dll": {
+      "size": 29104,
+      "sha256": "77bd41d173e71d73b83d2804d0dadb3274cb5c6fb7a64aa52fd5da66964c6c61"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.SubsystemsModule.dll": {
+      "size": 41896,
+      "sha256": "db51967236013e95f7604ad7f786997eb3040def87654872e8f94ad5b2ce1684"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TLSModule.dll": {
+      "size": 31152,
+      "sha256": "8566e4288f5b75c6e446fa419b972c7e6a9776f24703a37902c41b584352d0b9"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TerrainModule.dll": {
+      "size": 133552,
+      "sha256": "81294ca8f593109e7d59b0370d8af44c20409751c2c4dac48be02b1bb56e42f7"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TerrainPhysicsModule.dll": {
+      "size": 25520,
+      "sha256": "ec839aabda64744c2304356467d3c331ed195e7ed4b6f2d13f32f85f3afa0070"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TextCoreFontEngineModule.dll": {
+      "size": 81832,
+      "sha256": "26ddf1bf60619cc808a9d3eb90a26831a02932da6f0192169a6d0f4190be2413"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TextCoreTextEngineModule.dll": {
+      "size": 332208,
+      "sha256": "47fc03ae9f307b331742d1a617aa815d4b408433beb1fc12013868b816a9b259"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TextRenderingModule.dll": {
+      "size": 39344,
+      "sha256": "057517b4b408001789bfa7c9122f5b0aaed6630b150805a0361a2cde24dd25ec"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.TilemapModule.dll": {
+      "size": 58280,
+      "sha256": "2478d9ec5747d34ef398ffafa89b797553adcb7c0b9944fa364a3ba523a112bf"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UI.dll": {
+      "size": 255488,
+      "sha256": "053550461904c3527d427bde61160f7c1ed49e2a760b172365b1065288948748"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UIElementsModule.dll": {
+      "size": 2445736,
+      "sha256": "77d66e52ff6923b51951d58517c5244ac34f777608963a8b94d39d63ebdf6e00"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UIModule.dll": {
+      "size": 49584,
+      "sha256": "23c978757e286f24aa9414d51f5bd2f0ae78654720c0501daa86f4fc741e4a05"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UmbraModule.dll": {
+      "size": 24496,
+      "sha256": "1caafe69b3e53f236f5200654f08cdbb12334201b649099265f4221dee0fe077"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityAnalyticsCommonModule.dll": {
+      "size": 35752,
+      "sha256": "4e878e7571a6f820764d1cd4ba76d3d3902a79c579e5bc2f6c3b22642159135e"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityAnalyticsModule.dll": {
+      "size": 60848,
+      "sha256": "35246f45eb77e93d1506a1439e11c5b7496ab74e2deedca3515bada6d8028c2c"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityConnectModule.dll": {
+      "size": 27568,
+      "sha256": "e43f27935e9ae1ff4e9e0c530dc0739e8c630227bdc331830f6e4c99848084be"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityConsentModule.dll": {
+      "size": 16304,
+      "sha256": "4ec234665602388ee2abc6cd782720be79faa2274b6f0243de8038353e77b8b0"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityCurlModule.dll": {
+      "size": 26024,
+      "sha256": "304cf07b9ac9602cdf1ce33334412bb3b968bde133187be54ec624db924f6294"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityWebRequestAssetBundleModule.dll": {
+      "size": 28584,
+      "sha256": "d5312f7714b6503c6c9c4fdd1f300e7f6b2e05dc6cb96679177813d2d6c8bc43"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityWebRequestAudioModule.dll": {
+      "size": 28072,
+      "sha256": "6d572b264e7ec8eddccacfb00c13da9de11c3a84e824d629428875ce977de5e2"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityWebRequestModule.dll": {
+      "size": 70064,
+      "sha256": "544fc2bd32ac75ebb2d82e733994ca1cef44b84c1542fb67b2d4ef52a701d535"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityWebRequestTextureModule.dll": {
+      "size": 27560,
+      "sha256": "07dbad8997b9e4b89a1fcb49390bf914f250000fe5750f5244793f5fcdc5f521"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.UnityWebRequestWWWModule.dll": {
+      "size": 36264,
+      "sha256": "0574c52deeb810ea3308ee0d8d519aa74b61be3fd24b342b88d5912816e98e79"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.VFXModule.dll": {
+      "size": 78256,
+      "sha256": "fa855f05268bab9b7022455dbae23c33ce56e50e2605ec6d92049c99c07a613e"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.VRModule.dll": {
+      "size": 31656,
+      "sha256": "6adde511157daf83feb70361188f8f7d7de116f04e360038061808b166efe096"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.VectorGraphicsModule.dll": {
+      "size": 252336,
+      "sha256": "124f2f906c4e88a6565d3f448665b4c3d9bec61501b4865cf0978c6906dfdf0d"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.VehiclesModule.dll": {
+      "size": 31144,
+      "sha256": "0de8faac8885c24a37118340c3746d7116d4c5e6997a88a054a07dddda83faa8"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.VideoModule.dll": {
+      "size": 49072,
+      "sha256": "41b96e56896dfb2907c02a03fca72dd992e22a48f329543f6d711e3eb613e4ef"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.VirtualTexturingModule.dll": {
+      "size": 42920,
+      "sha256": "fa87fe8c197e769a86eaa810aff60c4a2de5dd8df895f11940e32b97fbc4df75"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.WindModule.dll": {
+      "size": 26536,
+      "sha256": "8f2fc6fe11b4cd6035e029cc39466ce032c31db15b24239b2a8cbf72acf1e77c"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.XRModule.dll": {
+      "size": 88496,
+      "sha256": "6527555f9b0a2bb239096402aea7f9aae2b436dcecc7eb678dec1534adf53ebe"
+    },
+    "MirrorPreview_Data/Managed/UnityEngine.dll": {
+      "size": 197032,
+      "sha256": "3038c79fa504d4a69388b859ef80dccd7826ed1d765e08f7e007078a181214c2"
+    },
+    "MirrorPreview_Data/Managed/mscorlib.dll": {
+      "size": 4632064,
+      "sha256": "6c76e06e6d44cf0f39bf59e6a90770968b70093ad4c1572dfbc5e46e431c5fbf"
+    },
+    "MirrorPreview_Data/Managed/netstandard.dll": {
+      "size": 90112,
+      "sha256": "6ae62e082dc494a2433984177f60ca4db5fae69b1f360a8b33754172b310b8c5"
+    },
+    "MirrorPreview_Data/Plugins/x86_64/lib_burst_generated.dll": {
+      "size": 446976,
+      "sha256": "d5947e2a9dd04d35ee935819dda410c38a128da63d237e308d154a38bbd0822f"
+    },
+    "MirrorPreview_Data/Resources/unity default resources": {
+      "size": 5923140,
+      "sha256": "fb2492cd1ad7c38dda8a4ce5f1a1fb57edcff44e3ae250b263e44beae3660ec4"
+    },
+    "MirrorPreview_Data/Resources/unity_builtin_extra": {
+      "size": 396568,
+      "sha256": "ed752396fb14f31176ad7783aed9883bf2746f16d5c84ee741ce90f2b8df964e"
+    },
+    "MirrorPreview_Data/RuntimeInitializeOnLoads.json": {
+      "size": 1612,
+      "sha256": "d01c5b230f75f093223d38857313b3d1b1148c338d50748499283cae2aa4b40c"
+    },
+    "MirrorPreview_Data/ScriptingAssemblies.json": {
+      "size": 4038,
+      "sha256": "5c5502c6ffa77a4a14a726312e96597d43efa4400bf0e821b200ac1d78e05d7b"
+    },
+    "MirrorPreview_Data/app.info": {
+      "size": 26,
+      "sha256": "a2b9ccaa208f1c4f73b7449b1f0b93d0b534fc1b2ccf55cc3fc2669c44490c9c"
+    },
+    "MirrorPreview_Data/boot.config": {
+      "size": 156,
+      "sha256": "4455760ec90be408efb596c233e0fb06e568d9aced6169de52efd26c893e07a3"
+    },
+    "MirrorPreview_Data/globalgamemanagers": {
+      "size": 162724,
+      "sha256": "a09a82af5b2d66f7b213e5abf4d336fd78117dfc57bd51beb78f89f8eb7f504c"
+    },
+    "MirrorPreview_Data/globalgamemanagers.assets": {
+      "size": 367548,
+      "sha256": "1bf6ff0a5b742a09304f0f15a202ef5cc007f7bf245d73dc0c31de10009e6369"
+    },
+    "MirrorPreview_Data/globalgamemanagers.assets.resS": {
+      "size": 2816736,
+      "sha256": "fa17cbffcba886c81d7e30fbb839bcb97932cedb8b38686ab06cc2c1e8cb4c99"
+    },
+    "MirrorPreview_Data/level0": {
+      "size": 1584,
+      "sha256": "6bd000a2e8b9497e1490b915de37bf3588354b65b0a51c32d1858fe354ee321c"
+    },
+    "MirrorPreview_Data/resources.assets": {
+      "size": 347800,
+      "sha256": "a7170ce7e848078e847d261ff5bb34b9cff27783f617d039de967dcc308666ef"
+    },
+    "MirrorPreview_Data/resources.assets.resS": {
+      "size": 7232,
+      "sha256": "f12f30b4c1648273e460dab9f8ec974e616980f7a3027d54ac4ca0f19ba89cd3"
+    },
+    "MirrorPreview_Data/sharedassets0.assets": {
+      "size": 13856,
+      "sha256": "34d4c272e2f2e48420ce296e8e733548ecaeb02096b33fa3c4d8df49118357f5"
+    },
+    "MirrorPreview_Data/sharedassets0.assets.resS": {
+      "size": 524288,
+      "sha256": "393efe6399536384aa91bdfc4e64f244b4d3e1fbb6a4ff145c483ffee64ccb36"
+    },
+    "MonoBleedingEdge/EmbedRuntime/MonoPosixHelper.dll": {
+      "size": 611240,
+      "sha256": "a3072e0efb4da0a8486fac0c5276d743d4b03d85d23062f309d26862de06da9e"
+    },
+    "MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll": {
+      "size": 7828904,
+      "sha256": "9c2d06dfbaf5a0ddf3d7c61d2cb9732ce0339d92a80773676167e72c31d12f70"
+    },
+    "MonoBleedingEdge/etc/mono/2.0/Browsers/Compat.browser": {
+      "size": 1605,
+      "sha256": "8a1082057ac5681dcd4e9c227ed7fb8eb42ac1618963b5de3b65739dd77e2741"
+    },
+    "MonoBleedingEdge/etc/mono/2.0/DefaultWsdlHelpGenerator.aspx": {
+      "size": 60575,
+      "sha256": "751861040b69ea63a3827507b7c8da9c7f549dc181c1c8af4b7ca78cc97d710a"
+    },
+    "MonoBleedingEdge/etc/mono/2.0/machine.config": {
+      "size": 29066,
+      "sha256": "e91782a27fa39fc6c1d6ee8b08529f5d35052310d0006034b878eb04b8f2af30"
+    },
+    "MonoBleedingEdge/etc/mono/2.0/settings.map": {
+      "size": 2622,
+      "sha256": "49c6160f9d54af4270a3b4e997fc4a8301f79b9e2070118fa46ddbcbbc44f9a2"
+    },
+    "MonoBleedingEdge/etc/mono/2.0/web.config": {
+      "size": 11635,
+      "sha256": "cf2b54339e069b9e42f7d6795eecbf562c50c1011f4ca8f65f578fe52d97ff92"
+    },
+    "MonoBleedingEdge/etc/mono/4.0/Browsers/Compat.browser": {
+      "size": 1605,
+      "sha256": "8a1082057ac5681dcd4e9c227ed7fb8eb42ac1618963b5de3b65739dd77e2741"
+    },
+    "MonoBleedingEdge/etc/mono/4.0/DefaultWsdlHelpGenerator.aspx": {
+      "size": 60575,
+      "sha256": "751861040b69ea63a3827507b7c8da9c7f549dc181c1c8af4b7ca78cc97d710a"
+    },
+    "MonoBleedingEdge/etc/mono/4.0/machine.config": {
+      "size": 33598,
+      "sha256": "e60aec2c5115d65b3acb3c55ea21576dbd770f579166c017125571e46ae560ed"
+    },
+    "MonoBleedingEdge/etc/mono/4.0/settings.map": {
+      "size": 2622,
+      "sha256": "ce1db1ad8a9512073164e3eccdc193f7eda036e1a9733caec4635de21b2865c8"
+    },
+    "MonoBleedingEdge/etc/mono/4.0/web.config": {
+      "size": 18802,
+      "sha256": "e38bb8cc68fe5b4edecdfd288d094b9e8ced7629039b2a347682aba0d8bd7492"
+    },
+    "MonoBleedingEdge/etc/mono/4.5/Browsers/Compat.browser": {
+      "size": 1605,
+      "sha256": "8a1082057ac5681dcd4e9c227ed7fb8eb42ac1618963b5de3b65739dd77e2741"
+    },
+    "MonoBleedingEdge/etc/mono/4.5/DefaultWsdlHelpGenerator.aspx": {
+      "size": 60575,
+      "sha256": "751861040b69ea63a3827507b7c8da9c7f549dc181c1c8af4b7ca78cc97d710a"
+    },
+    "MonoBleedingEdge/etc/mono/4.5/machine.config": {
+      "size": 34056,
+      "sha256": "ee950004b576fb28dc85f4b0435ed04bf96612de2e8b53be84d07afe85a0de6c"
+    },
+    "MonoBleedingEdge/etc/mono/4.5/settings.map": {
+      "size": 2622,
+      "sha256": "ce1db1ad8a9512073164e3eccdc193f7eda036e1a9733caec4635de21b2865c8"
+    },
+    "MonoBleedingEdge/etc/mono/4.5/web.config": {
+      "size": 18811,
+      "sha256": "c4cbddd4fd9347b58cc5a72b36dc4ba1ad2bb699e65869d05cd3fb9865f0d824"
+    },
+    "MonoBleedingEdge/etc/mono/browscap.ini": {
+      "size": 311984,
+      "sha256": "4ddd50f31fb968f30bedefc253a46dc3f2890192d05cdaa9e0a64a056eee807e"
+    },
+    "MonoBleedingEdge/etc/mono/config": {
+      "size": 3815,
+      "sha256": "5776169973a26a387b8b3e5c0f2301a7ab9a6dd7c7d3efa22a96abc47fbf8662"
+    },
+    "MonoBleedingEdge/etc/mono/mconfig/config.xml": {
+      "size": 25817,
+      "sha256": "0c56e34c69124510fa8c19e7b4c2ca6c1c4ff460ae19f798dd0ca035809e396d"
+    },
+    "UnityCrashHandler64.exe": {
+      "size": 1621928,
+      "sha256": "f30245944c1d4ee9a688d3ebdf3d02105f3175642007e4b718009766ef0b4f83"
+    },
+    "UnityPlayer.dll": {
+      "size": 36259240,
+      "sha256": "3012ee458aad4412a1fe6149ce8edee8143debd39716596ad27570a739515328"
+    }
+  }
+}

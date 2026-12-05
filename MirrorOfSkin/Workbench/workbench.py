@@ -733,6 +733,15 @@ def main():
  token=gateway['token'] if gateway else secrets.token_urlsafe(24)
  gateway_port=gateway['port'] if gateway else DEFAULT_GATEWAY_PORT
  html=(pathlib.Path(__file__).parent/'ui/index.html').read_bytes()
+ editor=None
+ editor_error=''
+ try:
+  from build_observer import check_editor
+  check_editor(store.addon_root)
+  import editor_integration
+  editor=editor_integration.Editor(store)
+ except Exception as exc:
+  editor_error='技能演出编辑台暂不可用：'+str(exc)
  class Handler(BaseHTTPRequestHandler):
   # Browsers can preconnect without sending a request. Bound the socket wait
   # so server_close can join those handlers when the launcher exits.
@@ -757,6 +766,13 @@ def main():
    try:
     if urlsplit(self.path).path.rstrip('/') in ('/'+token+'/forms','/'+token+'/form-settings'):
      self.send_response(303);self.send_header('Location','/'+token+'/');self.end_headers();return
+    path=self.path.removeprefix('/'+token+'/') if self.path.startswith('/'+token+'/') else ''
+    if editor is None and (path=='skill-editor' or (route and route.startswith('performance/'))):return self.send({'error':editor_error},503)
+    static=editor.static_file(path) if editor else None
+    if static:return self.send(static[0],ctype=static[1])
+    if route and route.startswith('performance/'):
+     try:return editor.get(self,route)
+     except (ValueError,TypeError,KeyError) as error:return self.send({'error':str(error)},400)
     if route=='index':return self.send(html,ctype='text/html; charset=utf-8')
     if route=='effect-editor':return self.send((pathlib.Path(__file__).parent/'ui/effect-editor.html').read_bytes(),ctype='text/html; charset=utf-8')
     if route=='instance-ping':return self.send({'workbench':True,'version':_STARTUP_VERSION,'pid':os.getpid(),'processLifecycle':1})
@@ -837,6 +853,8 @@ def main():
    except Exception as e:return self.send({'error':str(e)},500)
   def do_POST(self):
    route=self.route()
+   if route and route.startswith("performance/") and editor is None:return self.send({"error":editor_error},503)
+   if editor and route in editor_integration.POST_LIMIT:return editor.post(self,route,token)
    if route not in ('process-rescan','appearance-blood','appearance-name','chapter-save','chapter-move','package-folders','save','import','local-skin-import','local-skin-import-start','local-skin-import-review','run-log-save-start','feedback-save-start','local-skin-delete','mod-package-import','director','bundle','boss-preview','update-check','update-install','portrait-save','portrait-reset','portrait-download','images-delete','ruleset-activate','ruleset-select','ruleset-save','ruleset-create','ruleset-only','ruleset-deactivate','ruleset-delete','ruleset-fill','ruleset-clear','scan','scheme-save','scheme-load','scheme-delete','scheme-import','scheme-get','feature-settings-save','effect-scheme-save','effect-scheme-get','effect-scheme-delete','effect-timelines','effect-live-start','effect-live-status','effect-plan-preview','effect-selection','effect-sprites','effect-sprites-start','effect-sprites-status','effect-sprites-cancel','effect-sprite-export','tutorial-complete','instance-shutdown','instance-attach','instance-release','instance-browser-open','instance-browser-heartbeat'):return self.send({'error':'未找到'},404)
    if self.headers.get('X-Workbench')!=token:return self.send({'error':'请求无效'},403)
    try:
@@ -1025,6 +1043,7 @@ def main():
   try:
    skin_jobs.stop()
    sprite_jobs.cancel()
+   if editor:editor.jobs.close()
    export_jobs.close()
   finally:
    try:
