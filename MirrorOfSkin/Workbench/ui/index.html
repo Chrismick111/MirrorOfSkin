@@ -4,7 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>镜像幻化</title>
-    <style>
+    <link rel="stylesheet" href="api/workbench-theme" id="skin-paper" />
+    <style id="skin-classic" disabled>
+
       * {
         box-sizing: border-box;
       }
@@ -364,6 +366,47 @@
       .setting-row.disabled {
         opacity: 0.45;
       }
+      #rules .setting-row label {
+        display: block;
+        min-width: 0;
+        margin: 0;
+      }
+      #rules .setting-row .muted {
+        display: block;
+        margin-top: 4px;
+      }
+      #rules .setting-row select {
+        flex: 0 0 auto;
+        width: min(46%, 17rem);
+        min-width: 12rem;
+        margin: 0;
+      }
+      #rules .setting-row select:focus-visible,
+      #rules #saveRules:focus-visible {
+        outline: 2px solid #deb970;
+        outline-offset: 3px;
+      }
+      #rules .rules-save {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 16px;
+      }
+      #rules #rulesStatus {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 720px) {
+        #rules .setting-row {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        #rules .setting-row select {
+          width: 100%;
+          min-width: 0;
+        }
+      }
       textarea {
         width: 100%;
         height: 220px;
@@ -618,7 +661,7 @@
         max-height: none;
         overflow: auto;
         margin: 0;
-        padding: 12px;
+        padding: 0;
         background: rgb(10 12 16 / 45%);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 10px;
@@ -626,9 +669,31 @@
           12px/1.45 "Cascadia Code",
           Consolas,
           monospace;
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
+        white-space: pre;
         scrollbar-gutter: stable;
+        overflow-anchor: none;
+      }
+      .run-log-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        height: 24px;
+      }
+      .run-log-row [data-log-text] { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+      .run-log-row button { padding: 1px 6px; font-size: 11px; }
+      .run-log-row[data-level="error"] { color: #ff9aa6; }
+      .run-log-row[data-level="warning"] { color: #e6bb76; }
+      #eventRows { position: relative; }
+      #eventEmpty { padding: 12px; }
+      #eventDetail { width: min(960px,90vw); color: inherit; background: #1c222a; border: 1px solid #536071; }
+      #eventDetail pre { max-height: 65vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .events-toolbar input { max-width: 180px; }
+      .event-save-status:not(:empty) {
+        margin: 0 0 5px;
+        overflow-wrap: anywhere;
       }
       .run-log .log-tag {
         color: #79c0ff;
@@ -798,10 +863,12 @@
         overflow: hidden;
         overflow-wrap: anywhere;
         color: #e7e7e7;
-        background: #202329;
-        border: 1px solid #565b66;
-        border-radius: 12px;
-        box-shadow: 0 14px 40px #000a;
+        background: rgba(15, 18, 24, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 16px;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
         transform-origin: bottom right;
         transition:
           opacity 0.18s ease,
@@ -829,8 +896,8 @@
         height: 7px;
         margin-top: 6px;
         border-radius: 50%;
-        background: #f0d79b;
-        box-shadow: 0 0 0 3px rgba(240, 215, 155, 0.12);
+        background: #deb970;
+        box-shadow: 0 0 0 3px rgba(222, 185, 112, 0.12);
         animation: importDotPulse 1.8s ease-out infinite;
       }
       #importNotice[data-stage="done"] .import-notice-dot {
@@ -859,8 +926,8 @@
       .import-notice-stage {
         padding: 1px 6px;
         border-radius: 999px;
-        background: rgba(240, 215, 155, 0.12);
-        color: #f0d79b;
+        background: rgba(222, 185, 112, 0.12);
+        color: #e4bd76;
         font-size: 10.5px;
         letter-spacing: 0.04em;
       }
@@ -884,7 +951,7 @@
         gap: 4px;
       }
       .import-notice-percent {
-        color: #efe0b6;
+        color: #c9b184;
         font-size: 11.5px;
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.02em;
@@ -933,7 +1000,7 @@
         height: 100%;
         overflow: hidden;
         border-radius: inherit;
-        background: linear-gradient(90deg, #b98d3c, #f0d79b);
+        background: linear-gradient(90deg, #8a6a2f, #deb970);
         transition: width 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
       }
       #importNotice[data-stage="done"] .import-notice-bar > i {
@@ -2264,7 +2331,7 @@
       }
       .prep-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 10px;
         margin: 14px 0;
       }
@@ -2280,6 +2347,10 @@
         justify-content: space-between;
         gap: 12px;
       }
+      #prepare .prep-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      #prepare .prep-status { min-width: 0; align-items: start; overflow-wrap: anywhere; }
+      @media (max-width: 1050px) { #prepare .prep-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 650px) { #prepare .prep-grid { grid-template-columns: minmax(0, 1fr); } }
       .prep-ok {
         color: #98d5ae;
       }
@@ -2306,9 +2377,991 @@
         overflow: auto;
         scrollbar-gutter: stable;
       }
+    
+/* MOS workbench theme: dark canvas, warm gold actions, desktop density. */
+:root {
+  color-scheme: dark;
+  --mos-canvas: #131417;
+  --mos-canvas-2: #17181c;
+  --mos-side: #17181c;
+  --mos-surface: #1c1e23;
+  --mos-surface-2: #212429;
+  --mos-raised: #26282e;
+  --mos-raised-2: #2f3239;
+  --mos-line: #33363d;
+  --mos-line-soft: #272a30;
+  --mos-line-strong: #454952;
+  --mos-text: #ece9e2;
+  --mos-muted: #a6a59f;
+  --mos-faint: #7c7b77;
+  --mos-accent: #d8b478;
+  --mos-accent-hi: #ecd09a;
+  --mos-accent-lo: #a8874f;
+  --mos-ink: #1f1911;
+  --mos-selected: #2e271c;
+  --mos-selected-hi: #3b3222;
+  --mos-good: #a9c996;
+  --mos-warn: #e1ba70;
+  --mos-error: #ec9a91;
+  --mos-gap: 12px;
+  --mos-gutter: 24px;
+  --mos-radius: 8px;
+  --mos-radius-lg: 12px;
+  --mos-radius-sm: 5px;
+  --mos-control: 34px;
+  --mos-row: 24px;
+  --mos-nav: 176px;
+  --mos-font: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --mos-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+  --mos-shadow: 0 18px 48px rgb(0 0 0 / 42%);
+  --mos-shadow-sm: 0 2px 10px rgb(0 0 0 / 28%);
+  --mos-shadow-card: 0 10px 28px rgb(0 0 0 / 32%);
+  --mos-hairline: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --mos-ring: 0 0 0 3px rgb(216 180 120 / 24%);
+  --mos-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+button, input, select, textarea { font: inherit; }
+:where(button, input, select, textarea, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--mos-accent);
+  outline-offset: 2px;
+  box-shadow: var(--mos-ring);
+}
+.mos-workbench ::selection { background: rgb(216 180 120 / 30%); color: var(--mos-text); }
+.mos-workbench * { scrollbar-color: #4a4e57 transparent; }
+.mos-workbench *::-webkit-scrollbar { width: 10px; height: 10px; }
+.mos-workbench *::-webkit-scrollbar-track { background: transparent; }
+.mos-workbench *::-webkit-scrollbar-thumb {
+  background: #3d4149;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+.mos-workbench *::-webkit-scrollbar-thumb:hover { background: var(--mos-accent-lo); background-clip: padding-box; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Canvas and launcher background */
+.mos-workbench {
+  color: var(--mos-text);
+  background: var(--mos-canvas);
+  font: 14px/1.55 var(--mos-font);
+  -webkit-font-smoothing: antialiased;
+}
+.mos-workbench #app-bg {
+  background:
+    radial-gradient(1100px 560px at 10% -12%, rgb(216 180 120 / 8%), transparent 62%),
+    radial-gradient(900px 520px at 104% -6%, rgb(126 146 205 / 6%), transparent 58%),
+    var(--mos-canvas);
+}
+.mos-workbench #app-bg-mask { background: rgb(19 20 23 / 80%); }
+
+/* Header */
+.mos-workbench header {
+  position: relative;
+  min-height: 56px;
+  padding: 8px 18px;
+  background: linear-gradient(180deg, #1c1e23, #17181c);
+  border-bottom: 1px solid var(--mos-line-soft);
+  box-shadow: var(--mos-hairline), 0 8px 20px rgb(0 0 0 / 24%);
+  backdrop-filter: none;
+}
+.mos-workbench header::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(216 180 120 / 60%) 16%, rgb(216 180 120 / 14%) 58%, transparent);
+  pointer-events: none;
+}
+.mos-workbench header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--mos-text);
+}
+.mos-workbench #brandIcon {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #2c2620, #1c1a17);
+  border: 1px solid rgb(216 180 120 / 40%);
+  box-shadow: var(--mos-hairline), 0 2px 8px rgb(0 0 0 / 38%);
+  object-fit: contain;
+}
+.mos-workbench .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mos-workbench .header-actions .icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mos-surface-2);
+  border: 1px solid var(--mos-line);
+  color: var(--mos-muted);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.mos-workbench .header-actions .icon-btn .icon { width: 18px; height: 18px; }
+.mos-workbench .header-actions .icon-btn:hover:not(:disabled) {
+  background: var(--mos-selected);
+  border-color: rgb(216 180 120 / 55%);
+  color: var(--mos-accent-hi);
+}
+.mos-workbench .header-actions .local-import-action {
+  width: auto;
+  display: inline-flex;
+  gap: 6px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--mos-text);
+}
+.mos-workbench .version-pill {
+  padding: 3px 10px;
+  border: 1px solid var(--mos-line);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 2%);
+  color: var(--mos-muted);
+  font: 12px/1.6 var(--mos-mono);
+  white-space: nowrap;
+}
+
+
+/* Page canvas */
+.mos-workbench article {
+  padding: var(--mos-gutter);
+  background: transparent;
+  scrollbar-gutter: stable;
+}
+.mos-workbench article > section {
+  max-width: 1800px;
+  margin-inline: auto;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.mos-workbench article section h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+.mos-workbench article section h2::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--mos-accent-hi), var(--mos-accent-lo));
+  box-shadow: 0 0 12px rgb(216 180 120 / 45%);
+}
+.mos-workbench .muted { color: var(--mos-muted); }
+.mos-workbench .hint { color: var(--mos-muted); }
+
+/* Controls */
+.mos-workbench :is(button, select, input:not([type=checkbox],[type=radio],[type=range],[type=file]), textarea) {
+  background-color: var(--mos-raised);
+  color: var(--mos-text);
+  border-color: var(--mos-line);
+  border-radius: var(--mos-radius);
+  box-shadow: var(--mos-hairline);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.mos-workbench :is(select, input:not([type=checkbox],[type=radio],[type=range],[type=file]), textarea) {
+  background-color: var(--mos-canvas-2);
+}
+.mos-workbench :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]), textarea):hover {
+  border-color: var(--mos-line-strong);
+}
+.mos-workbench :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]), textarea):focus-visible {
+  border-color: var(--mos-accent);
+  background-color: var(--mos-canvas);
+}
+.mos-workbench :is(.bar, .modal-actions) > :is(button, select, input:not([type=file])) {
+  min-height: var(--mos-control);
+  padding-block: 5px;
+}
+.mos-workbench button:not(:disabled):not(.active):hover {
+  border-color: rgb(216 180 120 / 60%);
+  background-color: var(--mos-raised-2);
+}
+.mos-workbench .icon-btn:hover { border-color: rgb(216 180 120 / 60%); }
+.mos-workbench :is(button.primary, #saveRules:not(:disabled)) {
+  background: linear-gradient(180deg, #e6c68f, #cfa968);
+  color: var(--mos-ink);
+  border-color: rgb(236 208 154 / 60%);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 6px 16px rgb(216 180 120 / 18%);
+}
+.mos-workbench :is(button.primary, #saveRules:not(:disabled)):not(:disabled):hover {
+  background: linear-gradient(180deg, #f0d6a4, #d8b478);
+  border-color: var(--mos-accent-hi);
+}
+.mos-workbench :where(button, input, select):disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+.mos-workbench input:is([type=checkbox], [type=radio], [type=range]) { accent-color: var(--mos-accent); }
+.mos-workbench input[type=range] { height: 6px; border-radius: 999px; }
+
+/* Navigation (declared after the control layer so it wins on equal specificity) */
+.mos-workbench main { grid-template-columns: var(--mos-nav) minmax(0, 1fr); }
+.mos-workbench main::after { display: none; }
+.mos-workbench nav {
+  padding: 14px 10px;
+  background: linear-gradient(180deg, #191a1f, #15161a);
+  border-right: 1px solid var(--mos-line-soft);
+}
+.mos-workbench nav button[data-page] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  min-height: 38px;
+  text-align: left;
+  background: transparent;
+  color: var(--mos-muted);
+  border: 1px solid transparent;
+  border-radius: var(--mos-radius);
+  box-shadow: none;
+  backdrop-filter: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.mos-workbench nav button[data-page] .icon { width: 18px; height: 18px; flex: 0 0 18px; opacity: 0.9; }
+.mos-workbench nav button[data-page]:hover {
+  background: var(--mos-raised);
+  border-color: transparent;
+  color: var(--mos-text);
+}
+.mos-workbench nav button[data-page].active,
+.mos-workbench nav button[data-page].active:hover {
+  background: linear-gradient(90deg, rgb(216 180 120 / 20%), rgb(216 180 120 / 5%));
+  color: var(--mos-accent-hi);
+  border-color: rgb(216 180 120 / 26%);
+  box-shadow: inset 2px 0 0 var(--mos-accent);
+  font-weight: 600;
+}
+/* Surfaces */
+.mos-workbench :is(.scope-card,.pool-card,.scheme-card,.setting-row,.notice,.modal,.source-card,.chapter-card,.ruleset-item,.mod-package-card,.mod-package-section,.prep-list,.scan-mini) {
+  background: var(--mos-surface);
+  color: var(--mos-text);
+  border-color: var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  box-shadow: var(--mos-hairline);
+}
+.mos-workbench .notice {
+  padding: 12px 14px;
+  margin: 12px 0;
+  border: 1px solid rgb(216 180 120 / 22%);
+  border-left: 3px solid var(--mos-accent);
+  border-radius: var(--mos-radius);
+  background: linear-gradient(90deg, rgb(216 180 120 / 8%), rgb(216 180 120 / 2%));
+  color: var(--mos-text);
+}
+
+/* Scope bar */
+.mos-workbench .scope-card {
+  padding: 10px 12px;
+  margin-bottom: var(--mos-gap);
+  border-radius: var(--mos-radius-lg);
+  background: linear-gradient(180deg, #202329, #1b1d22);
+  box-shadow: var(--mos-hairline), var(--mos-shadow-sm);
+}
+.mos-workbench .scope-copy strong { font-size: 17px; letter-spacing: 0.01em; }
+.mos-workbench .scope-warning { color: var(--mos-warn); }
+.mos-workbench :is(.event-export,.scheme-action,.scope-action,.header-actions .icon-btn) { border-radius: 50%; }
+.mos-workbench .scope-action {
+  width: 36px;
+  height: 36px;
+  background: var(--mos-raised);
+  border: 1px solid var(--mos-line);
+  color: var(--mos-muted);
+}
+.mos-workbench .scope-card .scope-action:hover:not(:disabled) { color: var(--mos-accent-hi); background: var(--mos-selected); border-color: rgb(216 180 120 / 55%); }
+
+/* Rulesets */
+.mos-workbench .ruleset-entry { position: relative; min-width: 0; }
+.mos-workbench .ruleset-entry > .ruleset-card { width: 100%; height: 100%; }
+.mos-workbench .ruleset-entry > .ruleset-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  opacity: 0.65;
+}
+.mos-workbench .ruleset-entry > .ruleset-delete .icon { width: 14px; height: 14px; }
+.mos-workbench .ruleset-entry:focus-within > .ruleset-delete,
+.mos-workbench .ruleset-entry:hover > .ruleset-delete { opacity: 1; }
+.mos-workbench .ruleset-card {
+  padding: 14px 8px;
+  border-radius: var(--mos-radius-lg);
+  border: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+.mos-workbench .ruleset-card:hover { background: rgb(255 255 255 / 3%); border-color: var(--mos-line-soft); }
+.mos-workbench .ruleset-orb,
+.mos-workbench .pool-orb,
+.mos-workbench .identity-orb,
+.mos-workbench .source-orb {
+  background: radial-gradient(circle at 32% 26%, #33363e, #1d1f24 72%);
+  border-color: var(--mos-line-strong);
+  box-shadow: var(--mos-hairline), 0 6px 16px rgb(0 0 0 / 34%);
+}
+.mos-workbench .ruleset-card:hover .ruleset-orb {
+  border-color: rgb(216 180 120 / 62%);
+  box-shadow: var(--mos-hairline), 0 0 0 3px rgb(216 180 120 / 14%), 0 10px 22px rgb(0 0 0 / 38%);
+}
+.mos-workbench .ruleset-card.active .ruleset-orb {
+  border-color: var(--mos-accent-hi);
+  background: radial-gradient(circle at 32% 26%, #4a3d28, #262019 72%);
+}
+.mos-workbench .ruleset-add .ruleset-orb,
+.mos-workbench .pool-add .pool-orb {
+  border-style: dashed;
+  border-color: rgb(216 180 120 / 45%);
+  background: rgb(216 180 120 / 4%);
+  color: var(--mos-accent);
+  box-shadow: none;
+}
+.mos-workbench :is(.ruleset-add, .pool-add):hover :is(.ruleset-orb, .pool-orb) {
+  border-color: var(--mos-accent-hi);
+  background: rgb(216 180 120 / 9%);
+  box-shadow: 0 0 0 3px rgb(216 180 120 / 12%);
+}
+.mos-workbench .ruleset-grid { align-items: stretch; }
+.mos-workbench .ruleset-name { color: var(--mos-muted); min-height: 2.6em; }
+.mos-workbench .ruleset-card.active .ruleset-name { color: var(--mos-accent-hi); }
+
+/* Pool cards */
+.mos-workbench .pool-card {
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #202329, #1a1c21);
+  border-color: var(--mos-line);
+  box-shadow: var(--mos-hairline);
+  transition: border-color 0.18s, transform 0.18s var(--mos-ease), box-shadow 0.18s;
+}
+.mos-workbench .pool-card:hover {
+  border-color: rgb(216 180 120 / 62%);
+  transform: translateY(-2px);
+  box-shadow: var(--mos-hairline), var(--mos-shadow-card);
+}
+.mos-workbench .pool-card:hover .pool-orb { border-color: rgb(216 180 120 / 55%); }
+.mos-workbench .pool-name { color: var(--mos-text); font-weight: 600; }
+.mos-workbench .pool-source { color: var(--mos-muted); }
+.mos-workbench .pool-meta input {
+  background: var(--mos-canvas-2);
+  border-color: var(--mos-line);
+  border-radius: var(--mos-radius-sm);
+}
+.mos-workbench .pool-add {
+  background: rgb(255 255 255 / 1.5%);
+  border-style: dashed;
+  border-color: var(--mos-line-strong);
+}
+.mos-workbench .pool-add:hover { border-color: rgb(216 180 120 / 55%); background: rgb(216 180 120 / 4%); }
+.mos-workbench button.sinner-tab {
+  background: var(--mos-surface-2);
+  border-color: var(--mos-line);
+  color: var(--mos-muted);
+}
+.mos-workbench button.sinner-tab.active,
+.mos-workbench button.sinner-tab.active:hover {
+  background: linear-gradient(180deg, #e6c68f, #cfa968);
+  border-color: var(--mos-accent-hi);
+  color: var(--mos-ink);
+  font-weight: 600;
+}
+
+/* Schemes */
+.mos-workbench #schemes .scheme-bar { justify-content: flex-start; }
+.mos-workbench #schemes .scheme-filter { margin-top: 16px; }
+.mos-workbench #schemes .scheme-filter input { width: min(320px, 100%); }
+.mos-workbench #schemes #schemeList { grid-template-columns: minmax(0, 1fr); }
+.mos-workbench #schemes .scheme-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--mos-radius-lg);
+  background: linear-gradient(180deg, #202329, #1b1d22);
+}
+.mos-workbench #schemes .scheme-card:hover { border-color: rgb(216 180 120 / 50%); }
+.mos-workbench #schemes .scheme-card[hidden] { display: none; }
+.mos-workbench #schemes .scheme-card .scheme-actions { align-self: start; }
+.mos-workbench .scheme-inspect { margin-top: 6px; color: var(--mos-muted); font-size: 12px; }
+.mos-workbench .scheme-inspect summary { cursor: pointer; width: fit-content; color: var(--mos-accent); }
+.mos-workbench .scheme-inspect [data-scheme-groups] {
+  max-height: 210px;
+  overflow: auto;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--mos-radius);
+  background: var(--mos-canvas-2);
+  border: 1px solid var(--mos-line-soft);
+}
+.mos-workbench .scheme-empty,
+.mos-workbench .empty-row {
+  padding: 28px;
+  text-align: center;
+  color: var(--mos-muted);
+  border: 1px dashed var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  background: rgb(255 255 255 / 1.5%);
+}
+
+/* Module heads and states */
+.mos-workbench .workbench-module-head, .mos-workbench .scheme-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.mos-workbench .workbench-module-head h2 { margin: 0; font-size: 24px; }
+.mos-workbench .module-state,
+.mos-workbench .log-follow-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  color: var(--mos-accent-hi);
+  background: var(--mos-selected);
+  border: 1px solid rgb(216 180 120 / 26%);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mos-workbench .module-state::before,
+.mos-workbench .log-follow-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+}
+.mos-workbench .log-follow-state[data-following] {
+  color: var(--mos-good);
+  background: rgb(169 201 150 / 10%);
+  border-color: rgb(169 201 150 / 28%);
+}
+
+/* Rules and settings */
+.mos-workbench #rules #ruleControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: none;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+}
+.mos-workbench #rules .setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  background: linear-gradient(180deg, #202329, #1b1d22);
+}
+.mos-workbench #rules .setting-row:hover { border-color: var(--mos-line-strong); }
+.mos-workbench #rules .setting-row select { width: 100%; max-width: none; min-width: 0; }
+.mos-workbench #rules .rules-save { margin-top: 16px; }
+.mos-workbench #settings .settings-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.mos-workbench #settings .settings-panel {
+  min-width: 0;
+  margin-top: 0;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #202329, #1b1d22);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+}
+.mos-workbench #settings .settings-panel h3 {
+  margin: 0 0 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mos-line-soft);
+  font-size: 15px;
+  color: var(--mos-accent-hi);
+  letter-spacing: 0.02em;
+}
+.mos-workbench #settings .setting-row {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--mos-line-soft);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mos-workbench #settings .setting-row:last-child { border-bottom: 0; }
+.mos-workbench #settings .setting-row input[type=checkbox] {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+/* Prepare */
+.mos-workbench #prepare .prepare-compat {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--mos-surface);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+}
+.mos-workbench #prepare .prepare-compat summary { cursor: pointer; color: var(--mos-accent); }
+.mos-workbench #prepare #compatDetails { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mos-muted); }
+.mos-workbench #prepare #processResult:empty { display: none; }
+.mos-workbench .prep-grid { gap: 12px; }
+.mos-workbench .prep-list { padding: 14px 16px; }
+.mos-workbench .prep-list h3 { margin: 0 0 8px; font-size: 15px; color: var(--mos-accent-hi); }
+.mos-workbench .prep-list h3 small { color: var(--mos-muted); font-weight: 400; }
+.mos-workbench .prep-list ul { margin: 0; padding-left: 18px; }
+.mos-workbench .prep-status { font-weight: 600; }
+.mos-workbench .prep-ok { color: var(--mos-good); }
+.mos-workbench .prep-wait { color: var(--mos-warn); }
+
+/* Tables */
+.mos-workbench table { border-collapse: separate; border-spacing: 0; }
+.mos-workbench :is(td, th) { border-bottom: 1px solid var(--mos-line-soft); padding: 9px 10px; }
+.mos-workbench th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--mos-raised);
+  color: var(--mos-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.mos-workbench tbody tr:hover td { background: rgb(255 255 255 / 2.5%); }
+.mos-workbench .avatar {
+  background: var(--mos-canvas-2);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius);
+}
+
+/* Log page */
+.mos-workbench #events { height: calc(100dvh - 104px); }
+.mos-workbench .events-toolbar { justify-content: flex-start; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.mos-workbench .events-toolbar #eventSearch { flex: 1 1 160px; max-width: 300px; }
+.mos-workbench .events-toolbar #eventRange { margin-left: auto; color: var(--mos-muted); opacity: 1; }
+.mos-workbench .event-columns,
+.mos-workbench .run-log-row {
+  display: grid;
+  grid-template-columns: minmax(82px, 1.25fr) 3em minmax(56px, 1fr) minmax(0, 6fr) 38px;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+}
+.mos-workbench .event-columns {
+  min-height: 30px;
+  background: var(--mos-raised);
+  color: var(--mos-muted);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius) var(--mos-radius) 0 0;
+  font-size: 12px;
+  padding-right: 22px;
+}
+.mos-workbench .run-log {
+  background: var(--mos-surface);
+  border-color: var(--mos-line);
+  border-radius: 0 0 var(--mos-radius) var(--mos-radius);
+  font-family: var(--mos-mono);
+}
+.mos-workbench .run-log-row { left: 0; right: 0; height: var(--mos-row); }
+.mos-workbench .run-log-row[data-alternate] { background: var(--mos-side); }
+.mos-workbench .run-log-row > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mos-workbench .run-log-row [data-log-time], .mos-workbench .run-log-row [data-log-source] { color: var(--mos-faint); }
+.mos-workbench .run-log-row[data-level=error] { color: var(--mos-error); }
+.mos-workbench .run-log-row[data-level=warning] { color: var(--mos-warn); }
+.mos-workbench .run-log-row[data-level=info] [data-log-level] { color: var(--mos-good); }
+.mos-workbench .run-log-row:not([data-has-record]) [data-log-text] { grid-column: 1 / -1; }
+.mos-workbench .run-log-row:not([data-has-record]) :is([data-log-time],[data-log-source],[data-log-level]) { display: none; }
+.mos-workbench #eventDetail {
+  background: var(--mos-surface);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  box-shadow: var(--mos-shadow);
+}
+.mos-workbench #eventDetail::backdrop { background: rgb(9 10 13 / 76%); }
+.mos-workbench #eventDetail form { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.mos-workbench #eventDetail h3 { margin: 0; }
+@media (max-width: 1366px) {
+  .mos-workbench { --mos-gutter: 18px; --mos-nav: 156px; }
+  .mos-workbench #events { height: calc(100dvh - 92px); }
+}
+@media (max-width: 800px) {
+  .mos-workbench { --mos-gutter: 12px; --mos-nav: 112px; }
+  .mos-workbench nav { padding: 8px; }
+  .mos-workbench nav button { padding-inline: 8px; }
+  .mos-workbench .event-columns, .mos-workbench .run-log-row {
+    grid-template-columns: minmax(60px, 1fr) 3em minmax(0, 4fr) 38px;
+  }
+  .mos-workbench .event-columns [data-source-column], .mos-workbench [data-log-source] { display: none; }
+}
+
+/* The log has its own workspace. The other pages keep their existing layout. */
+.mos-workbench #events:not(.hidden) { gap: 12px; }
+.log-page-head, .log-panel-head, .log-export-actions, .log-table-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.log-page-head, .log-panel-head { justify-content: space-between; }
+.mos-workbench #events .log-page-head h2 { margin: 0; font-size: 26px; line-height: 36px; }
+.log-panel-head :is(h3, h4) { margin: 0; font-size: 15px; }
+.log-export-label, .log-follow-state { font-size: 12px; }
+.log-export-actions :is(button, a) { min-height: var(--mos-control); }
+.mos-workbench #events .event-export { width: 34px; height: 34px; padding: 0; }
+.mos-workbench #events .events-toolbar { margin: 0; gap: 8px; }
+.mos-workbench #events .events-toolbar :is(input, select) { min-width: 0; font-size: 12px; }
+.mos-workbench #events .events-toolbar #eventSearch { flex: 1 1 180px; max-width: none; }
+.mos-workbench #events .event-save-status:not(:empty) { margin: 0; }
+.log-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 27%);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.mos-workbench #events .log-records,
+.mos-workbench #events .log-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  background: var(--mos-surface);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  box-shadow: var(--mos-hairline);
+}
+.mos-workbench #events .log-inspector { padding: 14px; overflow: auto; }
+.log-table-footer { flex: 0 0 auto; flex-wrap: wrap; }
+.mos-workbench #events .log-table-footer .event-range { margin-right: auto; color: var(--mos-muted); opacity: 1; }
+.mos-workbench #events .log-table-footer button { height: 32px; padding: 4px 10px; border-radius: var(--mos-radius); }
+.mos-workbench #events :is(.event-columns, .run-log-row) {
+  grid-template-columns: minmax(72px,.83fr) 3em minmax(58px,.8fr) minmax(70px,1fr) minmax(0,2.8fr);
+  gap: 8px;
+}
+.mos-workbench #events .event-columns {
+  margin-bottom: -8px;
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mos-faint);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.mos-workbench #events .run-log {
+  background: var(--mos-canvas);
+  border: 0;
+  border-radius: var(--mos-radius);
+  scrollbar-gutter: auto;
+}
+.mos-workbench #events .run-log-row { padding-inline: 8px; border-left: 2px solid transparent; }
+.mos-workbench #events .run-log-row[data-alternate] { background: rgb(255 255 255 / 1.5%); }
+.mos-workbench #events .run-log-row[data-selected] {
+  background: var(--mos-selected);
+  border-left-color: var(--mos-accent);
+}
+.mos-workbench #events .run-log-row[data-has-record]:not([data-selected]):hover { background: var(--mos-raised); }
+.mos-workbench #events .run-log-row [data-log-event] { color: var(--mos-text); }
+.mos-workbench #events .run-log-row [data-log-show] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+.mos-workbench #events .run-log-row [data-log-show]:focus-visible { outline-offset: -2px; }
+.mos-workbench #events .run-log-row:not([data-has-record]) [data-log-event] { display: none; }
+.log-inspector .log-panel-head { padding-bottom: 8px; border-bottom: 1px solid var(--mos-line-soft); }
+.log-inspector :is(h4, p) { margin: 8px 0; overflow-wrap: anywhere; }
+.log-inspector button { padding: 4px 8px; min-height: 30px; }
+.log-detail-level {
+  display: inline-block;
+  padding: 3px 8px;
+  background: var(--mos-raised);
+  border: 1px solid var(--mos-line);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.log-detail-level[data-level=error] { color: var(--mos-error); border-color: rgb(236 154 145 / 34%); }
+.log-detail-level[data-level=warning] { color: var(--mos-warn); border-color: rgb(225 186 112 / 34%); }
+.log-detail-level[data-level=info] { color: var(--mos-good); border-color: rgb(169 201 150 / 30%); }
+.log-detail-meta {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.log-detail-meta dt { color: var(--mos-faint); font-size: 12px; }
+.log-detail-meta dd { margin: 0; overflow-wrap: anywhere; }
+.log-detail-summary { padding-top: 6px; border-top: 1px solid var(--mos-line-soft); }
+.log-inspector #eventRawText,
+.mos-workbench #eventFullText {
+  max-height: 32vh;
+  overflow: auto;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--mos-line-soft);
+  border-radius: var(--mos-radius);
+  background: var(--mos-canvas);
+  color: var(--mos-muted);
+  font: 12px/1.6 var(--mos-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1050px) {
+  .log-workspace { grid-template-columns: minmax(0, 1fr); }
+  .mos-workbench #events .log-inspector { display: none; }
+}
+@media (max-width: 800px) {
+  .mos-workbench #events :is(.event-columns, .run-log-row) { grid-template-columns: minmax(60px,.8fr) 3em minmax(0,3fr); }
+  .mos-workbench #events :is([data-event-column], [data-log-event], .log-export-label) { display: none; }
+}
+@media (max-width: 950px) {
+  .mos-workbench #rules #ruleControls,
+  .mos-workbench #settings .settings-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Overlays */
+.mos-workbench .modal-backdrop { background: rgb(8 9 12 / 74%); }
+.mos-workbench .modal {
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  background: linear-gradient(180deg, #212429, #1b1d22);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  box-shadow: var(--mos-shadow);
+}
+.mos-workbench .modal-title {
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--mos-line-soft);
+}
+.mos-workbench .modal-title h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 18px;
+}
+.mos-workbench .modal-title h2::before {
+  content: "";
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--mos-accent-hi), var(--mos-accent-lo));
+}
+.mos-workbench .confirm-text {
+  max-height: min(48vh, 420px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 10px 12px;
+  border: 1px solid var(--mos-line-soft);
+  border-radius: var(--mos-radius);
+  background: var(--mos-canvas);
+  font: 12px/1.6 var(--mos-mono);
+}
+.mos-workbench .context-menu {
+  background: var(--mos-surface-2);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  padding: 6px;
+  box-shadow: var(--mos-shadow);
+}
+.mos-workbench .context-menu button { border-radius: var(--mos-radius-sm); }
+.mos-workbench .context-menu button:hover:not(:disabled) { background: var(--mos-selected); color: var(--mos-accent-hi); }
+.mos-workbench .context-menu .sep { background: var(--mos-line-soft); }
+.mos-workbench .toast {
+  background: rgb(28 30 35 / 94%);
+  border: 1px solid rgb(216 180 120 / 32%);
+  color: var(--mos-text);
+  box-shadow: var(--mos-shadow-sm);
+  backdrop-filter: none;
+}
+.mos-workbench .scan-mini,
+.mos-workbench .mini-progress {
+  background: linear-gradient(180deg, #212429, #1b1d22);
+  border: 1px solid var(--mos-line);
+  border-radius: var(--mos-radius-lg);
+  box-shadow: var(--mos-shadow);
+}
+.mos-workbench .scan-mini-track,
+.mos-workbench .progress-track {
+  background: var(--mos-canvas);
+  border: 1px solid var(--mos-line-soft);
+  border-radius: 999px;
+}
+.mos-workbench .scan-mini-track > div,
+.mos-workbench .progress-bar {
+  background: linear-gradient(90deg, var(--mos-accent-lo), var(--mos-accent-hi));
+  border-radius: inherit;
+}
+.mos-workbench #importNotice {
+  background: linear-gradient(180deg, #212429, #1b1d22);
+  border: 1px solid rgb(216 180 120 / 28%);
+  box-shadow: var(--mos-shadow);
+}
+.mos-workbench .pool-top {
+  background: var(--mos-surface-2);
+  border: 1px solid var(--mos-line);
+  color: var(--mos-muted);
+}
+.mos-workbench .pool-top:hover { color: var(--mos-accent-hi); border-color: rgb(216 180 120 / 55%); }
+
+/* Source and chapter pickers */
+.mos-workbench .source-card {
+  border-radius: 14px;
+  background: linear-gradient(180deg, #202329, #1a1c21);
+  transition: border-color 0.18s, transform 0.18s var(--mos-ease), box-shadow 0.18s;
+}
+.mos-workbench .source-card:hover,
+.mos-workbench .source-card:focus-visible {
+  border-color: rgb(216 180 120 / 62%);
+  transform: translateY(-2px);
+  box-shadow: var(--mos-hairline), var(--mos-shadow-card);
+}
+.mos-workbench .source-card .source-tag {
+  border-color: var(--mos-line-strong);
+  color: var(--mos-muted);
+  background: rgb(255 255 255 / 2%);
+}
+.mos-workbench .source-card.mod .source-tag { border-color: rgb(216 180 120 / 45%); color: var(--mos-accent-hi); }
+.mos-workbench .source-action {
+  border-color: var(--mos-line-strong);
+  color: var(--mos-accent);
+  background: rgb(216 180 120 / 5%);
+}
+.mos-workbench .chapter-card {
+  border: 1px solid rgb(216 180 120 / 30%);
+  border-radius: var(--mos-radius);
+  box-shadow: var(--mos-hairline);
+  transition: border-color 0.15s, transform 0.15s var(--mos-ease);
+}
+.mos-workbench .chapter-card:hover,
+.mos-workbench .chapter-card:focus-visible {
+  border-color: var(--mos-accent-hi);
+  transform: translateY(-1px);
+}
+.mos-workbench .chapter-browser summary { color: var(--mos-accent); }
+.mos-workbench .mod-package-card { background: var(--mos-surface-2); border-radius: var(--mos-radius); }
+.mos-workbench .mod-package-section { background: var(--mos-canvas-2); border-radius: var(--mos-radius); }
+.mos-workbench .mod-package-head { color: var(--mos-accent); }
+.mos-workbench button.identity-add {
+  background: var(--mos-raised);
+  border: 1px solid var(--mos-line);
+  color: var(--mos-muted);
+}
+.mos-workbench button.identity-add:hover:not(.remove) { color: var(--mos-accent-hi); border-color: rgb(216 180 120 / 55%); }
+
+/* v3 新增标记在经典外观下的兼容：v2 没有深浅切换按钮 */
+#themeToggle {
+  display: none;
+}
+
     </style>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var key = "mos-skin";
+        var skin = "paper";
+        try {
+          skin = localStorage.getItem(key) === "classic" ? "classic" : "paper";
+        } catch (error) {
+          skin = "paper";
+        }
+        function apply(next) {
+          skin = next === "classic" ? "classic" : "paper";
+          root.setAttribute("data-skin", skin);
+          var paper = document.getElementById("skin-paper");
+          var paperInline = document.getElementById("skin-paper-inline");
+          var classic = document.getElementById("skin-classic");
+          if (paper) paper.disabled = skin !== "paper";
+          if (paperInline) paperInline.disabled = skin !== "paper";
+          if (classic) classic.disabled = skin !== "classic";
+          var button = document.getElementById("skinToggle");
+          if (button) {
+            var label = button.querySelector(".skin-toggle-label");
+            if (label) label.textContent = skin === "classic" ? "纸本外观" : "经典外观";
+            button.setAttribute("aria-pressed", skin === "classic" ? "true" : "false");
+          }
+        }
+        apply(skin);
+        function bind() {
+          var button = document.getElementById("skinToggle");
+          if (!button || button.getAttribute("data-skin-bound")) return;
+          button.setAttribute("data-skin-bound", "1");
+          button.addEventListener("click", function () {
+            apply(skin === "classic" ? "paper" : "classic");
+            try {
+              localStorage.setItem(key, skin);
+            } catch (error) {}
+          });
+          /* 按钮在 body 解析完成后才存在：补一次同步，让初始文案与 aria-pressed 反映当前外观 */
+          apply(skin);
+        }
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", bind);
+        } else {
+          bind();
+        }
+      })();
+    </script>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var key = "mos-theme";
+        var theme = "light";
+        try {
+          theme = localStorage.getItem(key) === "dark" ? "dark" : "light";
+        } catch (error) {
+          theme = "light";
+        }
+        root.setAttribute("data-theme", theme);
+        document.addEventListener("DOMContentLoaded", function () {
+          var toggle = document.getElementById("themeToggle");
+          if (!toggle) return;
+          toggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+          toggle.addEventListener("click", function () {
+            theme = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+            root.setAttribute("data-theme", theme);
+            toggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+            try {
+              localStorage.setItem(key, theme);
+            } catch (error) {}
+          });
+        });
+      })();
+    </script>
   </head>
-  <body>
+  <body class="mos-workbench">
     <div id="app-bg" aria-hidden="true">
       <div id="app-bg-image-a" class="app-bg-image"></div>
       <div id="app-bg-image-b" class="app-bg-image"></div>
@@ -2394,6 +3447,23 @@
       <symbol id="i-help" viewBox="0 0 24 24">
         <path d="M9.1 9a3 3 0 1 1 5.1 2.1c-.8.8-1.7 1.4-1.7 2.9M12 18h.01" />
       </symbol>
+      <symbol id="i-theme" viewBox="0 0 24 24">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z" />
+      </symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.2" />
+        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+      </symbol>
+      <symbol id="i-log" viewBox="0 0 24 24">
+        <path d="M5 3.5h14v17H5zM8.5 8h7M8.5 12h7M8.5 16h4.5" />
+      </symbol>
+      <symbol id="i-status" viewBox="0 0 24 24">
+        <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z" />
+        <path d="M9 12l2 2 4-4" />
+      </symbol>
+      <symbol id="i-skin" viewBox="0 0 24 24">
+        <path d="M8.5 3.5h11v11h-11zM4.5 9.5v11h11" />
+      </symbol>
     </svg>
     <header>
       <h1><img id="brandIcon" src="api/icon" alt="">镜像幻化</h1>
@@ -2403,7 +3473,7 @@
         </button>
         <button
           id="headerImportLocalSkin"
-          class="icon-btn"
+          class="icon-btn local-import-action"
           type="button"
           title="导入本地外观：可单选，按 Ctrl 或 Shift 多选"
           aria-label="导入本地外观：可单选，按 Ctrl 或 Shift 多选"
@@ -2411,6 +3481,7 @@
           <svg class="icon" aria-hidden="true">
             <use href="#i-skin-import"></use>
           </svg>
+          <span>导入本地外观</span>
         </button>
         <button
           id="headerChapters"
@@ -2434,13 +3505,38 @@
             <use href="#i-help"></use>
           </svg>
         </button>
+        <button
+          id="themeToggle"
+          class="icon-btn"
+          type="button"
+          title="切换深色 / 浅色"
+          aria-label="切换深色 / 浅色"
+          aria-pressed="false"
+        >
+          <svg class="icon" aria-hidden="true">
+            <use href="#i-theme"></use>
+          </svg>
+        </button>
+        <button
+          id="skinToggle"
+          class="icon-btn local-import-action skin-toggle"
+          type="button"
+          title="切换前端外观（纸本 / 经典）"
+          aria-label="切换前端外观（纸本 / 经典）"
+          aria-pressed="false"
+        >
+          <svg class="icon" aria-hidden="true">
+            <use href="#i-skin"></use>
+          </svg>
+          <span class="skin-toggle-label">经典外观</span>
+        </button>
         <a
           class="icon-btn"
           href="effect-editor"
           target="_blank"
           rel="noopener"
-          title="fx-schemes"
-          aria-label="fx-schemes"
+          title="特效方案编辑器"
+          aria-label="特效方案编辑器"
         >
           <svg class="icon" aria-hidden="true">
             <use href="#i-spark"></use>
@@ -2450,16 +3546,18 @@
       </div>
     </header>
     <main>
-      <nav>
-        <button data-page="pool">人格池</button
-        ><button data-page="rulesets">规则集</button
-        ><button data-page="schemes">方案管理</button
-        ><button data-page="settings">设置</button
-        ><button data-page="prepare">准备状态</button
-        ><button data-page="events">运行日志</button>
+      <nav aria-label="工作台页面">
+        <button type="button" data-page="pool" data-step="01"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>人格池</button>
+        <button type="button" data-page="rules" data-step="02"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg>抽取编排</button>
+        <button type="button" data-page="rulesets" data-step="03"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>规则集</button>
+        <button type="button" data-page="schemes" data-step="04"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>方案管理</button>
+        <button type="button" data-page="settings" data-step="05"><svg class="icon" aria-hidden="true"><use href="#i-gear"></use></svg>设置</button>
+        <button type="button" data-page="prepare" data-step="06"><svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg>准备状态</button>
+        <button type="button" data-page="events" data-step="07"><svg class="icon" aria-hidden="true"><use href="#i-log"></use></svg>运行日志</button>
       </nav>
       <article>
         <section id="pool">
+          <h2 data-step="01">人格池</h2>
           <div id="scopeCard" class="scope-card">
             <div class="scope-copy">
               <strong id="scopeName">未选择规则集</strong>
@@ -2492,115 +3590,171 @@
           <div id="poolGrid" class="pool-grid"></div>
         </section>
         <section id="rulesets" class="hidden">
+          <h2 data-step="03">规则集</h2>
           <div class="ruleset-layout">
             <div id="rulesetList" class="ruleset-grid"></div>
           </div>
         </section>
         <section id="events" class="hidden">
-          <div class="bar events-toolbar">
-            <span id="eventRange" class="event-range"></span>
-            <button id="loadOlderEvents" class="event-older hidden" title="加载更早日志">
-              加载更早
-            </button>
-            <button
-              id="exportEvents"
-              class="event-export"
-              title="导出当前记录"
-              aria-label="导出当前记录"
-            >
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-download"></use>
-              </svg>
-            </button>
+          <div class="log-page-head">
+            <h2 data-step="07">运行日志</h2>
+            <div class="log-export-actions">
+              <button id="exportEvents" class="event-export" type="button"
+                title="下载当前完整日志" aria-label="下载当前完整日志" aria-describedby="eventLogSaveStatus">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              </button>
+              <span class="muted log-export-label" aria-hidden="true">下载原始日志</span>
+              <button id="exportEventFeedback" class="primary" type="button" title="导出诊断反馈包"
+                aria-describedby="eventFeedbackSaveStatus">导出反馈</button>
+            </div>
           </div>
-          <pre id="eventLog" class="run-log">暂无日志</pre>
+          <div class="bar events-toolbar">
+            <select id="eventSource" aria-label="日志文件"><option value="native_runtime.log">native_runtime.log</option></select>
+            <select id="eventLevel" aria-label="日志级别">
+              <option value="">全部级别</option><option value="error">错误</option><option value="warning">警告</option>
+              <option value="info">运行</option><option value="debug">调试</option>
+            </select>
+            <input id="eventSearch" type="search" placeholder="搜索事件或详情" aria-label="搜索日志" maxlength="200">
+            <input id="eventSince" type="datetime-local" title="从" aria-label="起始时间">
+            <input id="eventUntil" type="datetime-local" title="到" aria-label="结束时间">
+            <select id="eventLimit" aria-label="首次显示行数">
+              <option value="500">最近 500 行</option><option value="2000" selected>最近 2000 行</option>
+              <option value="5000">最近 5000 行</option>
+            </select>
+            <span id="eventFollowStatus" class="log-follow-state" data-following>实时跟随</span>
+          </div>
+          <div id="eventLogSaveStatus" class="event-save-status muted" role="status"></div>
+          <div id="eventFeedbackSaveStatus" class="event-save-status muted" role="status"></div>
+          <div class="log-workspace">
+            <div class="log-records" role="region" aria-label="日志记录">
+              <div class="log-panel-head"><h3>日志记录</h3><span id="eventHistoryNotice" class="muted" hidden>历史位置已保留</span></div>
+              <div class="event-columns" aria-hidden="true">
+                <span>时间</span><span>级别</span><span data-source-column>来源</span><span data-event-column>事件</span><span>摘要</span>
+              </div>
+              <div id="eventLog" class="run-log" tabindex="0" aria-label="日志记录">
+                <div id="eventRows"></div><div id="eventEmpty">暂无日志</div>
+              </div>
+              <div class="log-table-footer">
+                <span id="eventRange" class="event-range"></span>
+                <button id="loadOlderEvents" type="button" class="event-older hidden">加载更早</button>
+                <button id="followEvents" type="button">回到最新</button>
+              </div>
+            </div>
+            <aside id="eventInspector" class="log-inspector" aria-labelledby="eventInspectorTitle">
+              <div class="log-panel-head">
+                <h3 id="eventInspectorTitle">日志详情</h3>
+                <button id="eventCopy" type="button" disabled>复制整条</button>
+              </div>
+              <p id="eventDetailEmpty" class="muted">选择一条记录查看详情</p>
+              <div id="eventDetailContent" hidden>
+                <span id="eventDetailLevel" class="log-detail-level"></span>
+                <h4 id="eventDetailName"></h4>
+                <dl class="log-detail-meta"><dt>时间</dt><dd id="eventDetailTime"></dd><dt>来源</dt><dd id="eventDetailSource"></dd><dt>事件</dt><dd id="eventDetailEvent"></dd></dl>
+                <div id="eventDetailSummary" class="log-detail-summary" hidden><h4>摘要</h4><p id="eventDetailMessage"></p></div>
+                <div class="log-panel-head log-raw-head"><h4>原始记录</h4><button id="eventExpand" type="button">展开</button></div>
+                <pre id="eventRawText"></pre>
+              </div>
+              <span id="eventDetailStatus" class="muted" role="status"></span>
+            </aside>
+          </div>
+          <dialog id="eventDetail" aria-labelledby="eventDetailTitle"><form method="dialog"><h3 id="eventDetailTitle">日志详情</h3><button>关闭</button></form>
+            <button id="eventDialogCopy" type="button" disabled>复制整条</button>
+            <span id="eventDialogStatus" class="muted" role="status"></span><pre id="eventFullText"></pre>
+          </dialog>
         </section>
         <section id="rules" class="hidden">
-          <h2>抽取编排 · <span id="rulesTarget"></span></h2>
-          <p>
-            按当前“人格池”页选择的出战角色分别设置。顺序模式采用池成员保存顺序；在人格池页用上移／下移调整。
-          </p>
-          <div id="ruleControls"></div>
-          <button id="saveRules">保存演出编排</button>
-          <p class="muted">
-            原生核心读取规则后生效；旧版核心不会采用这些规则。模式变更会重置当前轮次。
-          </p>
-        </section>
-        <section id="forms" class="hidden">
-          <h2>现有形态资源</h2>
+          <div class="workbench-module-head">
+            <h2 data-step="02">抽取编排</h2><span id="rulesTarget" class="module-state"></span>
+          </div>
           <div class="notice">
-            选择人格可覆盖其原生形态条件。阶段从0开始；实际形态数量以资源表为准。理智和血量仅在条件满足时采用目标阶段，否则基础阶段。
+            顺序抽取采用人格池的保存顺序，可在人格池中调整。
           </div>
-          <div class="bar">
-            <select id="formIdentity"></select
-            ><select id="formMode">
-              <option value="native">沿用原生</option>
-              <option value="defense">守备推进</option>
-              <option value="sanity">理智阈值</option>
-              <option value="health">血量百分比</option>
-              <option value="fixed">固定阶段</option></select
-            ><select id="formCompare">
-              <option value="0">大于等于</option>
-              <option value="1">小于等于</option></select
-            ><label
-              >阈值／每几次守备<input
-                id="formThreshold"
-                type="number"
-                value="1" /></label
-            ><label
-              >目标阶段／推进上限<input
-                id="formStage"
-                type="number"
-                min="0"
-                max="31"
-                value="1" /></label
-            ><button id="saveForm">保存此人格规则</button>
+          <div id="ruleControls" class="setting-group">
+            <div class="setting-row">
+              <label for="attackDraw">
+                <strong id="attackDrawTitle">攻击抽取方式</strong>
+                <span class="muted" id="attackDrawHint">决定攻击时怎样从人格池抽取外观。</span>
+              </label>
+              <select id="attackDraw" data-action="attack" aria-labelledby="attackDrawTitle" aria-describedby="attackDrawHint">
+                <option value="independent">独立加权随机</option>
+                <option value="round">加权轮抽不重复</option>
+                <option value="sequence">按当前池顺序</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="clashDraw">
+                <strong id="clashDrawTitle">拼点抽取方式</strong>
+                <span class="muted" id="clashDrawHint">决定拼点时怎样从人格池抽取外观。</span>
+              </label>
+              <select id="clashDraw" data-action="clash" aria-labelledby="clashDrawTitle" aria-describedby="clashDrawHint">
+                <option value="independent">独立加权随机</option>
+                <option value="round">加权轮抽不重复</option>
+                <option value="sequence">按当前池顺序</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="defenseDraw">
+                <strong id="defenseDrawTitle">守备抽取方式</strong>
+                <span class="muted" id="defenseDrawHint">决定守备时怎样从人格池抽取外观。</span>
+              </label>
+              <select id="defenseDraw" data-action="defense" aria-labelledby="defenseDrawTitle" aria-describedby="defenseDrawHint">
+                <option value="independent">独立加权随机</option>
+                <option value="round">加权轮抽不重复</option>
+                <option value="sequence">按当前池顺序</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <label for="attackPlayback"><strong>攻击播放方式</strong><span class="muted">决定一次技能内何时重新抽取外观。</span></label>
+              <select id="attackPlayback" data-action="playback">
+                <option value="per_coin_random">逐币抽取</option>
+                <option value="whole_skill">整招锁定</option>
+              </select>
+            </div>
           </div>
-          <div id="formRows"></div>
+          <div class="rules-save">
+            <button type="button" id="saveRules" class="primary" disabled>保存抽取编排</button>
+            <span id="rulesStatus" class="muted" aria-live="polite" aria-atomic="true"></span>
+          </div>
         </section>
         <section id="schemes" class="hidden">
+          <h2 data-step="04">方案管理</h2>
           <div class="bar scheme-bar">
             <input
               id="schemeName"
               maxlength="40"
               placeholder="方案名称"
+              aria-label="要保存的方案名称"
             />
             <div class="scheme-actions">
               <button
                 id="saveScheme"
-                class="scheme-action"
+                class="primary"
                 title="保存当前方案"
                 aria-label="保存当前方案"
               >
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-save"></use>
-                </svg>
+                保存当前方案
               </button>
               <button
                 id="importScheme"
-                class="scheme-action"
                 title="导入方案文件"
                 aria-label="导入方案文件"
               >
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-upload"></use>
-                </svg>
+                导入方案
               </button>
               <input type="file" id="importFile" accept=".json" hidden />
             </div>
           </div>
+          <div class="scheme-filter">
+            <input id="schemeFilter" type="search" placeholder="搜索已保存方案" aria-label="搜索已保存方案" maxlength="40">
+            <span id="schemeCount" class="muted" role="status"></span>
+          </div>
           <div id="schemeList" class="scheme-grid"></div>
-          <div id="schemeTip" class="scheme-tip hidden"></div>
         </section>
         <section id="settings" class="hidden">
-          <h2>设置</h2>
-          <p class="muted">
-            设置保存在 MOS_data/settings.json，配置带版本号；插件升级时会补齐新选项并保留已有选择。
-          </p>
-          <div class="notice">
-            外观覆盖会在游戏内把技能名、技能图标、立绘和状态文字替换为所选外观的内容。关闭总开关后全部保持游戏原样。
-          </div>
-          <div class="setting-group">
+          <h2 data-step="05">设置</h2>
+          <div class="settings-columns">
+          <div class="setting-group settings-panel" role="group" aria-labelledby="appearanceSettingsTitle">
+            <h3 id="appearanceSettingsTitle">外观覆盖</h3>
             <div class="setting-row">
               <div>
                 <label for="settingMaster"><strong>启用外观覆盖</strong></label>
@@ -2636,6 +3790,9 @@
               </div>
               <input type="checkbox" id="settingBuff" />
             </div>
+          </div>
+          <div class="setting-group settings-panel" role="group" aria-labelledby="combatSettingsTitle">
+            <h3 id="combatSettingsTitle">战斗表现</h3>
             <div class="setting-row">
               <div>
                 <label for="settingBloodOff">全局禁用血迹</label>
@@ -2643,14 +3800,25 @@
               </div>
               <input type="checkbox" id="settingBloodOff" />
             </div>
+            <div class="setting-row">
+              <div>
+                <label for="settingVoiceTakeover">语音接管</label>
+                <div class="muted">启用后使用当前外观的语音和气泡，缺少素材时留空。关闭后恢复本体表现。</div>
+              </div>
+              <input type="checkbox" id="settingVoiceTakeover" />
+            </div>
+          </div>
           </div>
           <div class="bar" style="margin-top: 16px">
             <button id="settingSave" class="primary">保存设置</button>
-            <span id="settingStatus" class="muted"></span>
+            <span id="settingStatus" class="muted" role="status"></span>
           </div>
         </section>
         <section id="prepare" class="hidden">
+          <div class="workbench-module-head"><h2 data-step="06">准备状态</h2><button id="refreshGameProcess" type="button">重新检索游戏进程</button></div>
+          <p class="muted" id="processResult" role="status"></p>
           <div id="prepareData" aria-live="polite"></div>
+          <details class="prepare-compat"><summary id="compatBrief">游戏更新与兼容状态</summary><p id="compatDetails"></p></details>
         </section>
         <section id="discovered" class="hidden">
           <h2>新单位与章节检测</h2>
@@ -3217,6 +4385,7 @@
         <div id="importDetailsText" style="white-space: pre-wrap"></div>
       </details>
     </div>
+    <script src="api/run-log-script"></script>
     <script>
       const $ = (s) => document.querySelector(s),
         names = [
@@ -3235,8 +4404,6 @@
         ];
       let data,
         selected = new Map(),
-        events = [],
-        eventLimit = 500,
         dirty = false,
         activeTarget = "101",
         pendingImport = null,
@@ -3308,17 +4475,55 @@
           );
         }, 30000);
       }
+      const modalStack = [];
+      const modalCloseButtons = {
+        confirmModal: "#confirmCancel", portraitModal: "#portraitClose",
+        poolSourceModal: "#poolSourceClose", identityModal: "#identityClose",
+        chapterModal: "#chapterClose", importedModal: "#importedClose",
+        rulePickerModal: "#rulePickerClose", newRuleModal: "#newRuleClose",
+        scanDetailModal: "#scanDetailClose", tutorialModal: "#tutorialClose",
+      };
+      function modalControls(element) {
+        return [...element.querySelectorAll('button, input, select, textarea, a[href], summary, [tabindex]')].filter(
+          (item) => !item.disabled && item.tabIndex >= 0 && item.getClientRects().length,
+        );
+      }
+      function syncModals() {
+        const current = modalStack.at(-1)?.element;
+        document.querySelector("body > header").inert = !!current;
+        document.querySelector("body > main").inert = !!current;
+        for (const entry of modalStack) entry.element.inert = entry.element !== current;
+      }
       function showModal(selector) {
         const el = $(selector);
         if (!el) return;
         clearTimeout(el._hideTimer);
         el.classList.remove("hidden", "closing");
+        if (!modalStack.some((entry) => entry.element === el)) {
+          modalStack.push({ element: el, trigger: document.activeElement });
+        }
+        syncModals();
+        modalControls(el)[0]?.focus();
       }
       function hideModal(selector) {
         const el = $(selector);
         if (!el || el.classList.contains("hidden")) return;
         clearTimeout(el._hideTimer);
         el.classList.add("closing");
+        const index = modalStack.findIndex((entry) => entry.element === el);
+        el.inert = true;
+        if (index >= 0) {
+          const top = index === modalStack.length - 1;
+          const [{ trigger }] = modalStack.splice(index, 1);
+          syncModals();
+          if (top) {
+            const next = modalStack.at(-1)?.element;
+            if (trigger?.isConnected && !trigger.closest(".closing, [inert]") && trigger.getClientRects().length) {
+              trigger.focus();
+            } else if (next) modalControls(next)[0]?.focus();
+            else document.querySelector("nav button.active")?.focus();
+          }
+        }
         el._hideTimer = setTimeout(() => {
           el.classList.add("hidden");
           el.classList.remove("closing");
@@ -3772,9 +4977,10 @@
           : `<span class="ruleset-orb"><svg class="icon" aria-hidden="true"><use href="#${item.kind === "identity" ? "i-user" : "i-users"}"></use></svg></span>`;
         const remove =
           !picker && item.kind === "identity"
-            ? `<span class="ruleset-delete icon-btn" role="button" tabindex="0" data-id="${esc(item.id)}" title="删除规则集" aria-label="删除规则集"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></span>`
+            ? `<button type="button" class="ruleset-delete icon-btn" data-id="${esc(item.id)}" title="删除规则集" aria-label="删除规则集"><svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg></button>`
             : "";
-        return `<button class="ruleset-card${item.active ? " active" : ""}" data-id="${esc(item.id)}" data-kind="${esc(item.kind)}">${orb}<span class="ruleset-name">${esc(item.name)}</span>${remove}</button>`;
+        const card = `<button type="button" class="ruleset-card${item.active ? " active" : ""}" data-id="${esc(item.id)}" data-kind="${esc(item.kind)}" aria-pressed="${!!item.active}">${orb}<span class="ruleset-name">${esc(item.name)}</span></button>`;
+        return remove ? `<div class="ruleset-entry">${card}${remove}</div>` : card;
       }
       function rulesetCreateCard(mode) {
         return `<button type="button" class="ruleset-card ruleset-add" data-create="${mode}" aria-label="新建单人格规则集"><span class="ruleset-orb"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></span><span class="ruleset-name">新建</span></button>`;
@@ -3799,12 +5005,6 @@
         });
         container.querySelectorAll(".ruleset-delete").forEach((node) => {
           node.onclick = (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            deleteRule(node.dataset.id);
-          };
-          node.onkeydown = (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
             event.stopPropagation();
             deleteRule(node.dataset.id);
@@ -3953,7 +5153,7 @@
             return `<div class="pool-card" data-id="${esc(id)}" tabindex="0">${backdrop}<span class="pool-orb">${orb}</span><strong class="pool-name">${esc(entry.name || entry.appearance_name || id)}</strong>${source}${isImportedIdentity(id) ? authorLinks(entry) : ""}<span class="pool-meta"><input class="weight" type="number" min="0" max="1000000" step="0.1" value="${weight}"${locked ? " disabled" : ""}><span class="share"></span></span></div>`;
           })
           .join("");
-        const add = `<button type="button" class="pool-card pool-add${blocked ? " is-disabled" : ""}" data-action="add" aria-disabled="${blocked}"><span class="pool-orb"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></span><strong class="pool-name">？？？</strong><span class="pool-source">？？？</span><span class="pool-meta pool-meta-ghost" aria-hidden="true"></span></button>`;
+        const add = `<button type="button" class="pool-card pool-add${blocked ? " is-disabled" : ""}" data-action="add" aria-disabled="${blocked}"><span class="pool-orb"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></span><strong class="pool-name">添加外观</strong><span class="pool-source">${blocked ? "请先选择规则集" : "按来源或章节浏览"}</span><span class="pool-meta pool-meta-ghost" aria-hidden="true"></span></button>`;
         $("#poolGrid").innerHTML = add + cards;
         $("#poolGrid").querySelectorAll(".author-links").forEach(group => {
           ["click", "pointerdown", "keydown", "contextmenu", "dragstart"].forEach(type => {
@@ -4454,7 +5654,7 @@
             (entry.category !== "humanoid_boss" ? String(entry.source) : "");
           if (role && owner !== role) return false;
           if (chapter && !catalogChapters(entry).has(chapter)) return false;
-          return `${entry.name} ${entry.default_name || ""} ${entry.import_source || ""} ${entry.identity_id} ${entry.appearance_name || ""} ${who(entry.source)} ${entry.chapter_label || ""} ${entry.no_attack ? "无攻击外观" : ""}`
+          return `${entry.name} ${entry.default_name || ""} ${entry.import_source || ""} ${entry.identity_id} ${entry.appearance_name || ""} ${entry.phase_aliases?.join(" ") || ""} ${entry.appearance_family?.parent_id || ""} ${who(entry.source)} ${entry.chapter_label || ""} ${entry.no_attack ? "无攻击外观" : ""}`
             .toLowerCase()
             .includes(query);
         });
@@ -4484,8 +5684,16 @@
                 ? `<button type="button" class="identity-delete icon-btn" data-id="${esc(id)}" title="删除导入外观" aria-label="删除导入外观"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>`
                 : "";
               const dialogue = dialogueDetectionText(entry);
+              const family = entry.appearance_family;
+              const skills = family?.skill_bindings || [];
+              const skillDetails = skills.length
+                ? `<details><summary>对应技能 ${skills.length} 项</summary>${skills.map(s => `<small title="图标资源 ${esc(s.donor_icon)} · ${esc(s.appearance)}">${esc(s.source_name)} → ${esc(s.donor_name)} <span class="muted">(${esc(s.donor_id)})</span></small>`).join("")}</details>`
+                : "";
+              const familyStatus = family
+                ? `<small title="${esc(family.condition)}">${esc(family.role)} ${esc(family.parent_id)} · ${family.phase_count} 阶段 · 目录资源 ${family.resources_available}/${family.phase_count}</small><small>资源登记阶段数 · 攻击 ${family.attack_registered} · 守备 ${family.audited.guard} · 受击 ${family.audited.hit} · 镜头 ${family.audited.camera}</small><small>${family.dialogue ? esc(family.dialogue) : `语音 ${family.audited.voice} · 气泡及专属特写待确认`}${family.special_visual ? ` · ${esc(family.special_visual)}` : ""}</small>`
+                : "";
               const missing = entry.missing_package_source ? `<small>模型缺失，可重新导入 ${esc(entry.missing_package_source)} 或删除此记录</small>` : "";
-              return `<tr><td><div class="identity-cell"><span class="identity-orb">${orb}</span><div class="identity-copy"><strong>${esc(entry.name || entry.appearance_name || id)}</strong><small>${esc(source)}</small>${missing}${dialogue ? `<small>${esc(dialogue)}</small>` : ""}${entry.no_attack ? '<small>缺少专属攻击动画</small>' : ""}</div></div></td><td class="identity-action">${deletion}<button type="button" class="identity-rename icon-btn" data-id="${esc(id)}" title="修改外观名称" aria-label="修改外观名称"><svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="identity-add${added ? " remove" : " primary"}" data-id="${esc(id)}" data-added="${added ? 1 : 0}" title="${added ? "移出池子" : "添加"}" aria-label="${added ? "移出池子" : "添加"}"><svg class="icon" aria-hidden="true"><use href="#${added ? "i-minus" : "i-plus"}"></use></svg></button></td></tr>`;
+              return `<tr><td><div class="identity-cell"><span class="identity-orb">${orb}</span><div class="identity-copy"><strong>${esc(entry.name || entry.appearance_name || id)}</strong><small>${esc(source)}</small>${familyStatus}${skillDetails}${missing}${dialogue ? `<small>${esc(dialogue)}</small>` : ""}${entry.no_attack ? '<small>缺少专属攻击动画</small>' : ""}</div></div></td><td class="identity-action">${deletion}<button type="button" class="identity-rename icon-btn" data-id="${esc(id)}" title="修改外观名称" aria-label="修改外观名称"><svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg></button><button class="identity-add${added ? " remove" : " primary"}" data-id="${esc(id)}" data-added="${added ? 1 : 0}" title="${added ? "移出池子" : "添加"}" aria-label="${added ? "移出池子" : "添加"}"><svg class="icon" aria-hidden="true"><use href="#${added ? "i-minus" : "i-plus"}"></use></svg></button></td></tr>`;
             })
             .join("") ||
           '<tr><td colspan="2" class="empty-row">没有符合条件的人格</td></tr>';
@@ -4803,9 +6011,9 @@
       };
       $("#addSearch").oninput = () => renderAddList();
       let importBusy = false;
-      const importStageText = { picking: "准备中", importing: "进行中", done: "完成", error: "失败" };
+      const importStageText = { picking: "准备中", checking: "正在检查", review: "待确认", importing: "进行中", done: "完成", error: "失败" };
       function showImport(p) {
-        const active = p.stage === "picking" || p.stage === "importing";
+        const active = ["picking", "checking", "review", "importing"].includes(p.stage);
         const notice = $("#importNotice");
         clearTimeout(importNoticeTimer);
         clearImportAutoClose();
@@ -4948,10 +6156,22 @@
         importBusy = true;
         try {
           let p = await request;
-          while (p.stage === "picking" || p.stage === "importing") {
+          while (["picking", "checking", "review", "importing"].includes(p.stage)) {
             showImport(p);
-            await new Promise(resolve => setTimeout(resolve, 500));
-            p = await api("local-skin-import-status");
+            if (p.stage === "review") {
+              const summary = p.preview.map((item) => {
+                if (item.error) return item.filename + " · 跳过：" + item.error;
+                if (item.memberCount === null) return item.filename + " · 导入时检查";
+                const more = item.memberCount - item.members.length;
+                return item.filename + " · " + item.memberCount + " 个文件\n" +
+                  item.members.join("\n") + (more > 0 ? "\n其余 " + more + " 个文件" : "");
+              }).join("\n\n");
+              const accepted = await askConfirm(summary, "导入可用文件");
+              p = await api("local-skin-import-review", {jobId:p.jobId, accepted});
+            } else {
+              await new Promise(resolve => setTimeout(resolve, 500));
+              p = await api("local-skin-import-status");
+            }
           }
           if (p.stage === "idle") return;
           const outcome = importResult(p);
@@ -4984,7 +6204,7 @@
         if (initialImportCheck) await initialImportCheck;
         if (importBusy) return;
         showImport({stage:"picking",message:"正在打开文件选择窗口…"});
-        followImport(api("local-skin-import-start", {}));
+        followImport(api("local-skin-import-start", {preview:true}));
       }
       $("#importLocalSkin").onclick = importLocalSkin;
       let modPackages = [];
@@ -5085,18 +6305,23 @@
       window.addEventListener("resize", closeIdentityMenu);
       document.addEventListener("scroll", closeIdentityMenu, true);
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          if (!$("#confirmModal").classList.contains("hidden")) {
-            $("#confirmCancel").click();
-            return;
-          }
+        if (event.defaultPrevented || $("#eventDetail").open) return;
+        const current = modalStack.at(-1)?.element;
+        if (event.key === "Escape" && !$("#identityMenu").classList.contains("hidden")) {
+          event.preventDefault();
           closeIdentityMenu();
-          closeIdentityModal();
-          closeChapterModal();
-          closeImportedModal();
-          closeNewRule();
-          hideModal("#rulePickerModal");
-          hideModal("#scanDetailModal");
+        } else if (event.key === "Escape" && current) {
+          event.preventDefault();
+          const close = $(modalCloseButtons[current.id]);
+          if (close && !close.disabled) close.click();
+        } else if (event.key === "Tab" && current) {
+          const controls = modalControls(current);
+          if (!controls.length) return;
+          const first = controls[0], last = controls.at(-1), focused = document.activeElement;
+          if (!current.contains(focused) || (event.shiftKey && focused === first) || (!event.shiftKey && focused === last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
         }
       });
       $("#portraitFile").onchange = async (event) => {
@@ -5344,61 +6569,6 @@
           renderPrepare(data);
           renderSettings(data);
           for (const item of folders.blocked) status(item.directory + "：" + item.error);
-          $("#formRows").innerHTML = Object.entries(data.formAnnotations || {})
-            .map(
-              ([id, p]) =>
-                `<h3>${esc(id)} · ${esc(p.forms)}</h3><p>${esc(p.method)}</p>`,
-            )
-            .join("");
-        } catch (e) {
-          status(e.message);
-        }
-      }
-      function highlightRunLog(line) {
-        const s = esc(line);
-        // 时间整体着色，后续数字/关键字只处理正文，避免时间戳被数字规则覆盖成别的颜色。
-        const head = s.match(/^(\[MOS\]) (\[[^\]]+\]) ?([\s\S]*)$/);
-        if (!head) return s;
-        let body = head[3];
-        body = body.replace(
-          /([\u4e00-\u9fa5][\u4e00-\u9fa5A-Za-z]*=)/g,
-          '<span class="log-key">$1</span>',
-        );
-        body = body.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="log-num">$1</span>');
-        body = body.replace(
-          /(不可用|失败|被占用|错误|回退)/g,
-          '<span class="log-warn">$1</span>',
-        );
-        return `<span class="log-tag">${head[1]}</span> <span class="log-time">${head[2]}</span> ${body}`;
-      }
-      function renderEvents() {
-        const log = $("#eventLog");
-        // 只渲染最近一批，避免日志变长后一次性生成上万个高亮节点。
-        const start = Math.max(0, events.length - eventLimit);
-        const visible = events.slice(start);
-        // 只有用户本来就停在底部时才跟随刷新；向上翻看历史时不打断。
-        const atBottom =
-          log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-        const beforeHeight = log.scrollHeight;
-        log.innerHTML = visible.map(highlightRunLog).join("\n") || "暂无日志";
-        $("#loadOlderEvents").classList.toggle("hidden", start === 0);
-        $("#eventRange").textContent = start
-          ? `显示最近 ${visible.length} / ${events.length} 行`
-          : `共 ${events.length} 行`;
-        if (atBottom) log.scrollTop = log.scrollHeight;
-        else if (start !== lastEventStart)
-          log.scrollTop += log.scrollHeight - beforeHeight;
-        lastEventStart = start;
-      }
-      let lastEventStart = events.length;
-      $("#loadOlderEvents").onclick = () => {
-        eventLimit += 500;
-        renderEvents();
-      };
-      async function loadEvents() {
-        try {
-          events = await api("events");
-          renderEvents();
         } catch (e) {
           status(e.message);
         }
@@ -5415,15 +6585,6 @@
         a.click();
         setTimeout(() => URL.revokeObjectURL(u), 1000);
       }
-      $("#exportEvents").onclick = () =>
-        download("performance-feedback.json", {
-          version: data.version,
-          generatedAt: new Date().toISOString(),
-          pools: data.config,
-          director: data.director.config,
-          warmup: data.warmup,
-          events,
-        });
       function renderPrepare(value) {
         const p = value.preparation || {},
           runtime = value.runtime || {};
@@ -5453,12 +6614,39 @@
         const loaded = p.loaded || [],
           shown = p.shown || [];
         $("#prepareData").innerHTML =
-          `<div class="prep-grid">${statusRow("游戏与插件", message, ready)}${statusRow("人格池", active ? friendly(runtime.pool) : "等待游戏启动", active && (runtime.pool || "").includes("核心已读取"))}${statusRow("抽取编排", active ? friendly(runtime.draw) : "等待游戏启动", active && (runtime.draw || "").includes("核心已读取"))}${statusRow("形态设置", active ? friendly(runtime.forms) : "等待游戏启动", active && (runtime.forms || "").includes("核心已读取"))}</div>${section("已准备的外观", loaded)}${section("本次游戏已显示的外观", shown)}`;
+          `<div class="prep-grid">${statusRow("游戏与插件", message, ready)}${statusRow("人格池", active ? friendly(runtime.pool) : "等待游戏启动", active && (runtime.pool || "").includes("核心已读取"))}${statusRow("抽取编排", active ? friendly(runtime.draw) : "等待游戏启动", active && (runtime.draw || "").includes("核心已读取"))}${statusRow("自动形态", active ? friendly(runtime.forms) : "等待游戏启动", active && (runtime.forms || "").includes("核心已读取"))}</div>${section("已准备的外观", loaded)}${section("本次游戏已显示的外观", shown)}`;
+      }
+      $("#refreshGameProcess").onclick = async function () {
+        if (this.disabled) return;
+        this.disabled = true;
+        const result = $("#processResult");
+        result.textContent = "正在检索游戏进程…";
+        try {
+          const scan = await api("process-rescan", {});
+          showCompatibility(scan.compatibility);
+          result.textContent = scan.pids.length ? "找到游戏进程 " + scan.pids.join("、") + "。连接状态见下方。" : "未找到正在运行的游戏。";
+          await loadPrepare();
+        } catch (error) {
+          result.textContent = "检索失败，" + error.message;
+        } finally {
+          this.disabled = false;
+        }
+      };
+      function showCompatibility(value) {
+        if (!value || !value.state) return;
+        if (Number(value.checked_at) < Number($("#compatBrief").dataset.checked || 0)) return;
+        $("#compatBrief").dataset.checked = value.checked_at;
+        $("#compatBrief").textContent = (value.build ? "构建 " + value.build + " · " : "") + value.message;
+        const entries = Object.entries(value.features || {}).filter(([,s]) => s.state !== "not_installed");
+        $("#compatDetails").textContent = ["检查时间 " + new Date(value.checked_at*1000).toLocaleString(),
+          "WarpHook " + (value.warp || "未知") + " · 映射对应构建 " + (value.warp_mapping_build || "未报告"),
+          "资源修订 " + (value.resource?.slice(0,12) || "待检查"), ...entries.map(([key,s]) => key + " · " + s.reason)].join("\n");
       }
       async function loadPrepare() {
         try {
-          let r = await api("data");
+          const [r, compat] = await Promise.all([api("data"), api("compatibility-status")]);
           renderPrepare(r);
+          showCompatibility(compat);
         } catch (e) {
           status(e.message);
         }
@@ -5494,6 +6682,7 @@
         $("#settingPortrait").checked = ui.portrait !== false;
         $("#settingBuff").checked = ui.buff !== false;
         $("#settingBloodOff").checked = ui.blood_off === true;
+        $("#settingVoiceTakeover").checked = value.featureSettings?.config?.voice_takeover_enabled !== false;
         applyFeatureEnable();
         $("#settingStatus").textContent = ui.enabled
           ? "当前已启用外观覆盖"
@@ -5509,6 +6698,7 @@
             buff: $("#settingBuff").checked,
           blood_off: $("#settingBloodOff").checked,
           },
+          voice_takeover_enabled: $("#settingVoiceTakeover").checked,
         };
         try {
           const saved = await api("feature-settings-save", { config });
@@ -5535,7 +6725,7 @@
       }
       let pollBusy = false;
       function activePage() {
-        const section = [...document.querySelectorAll("article section")].find(
+        const section = [...document.querySelectorAll("article > section")].find(
           (item) => !item.classList.contains("hidden"),
         );
         return section ? section.id : "";
@@ -5545,8 +6735,7 @@
         pollBusy = true;
         try {
           const page = activePage();
-          if (page === "events") await loadEvents();
-          else if (page === "prepare") await loadPrepare();
+          if (page === "prepare") await loadPrepare();
           else if (page === "discovered") await loadDiscovered();
           else if (page === "schemes") await loadSchemes();
           if (page !== "discovered" && watchingCatalog())
@@ -5558,22 +6747,31 @@
           pollBusy = false;
         }
       }
+      const runLog = createRunLog(document.getElementById("events"), api);
       const navButtons = [...document.querySelectorAll("nav button")];
       function selectPage(page) {
         const button = navButtons.find((item) => item.dataset.page === page);
         if (!button) return;
         document
-          .querySelectorAll("article section")
+          .querySelectorAll("article > section")
           .forEach((s) => s.classList.toggle("hidden", s.id !== page));
-        navButtons.forEach((item) =>
-          item.classList.toggle("active", item === button),
-        );
+        navButtons.forEach((item) => {
+          const selected = item === button;
+          item.classList.toggle("active", selected);
+          if (selected) item.setAttribute("aria-current", "page");
+          else item.removeAttribute("aria-current");
+        });
+        if (page === "events") runLog.open();
+        else runLog.close();
         pollActive();
       }
       navButtons.forEach((b) => {
         b.onclick = () => selectPage(b.dataset.page);
       });
-      if (navButtons[0]) navButtons[0].classList.add("active");
+      if (navButtons[0]) {
+        navButtons[0].classList.add("active");
+        navButtons[0].setAttribute("aria-current", "page");
+      }
 
       $("#scanMini").onclick = () => {
         $("#scanDetailText").textContent = scanDetailText();
@@ -5930,10 +7128,16 @@
           status(e.message);
         }
       }
+      let renderedSchemes = "";
       function renderSchemes() {
+        const signature = JSON.stringify(schemes);
+        if (signature === renderedSchemes) return;
+        renderedSchemes = signature;
         const box = $("#schemeList");
+        const opened = new Set([...box.querySelectorAll("details[open]")].map((item) => item.dataset.scheme));
         if (!schemes.length) {
           box.innerHTML = '<p class="muted scheme-empty">还没有保存的方案。</p>';
+          filterSchemes();
           return;
         }
         box.innerHTML = schemes
@@ -5947,12 +7151,27 @@
               esc(s.saved_at || "") +
               " · " +
               s.count +
-              ' 个外观</span></div><div class="scheme-actions"><button data-act="load" class="primary">读取</button><button data-act="export">导出</button><button data-act="delete">删除</button></div></div>',
+              ' 个外观</span><details class="scheme-inspect" data-scheme="' +
+              esc(s.name) + '"' + (opened.has(s.name) ? " open" : "") +
+              '><summary>查看规则集</summary><div data-scheme-groups>' + schemeTip(s) +
+              '</div></details></div><div class="scheme-actions"><button data-act="load" class="primary">读取</button><button data-act="export">导出</button><button data-act="delete">删除</button></div></div>',
           )
           .join("");
+        filterSchemes();
       }
+      function filterSchemes() {
+        const query = $("#schemeFilter").value.trim().toLowerCase();
+        let matched = 0;
+        for (const card of $("#schemeList").querySelectorAll(".scheme-card")) {
+          const name = schemes[Number(card.dataset.i)]?.name || "";
+          card.hidden = !name.toLowerCase().includes(query);
+          if (!card.hidden) matched++;
+        }
+        $("#schemeCount").textContent = query ? (matched ? matched + " 个匹配方案" : "没有匹配的方案") : schemes.length + " 个方案";
+      }
+      $("#schemeFilter").addEventListener("input", filterSchemes);
       function schemeTip(s) {
-        if (!s.groups.length)
+        if (!Array.isArray(s.groups) || !s.groups.length)
           return '<p class="muted">该方案没有启用任何外观</p>';
         return s.groups
           .map(
@@ -5966,29 +7185,6 @@
           )
           .join("");
       }
-      function moveTip(e) {
-        const tip = $("#schemeTip");
-        const x = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8);
-        const y = Math.min(e.clientY + 16, innerHeight - tip.offsetHeight - 8);
-        tip.style.left = Math.max(8, x) + "px";
-        tip.style.top = Math.max(8, y) + "px";
-      }
-      $("#schemeList").addEventListener("mouseover", (e) => {
-        const card = e.target.closest(".scheme-card");
-        if (!card) return;
-        const tip = $("#schemeTip");
-        tip.innerHTML = schemeTip(schemes[card.dataset.i]);
-        tip.classList.remove("hidden");
-        moveTip(e);
-      });
-      $("#schemeList").addEventListener("mousemove", (e) => {
-        if (e.target.closest(".scheme-card")) moveTip(e);
-      });
-      $("#schemeList").addEventListener("mouseout", (e) => {
-        const card = e.target.closest(".scheme-card");
-        if (card && !card.contains(e.relatedTarget))
-          $("#schemeTip").classList.add("hidden");
-      });
       async function applyScheme(request, label) {
         if (saveTimer || saving)
           return status("请等待当前修改自动保存完成后再读取");
@@ -6000,7 +7196,8 @@
         await refresh();
         renderRulesets();
         renderSchemes();
-        status("已读取方案“" + label + "”。");
+        const notices = Array.isArray(loaded.activation_notices) ? loaded.activation_notices : [];
+        status(["已读取方案“" + label + "”。", ...notices.filter(message => typeof message === "string" && message.trim())].join(" "));
       }
       $("#schemeList").onclick = async (e) => {
         const button = e.target.closest("button[data-act]");
@@ -6017,7 +7214,6 @@
           } else if (await askConfirm("删除方案“" + s.name + "”？")) {
             schemes = (await api("scheme-delete", { name: s.name })).schemes;
             renderSchemes();
-            $("#schemeTip").classList.add("hidden");
             status("已删除方案“" + s.name + "”");
           }
         } catch (err) {
@@ -6118,85 +7314,139 @@
       loadSchemes();
       setInterval(pollActive, 500);
 
-      function renderDirector() {
-        $("#rulesTarget").textContent = who(activeTarget);
-        let config = data.director.config,
-          r = config.characters[activeTarget] || {};
-        $("#ruleControls").innerHTML = ["attack", "clash", "defense"]
-          .map(
-            (a, i) =>
-              `<label>${["攻击", "拼点", "守备"][i]} <select data-action="${a}"><option value="independent">独立加权随机</option><option value="round">加权轮抽不重复</option><option value="sequence">按当前池顺序</option></select></label>`,
-          )
-          .join(" ");
-        $("#ruleControls")
-          .querySelectorAll("select[data-action]")
-          .forEach(
-            (x) => (x.value = r[x.dataset.action]?.mode || "independent"),
-          );
-        let old = $("#formIdentity").value;
-        $("#formIdentity").innerHTML = data.catalog
-          .filter((e) => data.formAnnotations?.[String(e.identity_id)])
-          .map(
-            (e) =>
-              `<option value="${esc(e.identity_id)}">${esc(e.name || e.appearance_name || e.identity_id)}</option>`,
-          )
-          .join("");
-        if (old) $("#formIdentity").value = old;
-        loadForm();
+      const ruleSelects = [...$("#ruleControls").querySelectorAll("select[data-action]")];
+      const ruleDrafts = new Map();
+      const ruleFeedback = new Map();
+      let savingRulesTarget = null;
+      function renderRulesStatus() {
+        $("#saveRules").disabled = !data?.director || savingRulesTarget !== null;
+        for (const control of ruleSelects)
+          control.disabled = savingRulesTarget === activeTarget;
+        $("#rulesStatus").textContent = savingRulesTarget === activeTarget
+          ? "保存中…"
+          : ruleFeedback.get(activeTarget) || "";
       }
-      function loadForm() {
-        let r = data.director.config.forms[$("#formIdentity").value] || {
-          mode: "native",
-          threshold: 1,
-          stage: 1,
-          compare: 0,
-        };
-        $("#formMode").value = r.mode;
-        $("#formThreshold").value = r.threshold;
-        $("#formStage").value = r.stage;
-        $("#formCompare").value = r.compare;
+      function renderRules() {
+        $("#rulesTarget").textContent = who(activeTarget);
+        const r = rulesFor(data.director.config, activeTarget);
+        const draft = ruleDrafts.get(activeTarget);
+        for (const control of ruleSelects) {
+          const action = control.dataset.action;
+          control.value = draft?.get(action)?.value ?? ruleValue(r, action);
+        }
+        renderRulesStatus();
+      }
+      function renderDirector() {
+        renderRules();
       }
       async function saveDirector(config) {
-        let r = await api("director", {
+        data.director = await api("director", {
           config,
           revision: data.director.revision,
         });
-        data.director = r;
-        status("演出编排已保存，等待原生核心读取；准备状态页会自动刷新确认。");
-        renderDirector();
+      }
+      function ruleValue(r, field) {
+        return r[field]?.mode ?? (field === "playback" ? "per_coin_random" : "independent");
+      }
+      function rulesFor(config, target) {
+        return { ...config.characters[target], playback: { mode: config.attack_playback?.[target] } };
+      }
+      $("#ruleControls").addEventListener("change", event => {
+        const field = event.target.dataset.action;
+        if (!field) return;
+        const draft = ruleDrafts.get(activeTarget) || new Map();
+        const r = rulesFor(data.director.config, activeTarget);
+        const base = draft.get(field)?.base ?? ruleValue(r, field);
+        const value = event.target.value;
+        if (value === ruleValue(r, field)) draft.delete(field);
+        else draft.set(field, { base, value });
+        ruleDrafts.set(activeTarget, draft);
+        ruleFeedback.set(activeTarget, draft.size ? "有未保存的修改。" : "");
+        renderRulesStatus();
+      });
+      function detectRuleConflicts(draft, current) {
+        const names = {attack:"攻击", clash:"拼点", defense:"守备", playback:"攻击播放"};
+        const conflicts = [];
+        for (const [field, change] of draft) {
+          const latest = ruleValue(current, field);
+          if (latest !== change.base && latest !== change.value) {
+            conflicts.push(names[field]);
+            change.base = latest;
+          }
+        }
+        if (conflicts.length) return "保存失败 · " + conflicts.join("、") +
+          "与其他窗口的修改冲突。已保留你的草稿；再次保存将使用你的选择。";
+        return "";
       }
       $("#saveRules").onclick = async () => {
+        if (!data?.director || savingRulesTarget !== null) return;
+        const target = activeTarget;
+        const draft = ruleDrafts.get(target);
+        if (!draft?.size) {
+          ruleFeedback.set(target, "没有待保存的修改。");
+          renderRulesStatus();
+          return;
+        }
+        savingRulesTarget = target;
+        renderRulesStatus();
         try {
-          let c = structuredClone(data.director.config);
-          c.characters[activeTarget] = {};
-          $("#ruleControls")
-            .querySelectorAll("select[data-action]")
-            .forEach(
-              (x) =>
-                (c.characters[activeTarget][x.dataset.action] = {
-                  mode: x.value,
-                }),
-            );
-          await saveDirector(c);
-        } catch (e) {
-          status(e.message);
+          const config = structuredClone(data.director.config);
+          const targetRules = (config.characters[target] ||= {});
+          const conflict = detectRuleConflicts(draft, rulesFor(config, target));
+          if (conflict) {
+            ruleFeedback.set(target, conflict);
+            return;
+          }
+          for (const [field, change] of draft) {
+            if (field === "playback") (config.attack_playback ||= {})[target] = change.value;
+            else (targetRules[field] ||= {}).mode = change.value;
+          }
+          await saveDirector(config);
+          if (ruleDrafts.get(target) === draft) {
+            ruleDrafts.delete(target);
+            ruleFeedback.set(target, "已保存，等待核心读取。");
+          } else {
+            ruleFeedback.set(target, "上一份设置已保存，当前还有未保存的修改。");
+          }
+        } catch (error) {
+          let message = "保存失败 · " + error.message;
+          if (error.message === "演出规则已在其他窗口修改，请刷新后重试") {
+            try {
+              const latest = await api("data");
+              data.director = latest.director;
+              message = detectRuleConflicts(draft, rulesFor(latest.director.config, target)) ||
+                "保存失败 · 已读取其他窗口的更新，当前选择已保留，可重试。";
+            } catch (_) {
+              message += " · 当前选择已保留。";
+            }
+          }
+          ruleFeedback.set(target, message);
+        } finally {
+          savingRulesTarget = null;
+          renderRules();
         }
       };
-      $("#formIdentity").onchange = loadForm;
-      $("#saveForm").onclick = async () => {
-        try {
-          let c = structuredClone(data.director.config);
-          c.forms[$("#formIdentity").value] = {
-            mode: $("#formMode").value,
-            threshold: Number($("#formThreshold").value),
-            stage: Number($("#formStage").value),
-            compare: Number($("#formCompare").value),
-          };
-          await saveDirector(c);
-        } catch (e) {
-          status(e.message);
-        }
-      };
+      const browserTicket = /^#mos-window=([\w-]{24,64})$/.exec(location.hash)?.[1];
+      if (browserTicket) {
+        const heartbeat = (closing = false) => fetch("api/instance-browser-heartbeat", {
+          method: "POST",
+          headers: {"Content-Type": "application/json", "X-Workbench": location.pathname.split("/")[1]},
+          body: JSON.stringify({ticket: browserTicket, closing}),
+          keepalive: closing,
+        }).catch(() => {});
+        let pulse;
+        const startPulse = () => {
+          clearInterval(pulse);
+          heartbeat();
+          pulse = setInterval(heartbeat, 20000);
+        };
+        startPulse();
+        addEventListener("pageshow", startPulse);
+        addEventListener("pagehide", () => {
+          clearInterval(pulse);
+          heartbeat(true);
+        });
+      }
     </script>
   </body>
 </html>

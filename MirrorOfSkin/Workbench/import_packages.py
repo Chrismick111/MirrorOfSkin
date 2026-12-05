@@ -1,15 +1,17 @@
 """Names and durable ownership records for files under a plug-in's import folder."""
+import hashlib
 import json
 import os
 from pathlib import Path, PureWindowsPath
 import re
+import shutil
 import stat
 import tempfile
 from uuid import uuid4
 
 
 DIRECTORY = 'imported-appearance'
-LEGACY_DIRECTORY = '外来外观'
+LEGACY_DIRECTORIES = ('导入外观', '外来外观')
 MARKER = '.mos-package.json'
 LIBRARY_MARKER = '.mos-library.json'
 BUILTIN = 'story_BRolandBaseAppearance'
@@ -30,7 +32,8 @@ def _package_name(source):
     name = _INVALID_NAME.sub('_', Path(source).stem).strip().rstrip('.')
     if name.split('.', 1)[0].upper() in _DEVICES:
         name = '_' + name
-    return name[:55].rstrip(' .') or '未命名压缩包'
+    name = name[:55].rstrip(' .') or '未命名压缩包'
+    return name if re.search(r'[\u3400-\u9fff]', name) else '外观包-' + name
 
 
 def _plain_directory(path):
@@ -43,37 +46,264 @@ def _plain_directory(path):
     )
 
 
-def migrate_legacy(addon, *roots):
-    """Rename the old Chinese import folder and repair locator prefixes.
+def _regular_file(path):
+    info = path.lstat()
+    return stat.S_ISREG(info.st_mode) and not (
+        getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
-    Older builds stored imported appearances under ``外来外观/`` and wrote that
-    prefix into every ``.loc`` pointer.  Renaming the folder alone would orphan
-    those pointers, so the locator text is rewritten as well.
+
+def _migration_id(path):
+    if not _regular_file(path):
+        raise ValueError('标识不是普通文件')
+    value = json.loads(path.read_bytes())
+    if not isinstance(value, dict) or not _valid_uuid(value.get('id')):
+        raise ValueError('标识格式无效')
+    return value['id']
+
+
+def _tree_digest(root):
+    def members(folder):
+        for child in sorted(folder.iterdir(), key=lambda item: item.name):
+            relative = child.relative_to(root).as_posix()
+            if _plain_directory(child):
+                yield relative + '/', ''
+                yield from members(child)
+            elif _regular_file(child):
+                digest = hashlib.sha256()
+                with child.open('rb') as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                        digest.update(chunk)
+                yield relative, digest.hexdigest()
+            else:
+                raise ValueError(f'不支持的资源文件或目录：{relative}')
+    return hashlib.sha256(encode_index(list(members(root)))).hexdigest()
+
+
+def _replace_migration_file(path, value):
+    if path.exists() and path.read_bytes() == value:
+        return
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temp = Path(stream.name)
+        stream.write(value)
+    try:
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _migration_directory(path):
+    path.mkdir(exist_ok=True)
+    if not _plain_directory(path):
+        raise ValueError(f'迁移目录不是普通文件夹：{path.name}')
+    return path
+
+
+def migrate_legacy(addon, *roots):
+    """Reconcile indexed packages, copying before publishing new locators.
+
+    The caller holds the workbench save lock. Older files remain usable until
+    the replacement exists and their locators are updated. A retry recognizes
+    the same marker and content, including after an interrupted index write.
     """
     addon = Path(addon)
-    old, new = addon / LEGACY_DIRECTORY, addon / DIRECTORY
-    if _plain_directory(old) and not new.exists():
-        try:
-            old.rename(new)
-        except OSError:
-            pass
-    prefix = LEGACY_DIRECTORY + '/'
-    for base in (addon, *[Path(root) for root in roots]):
-        assets = base / 'Assets' / 'ImportedSkins'
-        if not assets.is_dir():
+    if not roots:
+        return []
+    data = Path(roots[0])
+    dest = addon / DIRECTORY
+    candidates = [addon / name for name in (DIRECTORY, *LEGACY_DIRECTORIES)]
+    if not any(os.path.lexists(path) for path in candidates[1:]):
+        return []
+    blocked, library, folders, occupied = [], {}, {}, {}
+    index = read_index(data)
+    indexed = {item['id']: item for item in index['packages']}
+    reserved = {item['directory'].casefold(): item['id'] for item in index['packages']}
+
+    def issue(name, description):
+        blocked.append({'directory': name, 'error': description})
+
+    for base in candidates:
+        if not os.path.lexists(base):
             continue
-        for locator in assets.glob('*.loc'):
-            if locator.is_symlink():
+        if not _plain_directory(base):
+            issue(base.name, '导入目录为链接或不可读取，已跳过')
+            continue
+        marker = base / LIBRARY_MARKER
+        try:
+            library[base] = _migration_id(marker) if os.path.lexists(marker) else None
+        except (OSError, ValueError) as exc:
+            issue(base.name, f'外观库标识无效：{exc}')
+            continue
+        for folder in sorted(base.iterdir(), key=lambda path: path.name.casefold()):
+            if folder == marker:
                 continue
+            if base == dest:
+                occupied[folder.name.casefold()] = folder
             try:
-                text = locator.read_text(encoding='utf8')
-            except OSError:
-                continue
-            if text.startswith(prefix):
-                try:
-                    locator.write_text(DIRECTORY + text[len(LEGACY_DIRECTORY):], encoding='utf8')
-                except OSError:
-                    pass
+                if not _plain_directory(folder) or not _safe_name(folder.name):
+                    raise ValueError('不是可安全迁移的包目录')
+                owner = _migration_id(folder / MARKER)
+                if owner not in indexed:
+                    raise ValueError('此包标识不在当前索引，无法核实归属')
+                folders.setdefault(owner, []).append(folder)
+            except (ValueError, OSError) as exc:
+                issue(folder.name, str(exc))
+
+    if os.path.lexists(dest) and dest not in library:
+        return blocked
+    current = index.get('library')
+    target_library = library.get(dest)
+    known = {item for item in (current, target_library) if item}
+    if not known:
+        known = set(value for value in library.values() if value)
+        if len(known) > 1:
+            issue(DIRECTORY, '多个外观库标识，当前索引无法核实归属')
+            return blocked
+
+    def locators(package):
+        for identity in package['identities']:
+            for root in dict.fromkeys((data, addon, *map(Path, roots))):
+                path = locator_path(root, identity)
+                if os.path.lexists(path):
+                    if path.parent.resolve() != path.parent.absolute() or not _regular_file(path):
+                        raise ValueError(f'{path.name} 不是可迁移的定位文件')
+                    text = path.read_text(encoding='utf8')
+                    parts = text.strip().split('/')
+                    if (len(parts) != 3 or parts[0] not in (DIRECTORY, *LEGACY_DIRECTORIES)
+                            or not _safe_name(parts[1])
+                            or not re.fullmatch(r'[0-9a-f]{64}\.bundle|BRoland\.bundle', parts[2])):
+                        raise ValueError(f'{path.name} 定位内容无效')
+                    yield path, text, addon / parts[0] / parts[1] / parts[2]
+
+    # A marker-only old root may contain the index's library ID while all
+    # active packages already live below the newer UUID. Accept the UUID
+    # change only when package markers and current locators prove every
+    # indexed package belongs to the destination.
+    if current and target_library and target_library != current:
+        try:
+            if current not in {library.get(base) for base in candidates[1:]} or not all(
+                    any(folder.parent == dest for folder in folders.get(owner, ()))
+                    and all(model.parent in folders.get(owner, ()) and model.parent.parent == dest
+                            and _regular_file(model) for _, _, model in locators(package))
+                    and (package.get('source_kind') == 'performance' or
+                         all(locator_path(data, identity).exists() or locator_path(addon, identity).exists()
+                             for identity in package['identities']))
+                    for owner, package in indexed.items()):
+                raise ValueError('不同外观库的索引与定位文件无法逐包对应')
+        except (OSError, ValueError) as exc:
+            issue(DIRECTORY, str(exc))
+            return blocked
+    if not target_library:
+        target_library = current or next(iter(known), None)
+
+    moves, updates, names = [], {}, {}
+    for owner, directories in folders.items():
+        package = indexed[owner]
+        current_folders = [folder for folder in directories if folder.parent == dest]
+        previous_folders = [folder for folder in directories if folder.parent != dest and
+                            library[folder.parent] in known | {None}]
+        for folder in directories:
+            if folder.parent != dest and folder not in previous_folders:
+                issue(folder.name, '外观库 UUID 不同，已在原位置保留')
+        if not previous_folders:
+            continue
+        try:
+            if len(current_folders) > 1:
+                raise ValueError('当前目录下有重复包标识')
+            original = current_folders[0] if current_folders else previous_folders[0]
+            digest = _tree_digest(original)
+            equal = []
+            for folder in previous_folders:
+                if folder == original or _tree_digest(folder) == digest:
+                    equal.append(folder)
+                else:
+                    issue(folder.name, '相同包标识对应不同内容，已在原位置保留')
+            refs = list(locators(package))
+            for path, _, model in refs:
+                if model.parent not in (*current_folders, *equal) or not _regular_file(model):
+                    raise ValueError(f'{path.name} 指向不同内容或其他包，保留当前绑定')
+            requested = original.name
+            if original.parent != dest and not re.search(r'[\u3400-\u9fff]', requested):
+                requested = '外观包-' + requested[:54].rstrip(' .')
+            def reserved_for_other(name):
+                return reserved.get(name.casefold(), owner) != owner
+            if original.parent != dest and (requested.casefold() in occupied or reserved_for_other(requested)):
+                requested = requested[:59].rstrip(' .') + '-' + owner[:10]
+            final = original if original.parent == dest else dest / requested
+            if (original.parent != dest and requested.casefold() in occupied) or reserved_for_other(requested):
+                raise ValueError('稳定迁移目录名已被其他包使用')
+            if not _safe_name(requested):
+                raise ValueError('迁移目标名称无效')
+            occupied[requested.casefold()] = final
+            names[owner] = requested
+            for path, old, model in refs:
+                value = f'{DIRECTORY}/{requested}/{model.name}'
+                if old != value:
+                    updates[path] = (old, value)
+            moves.extend((folder, final, digest) for folder in equal)
+        except (OSError, ValueError) as exc:
+            issue(package['directory'], str(exc))
+
+    # Preflight every source before copying, moving, or rewriting anything.
+    empty_roots = [source for source in candidates[1:] if source in library and
+                   all(child.name == LIBRARY_MARKER or any(child == folder for folder, _, _ in moves)
+                       for child in source.iterdir())]
+    revised = {**index, 'packages': [{**package, 'directory': names.get(package['id'], package['directory'])}
+                                    for package in index['packages']]}
+    if target_library:
+        revised['library'] = target_library
+    if not moves and not empty_roots and not updates and revised == index:
+        return blocked
+
+    backup = _migration_directory(addon / '导入外观迁移备份')
+    snapshot = {'index': index, 'libraries': {base.name: owner for base, owner in library.items()},
+                'locators': [{'area': 'addon' if addon in path.parents else 'data',
+                              'file': path.name, 'before': old, 'after': new}
+                             for path, (old, new) in updates.items()],
+                'packages': [{'source': f'{folder.parent.name}/{folder.name}',
+                              'destination': final.name, 'sha256': digest} for folder, final, digest in moves]}
+    content = encode_index(snapshot)
+    record = hashlib.sha256(content).hexdigest()
+    _replace_migration_file(backup / f'{record}.json', content)
+    _migration_directory(dest)
+    for folder, final, digest in moves:
+        if os.path.lexists(final):
+            if not _plain_directory(final) or _tree_digest(final) != digest:
+                raise ValueError(f'{final.name} 在迁移时发生变化')
+            continue
+        stage = backup / ('复制中-' + digest)
+        if os.path.lexists(stage):
+            if not _plain_directory(stage):
+                raise ValueError('迁移暂存目录不是普通文件夹')
+            _tree_digest(stage)
+        shutil.copytree(folder, stage, symlinks=True, dirs_exist_ok=True)
+        if _tree_digest(stage) != digest:
+            raise ValueError(f'{folder.name} 复制校验失败')
+        stage.rename(final)
+    if target_library:
+        marker = dest / LIBRARY_MARKER
+        if not os.path.lexists(marker):
+            _write_marker(marker, target_library)
+    for path, (old, value) in updates.items():
+        if path.read_text(encoding='utf8') != old:
+            raise ValueError(f'{path.name} 在迁移时发生变化')
+        _replace_migration_file(path, value.encode('utf8'))
+    if revised != index:
+        write_index(data, revised)
+    for folder, final, digest in moves:
+        if _tree_digest(folder) != digest:
+            raise ValueError(f'{folder.name} 在备份前已变更')
+        archived = backup / f'{folder.parent.name}-{digest}'
+        if not archived.exists():
+            folder.rename(archived)
+        else:
+            # A previously restored copy is left intact, even if equivalent.
+            issue(folder.name, '此版本已有备份，恢复的源目录已保留')
+    for source in empty_roots:
+        if all(child.name == LIBRARY_MARKER for child in source.iterdir()):
+            archived = backup / f'{source.name}-{record}'
+            if not os.path.lexists(archived):
+                source.rename(archived)
+    return blocked
 
 
 def builtin_available(root, addon=None):
@@ -88,7 +318,6 @@ def builtin_available(root, addon=None):
 
 def managed_root(addon, *, create=False):
     addon = Path(addon).resolve(strict=True)
-    migrate_legacy(addon)
     path = addon / DIRECTORY
     if create:
         path.mkdir(exist_ok=True)
@@ -145,7 +374,7 @@ def read_index(root):
         if (not isinstance(missing, list) or not all(valid_identity(value) for value in missing)
                 or len(missing) != len(set(missing)) or set(missing) - set(item['identities'])):
             raise ValueError('导入包待恢复外观编号无效')
-        if item.get('source_kind') is not None and item['source_kind'] != 'mod':
+        if item.get('source_kind') not in (None, 'mod', 'performance'):
             raise ValueError('导入包来源类型无效')
         for key, limit in (('source_name', 100), ('source_version', 64)):
             value = item.get(key)
@@ -181,8 +410,10 @@ def read_library(addon):
     return value['id']
 
 
-def ensure_library(root, addon):
+def ensure_library(root, addon, *, migrate=True):
     """Resume a recorded library, or rebuild an empty one while retaining package metadata."""
+    if migrate:
+        migrate_legacy(addon, root)
     index = read_index(root)
     observed = read_library(addon)
     current = index.get('library')
@@ -323,9 +554,9 @@ def prepare_package(root, addon, source, identities, *, source_kind=None, source
         folder = None
         package = {'id': uuid4().hex, 'source': source, 'identities': []}
         index['packages'].append(package)
-    if source_kind == 'mod':
+    if source_kind in ('mod', 'performance'):
         package['source'] = source
-        package['source_kind'] = 'mod'
+        package['source_kind'] = source_kind
         package['source_name'] = source_name or package.get('source_name') or source
         package['source_version'] = source_version or ''
     else:

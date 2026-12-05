@@ -498,6 +498,25 @@ int main(void){
  assert(lastReceiver==&donor&&lastDetail==8&&lastCallback==(void *)71);
  chapter_forward(u,skin,12,1,1111506,NULL,1,1,0,0,(void *)72,0,NULL);
  assert(lastReceiver==&donor&&lastDetail==8&&lastCallback==(void *)72&&lastPart==1);
+ int unwrapCalls=calls,savedHidden=u->staticHidden;
+ u->staticHidden=1;
+ skin->motionCounts[12]=4;
+ for(int part=0;part<4;part++){
+  void *originalCallback=(void *)(uintptr_t)(80+part);
+  chapter_forward(u,skin,14,part,1111508,NULL,part,part==3,0,0,originalCallback,0,NULL);
+  assert(calls==unwrapCalls+part+1&&lastReceiver==&donor&&lastDetail==12&&lastPart==part);
+  assert(lastCallback==originalCallback);
+ }
+ strcpy(skin->look,"1327_MiddleFinger_fatherAppearance");
+ skin->internalStage=0;skin->motionCounts[10]=3;
+ chapter_forward(u,skin,14,3,1111508,NULL,3,1,0,0,(void *)85,0,NULL);
+ assert(lastDetail!=12&&lastDetail!=10&&lastCallback==(void *)85);
+ u->matthiasUnseal.resolved=1;
+ chapter_forward(u,skin,14,3,1111508,NULL,3,1,0,0,(void *)86,0,NULL);
+ assert(lastReceiver==&donor&&lastDetail==10&&lastPart==2&&lastCallback==(void *)86);
+ u->matthiasUnseal.resolved=0;
+ u->staticHidden=savedHidden;
+ assert(roots==0);
  /* A clash tail still holding its callback cannot reveal the source or drop
     the following attack; the real queue receives the next callback once. */
  skin->chapterActor=NULL;skin->motionCounts[8]=0;skin->motionCounts[7]=1;u->coinTier=1;u->coinKnown=1;

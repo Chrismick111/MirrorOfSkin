@@ -2,30 +2,37 @@
 #define SR_CHAPTER_NINE_PLAYBACK_H
 #include <string.h>
 
+enum SrChapterSignal { CH_NONE, CH_MASK, CH_SWORD, CH_WIRE, CH_EYE, CH_AURA, CH_DON, CH_FAUST };
 /* Resource names come from the archive's serialized appearance names. */
 typedef struct {
  const char *base,*alternate;
  const char *look[4];
+ enum SrChapterSignal signal;
+ int persistent;
 } SrChapterActor;
 static const SrChapterActor sr_chapter_actors[]={
- {"10115_YiSang_Index_FatherAppearance",NULL,{"1347_Index_fatherAppearance","1348_Index_father_Phase2Appearance"}},
- {"10215_Faust_Ring_DiscipleAppearance","10215_Faust_Ring_Disciple_CastOffAppearance",{"1319_RingFinger_DiscipleAppearance","1336_RingFinger_Disciple_CastoffAppearance","1354_RingFinger_DiscipleAppearance"}},
- {"10314_Donquixote_Index_DiscipleAppearance","10314_Donquixote_Index_Disciple_AwakenAppearance",{"1325_Index_Disciple_NormalAppearance","1325_Index_discipleAppearance","1355_Index_Disciple_NormalAppearance","1355_Index_DiscipleAppearance"}},
- {"10415_Ryoshu_Pinky_FatherAppearance",NULL,{"1322_Pinky_FatherAppearance","1322_Pinky_Father2pAppearance"}},
- {"10614_Honglu_RingFinger_FatherAppearance",NULL,{"1331_RingFinger_FatherAppearance"}},
- {"10716_Heathcliff_Thumb_DiscipleAppearance",NULL,{"1306_Thumb_DiscipleAppearance"}},
- {"10814_Ishmael_MiddleFinger_DiscipleAppearacne",NULL,{"1328_MiddleFinger_discipleAppearance"}},
- {"10916_Rodion_Thumb_FatherAppearance",NULL,{"1314_Thumb_FatherAppearance"}},
- {"11015_Sinclair_PinkyFinger_DiscipleAppearance",NULL,{"1318_Pinky_DiscipleAppearance","1353_Pinky_DiscipleAppearance"}},
- {"11115_Outis_Middle_FatherAppearance",NULL,{"1327_MiddleFinger_fatherAppearance","1327_MiddleFinger_father_Phase4Appearance"}}
+ {"10115_YiSang_Index_FatherAppearance",NULL,{"1347_Index_fatherAppearance","1348_Index_father_Phase2Appearance"},CH_MASK,1},
+ {"10215_Faust_Ring_DiscipleAppearance","10215_Faust_Ring_Disciple_CastOffAppearance",{"1319_RingFinger_DiscipleAppearance","1336_RingFinger_Disciple_CastoffAppearance","1354_RingFinger_DiscipleAppearance"},CH_FAUST,1},
+ {"10314_Donquixote_Index_DiscipleAppearance","10314_Donquixote_Index_Disciple_AwakenAppearance",{"1325_Index_Disciple_NormalAppearance","1325_Index_discipleAppearance","1355_Index_Disciple_NormalAppearance","1355_Index_DiscipleAppearance"},CH_DON,0},
+ {"10415_Ryoshu_Pinky_FatherAppearance",NULL,{"1322_Pinky_FatherAppearance","1322_Pinky_Father2pAppearance"},CH_NONE,0},
+ {"10614_Honglu_RingFinger_FatherAppearance",NULL,{"1331_RingFinger_FatherAppearance"},CH_NONE,0},
+ {"10716_Heathcliff_Thumb_DiscipleAppearance",NULL,{"1306_Thumb_DiscipleAppearance"},CH_NONE,0},
+ {"10814_Ishmael_MiddleFinger_DiscipleAppearacne",NULL,{"1328_MiddleFinger_discipleAppearance"},CH_WIRE,0},
+ {"10916_Rodion_Thumb_FatherAppearance",NULL,{"1314_Thumb_FatherAppearance"},CH_EYE,0},
+ {"11015_Sinclair_PinkyFinger_DiscipleAppearance",NULL,{"1318_Pinky_DiscipleAppearance","1353_Pinky_DiscipleAppearance"},CH_AURA,0},
+ {"11115_Outis_Middle_FatherAppearance",NULL,{"1327_MiddleFinger_fatherAppearance","1327_MiddleFinger_father_Phase4Appearance"},CH_SWORD,1}
 };
-static const SrChapterActor *sr_chapter_actor(const char *base,const char *look){
- if(!base||!look)return NULL;
+static const SrChapterActor *sr_chapter_owner(const char *base){
+ if(!base)return NULL;
  for(unsigned i=0;i<sizeof(sr_chapter_actors)/sizeof(*sr_chapter_actors);i++){
   const SrChapterActor *a=&sr_chapter_actors[i];
-  if(!sr_pair_base(base,a->base)&&(!a->alternate||strcmp(base,a->alternate)))continue;
-  for(unsigned k=0;k<4&&a->look[k];k++)if(!strcmp(look,a->look[k]))return a;
+  if(sr_pair_base(base,a->base)||(a->alternate&&!strcmp(base,a->alternate)))return a;
  }
+ return NULL;
+}
+static const SrChapterActor *sr_chapter_actor(const char *base,const char *look){
+ const SrChapterActor *a=sr_chapter_owner(base);
+ if(a&&look)for(unsigned k=0;k<4&&a->look[k];k++)if(!strcmp(look,a->look[k]))return a;
  return NULL;
 }
 typedef struct {const char *source,*target;int sourceDetail,sourceIndex,targetDetail,targetIndex,expectedCount;} SrChapterClip;

@@ -4,6 +4,7 @@ from os.path import normcase, normpath
 from pathlib import Path
 from threading import Event, Lock, Thread
 from uuid import uuid4
+from zipfile import BadZipFile
 
 
 class _ImportStopped(BaseException):
@@ -23,12 +24,35 @@ def _paths(raw):
 
 def _state(stage='idle', job_id=None, message=''):
     return dict(stage=stage, jobId=job_id, message=message, percent=0, done=0,
-                total=0, filename='', rows=[], errors=[], files=[], cancelled=False)
+                total=0, filename='', rows=[], errors=[], files=[], preview=[], cancelled=False)
 
 
 def _copy(state):
     return dict(state, rows=list(state['rows']), errors=list(state['errors']),
-                files=[file.copy() for file in state['files']])
+                files=[file.copy() for file in state['files']], preview=list(state['preview']))
+
+
+def _stamp(path):
+    info = path.stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _preview(path):
+    result = {'filename': path.name, 'members': [], 'memberCount': None, 'error': ''}
+    stamp = None
+    try:
+        stamp = _stamp(path)
+        if path.suffix.casefold() == '.zip':
+            from mod_archive import zip_members
+            members = zip_members(path)
+            if not members:
+                raise ValueError('压缩包内没有文件')
+            result.update(members=[name[:360] for name in members[:20]], memberCount=len(members))
+        if _stamp(path) != stamp:
+            raise ValueError('文件在检查时发生变化，请重新选择')
+    except (BadZipFile, OSError, ValueError) as error:
+        result['error'] = '无法读取 ZIP 文件' if isinstance(error, BadZipFile) else str(error)
+    return result, stamp
 
 
 class ImportJobs:
@@ -39,13 +63,14 @@ class ImportJobs:
         self._stopping = Event()
         self._thread = None
         self._state = _state()
+        self._pending_paths = None
 
     def state(self):
         with self._lock:
             return _copy(self._state)
 
-    def start(self, paths=None, *, importer=None):
-        return self._submit(paths, background=True, importer=importer)
+    def start(self, paths=None, *, importer=None, preview=False):
+        return self._submit(paths, background=True, importer=importer, preview=preview)
 
     def run(self, paths=None, *, importer=None):
         state = self._submit(paths, background=False, importer=importer)
@@ -61,28 +86,44 @@ class ImportJobs:
         if thread is not None:
             thread.join()
 
-    def _submit(self, paths, *, background, importer):
+    def _submit(self, paths, *, background, importer, preview=False):
         if importer is not None and not callable(importer):
             raise ValueError('导入处理器无效')
         paths = _paths(paths) if paths is not None else None
         with self._lock:
             if self._stopping.is_set():
                 raise ValueError('工作台正在退出')
-            if self._state['stage'] in ('picking', 'importing'):
+            if self._state['stage'] in ('picking', 'checking', 'review', 'importing'):
                 if background:
                     return _copy(self._state)
                 raise ValueError('已有本地外观导入正在进行')
-            stage = 'picking' if paths is None else 'importing'
+            stage = 'picking' if paths is None else 'checking' if preview else 'importing'
             message = '请选择要导入的模组文件' if paths is None else '正在准备导入'
             job = self._state = _state(stage, uuid4().hex, message)
             if background:
-                self._thread = Thread(target=self._run, args=(job, paths, False, importer),
+                self._thread = Thread(target=self._run, args=(job, paths, False, importer, preview),
                                       name='local-skin-import')
                 self._thread.start()
                 return _copy(job)
         return self._run(job, paths, True, importer)
 
-    def _run(self, job, paths, synchronous, importer=None):
+    def confirm(self, job_id, accepted):
+        with self._lock:
+            job = self._state
+            if self._stopping.is_set() or job['stage'] != 'review' or job['jobId'] != job_id:
+                raise ValueError('文件清单已失效，请重新选择')
+            paths = self._pending_paths
+            self._pending_paths = None
+            if not accepted:
+                job.update(stage='done', cancelled=True, message='已取消导入')
+            else:
+                job.update(stage='importing', message='正在准备导入')
+                self._thread = Thread(target=self._run, args=(job, paths, False),
+                                      kwargs={'expected': paths}, name='local-skin-import')
+                self._thread.start()
+            return _copy(job)
+
+    def _run(self, job, paths, synchronous, importer=None, preview=False, expected=None):
         def update(**fields):
             with self._lock:
                 job.update(fields)
@@ -96,13 +137,30 @@ class ImportJobs:
                 raise _ImportStopped()
             in_commit = in_commit or committing
 
-        rows, errors, files = [], [], []
+        rows, errors, files = [], list(job['errors']), []
         try:
             check_cancelled()
             if paths is None:
                 paths = _paths(self._pick())
             if not paths:
                 return update(stage='done', cancelled=True, message='已取消文件选择')
+            if preview:
+                update(stage='checking', message='正在检查压缩包目录', total=len(paths))
+                checks = []
+                valid_paths = {}
+                for path in paths:
+                    check_cancelled()
+                    check, stamp = _preview(path)
+                    checks.append(check)
+                    if not check['error']:
+                        valid_paths[path] = stamp
+                with self._lock:
+                    if self._stopping.is_set():
+                        raise _ImportStopped()
+                    self._pending_paths = valid_paths or None
+                    job.update(stage='review' if valid_paths else 'error', preview=checks,
+                               errors=[f"{item['filename']}：{item['error']}" for item in checks if item['error']])
+                    return _copy(job)
             total = len(paths)
             for index, path in enumerate(paths):
                 in_commit = False
@@ -119,6 +177,8 @@ class ImportJobs:
                 start = len(rows)
                 message = ''
                 try:
+                    if expected is not None and _stamp(path) != expected[path]:
+                        raise ValueError('文件在预览后发生变化，请重新选择')
                     imported = list((importer or self._import)(
                         path, progress=report, check_cancelled=check_cancelled))
                 except Exception as error:

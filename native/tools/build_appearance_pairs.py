@@ -156,7 +156,7 @@ def expected_contracts():
     text = (ROOT / 'chapter_nine_playback.h').read_text(encoding='utf-8')
     records = []
     for line in text.splitlines():
-        match = re.match(r'\s*\{"(\d{5}_[^"]+)",(?:NULL|"[^"]+"),\{([^}]+)\}\}', line)
+        match = re.match(r'\s*\{"(\d{5}_[^"]+)",(?:NULL|"[^"]+"),\{([^}]+)\},CH_\w+,[01]\}', line)
         if match:
             records.extend((int(match[1][:5]), app, 'chapter9', 'Chapter IX actor and phase contract')
                            for app in re.findall(r'"([^"]+)"', match[2]))

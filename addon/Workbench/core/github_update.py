@@ -1,5 +1,6 @@
 """Install only complete, integrity-checked releases from the configured GitHub repository."""
 import ast, hashlib, io, json, os, pathlib, re, shutil, subprocess, tempfile, urllib.error, urllib.request, zipfile
+from mos_data import BLOOD_VISIBILITY_FILE
 from urllib.parse import urlparse
 from file_lock import FileLock
 
@@ -9,11 +10,14 @@ ASSET='FaustRandomIdentity-WarpHook.zip'
 CATALOG='Assets/runtime/all_sinners_pools.json'
 MAX_ZIP=200*1024*1024
 MAX_TOTAL=512*1024*1024
-PROTECTED={'随机设置.json','自定义人格池.json','演出编排.json','native_pools.bin','停止随机运行.flag','workbench_rules.bin','workbench_forms.bin','Assets/runtime/all_sinners_pools.json','auto_forms.bin','auto_internal_forms.jsonl','auto_form_annotations.json','auto_registry.json','identity_catalog.json','Workbench/data/portrait_source.local.json','Workbench/portrait_source.local.json'}
+PROTECTED={'random_settings.json','custom_pools.json','director.json','native_pools.bin','stop_random.flag','workbench_rules.bin','workbench_forms.bin','Assets/runtime/all_sinners_pools.json','auto_forms.bin','auto_internal_forms.jsonl','auto_form_annotations.json','auto_registry.json','identity_catalog.json','Workbench/data/portrait_source.local.json','Workbench/portrait_source.local.json'}
+PROTECTED.update({'workbench_playback.bin', 'multi_rulesets.json', 'rulesets-v45.json'})
 PROTECTED.update({'Workbench/weekly_scan_status.json','Workbench/weekly_scan.lock','Workbench/auto_translation_cache.json','Workbench/chapter_art/chapters.discovered.json','Workbench/chapter_art/discovered-assets.json'})
-PROTECTED.add('workbench-instance.json')
-PROTECTED.update({'规则集状态.json','stage_director.json','特效启用状态.json','fx-active.bin'})
-PROTECTED_PREFIXES=('animation-times-', '方案/', '规则集/', '特效方案/', 'plugin-backups/', 'backup/', 'backups/', 'workbench/user_portraits/', 'workbench/local_portraits/')
+PROTECTED.update({'workbench-instance.json','Workbench/appearance_names.json','Workbench/appearance_chapters.json',BLOOD_VISIBILITY_FILE})
+PROTECTED.add('Workbench/portrait_source_paths.local.json')
+PROTECTED.add('Assets/Roland/BRoland.bundle')
+PROTECTED.update({'ruleset_state.json','stage_director.json','fx_active.json','fx-active.bin'})
+PROTECTED_PREFIXES=('animation-times-', 'schemes/', 'rulesets/', 'fx-schemes/', 'plugin-backups/', 'backup/', 'backups/', 'workbench/user_portraits/', 'workbench/imported_portraits/', 'workbench/local_portraits/', 'workbench/user_chapter_art/', 'assets/importedskins/', 'assets/importedvoices/', 'assets/carrabases/')
 
 class UpdateError(ValueError):pass
 
@@ -54,6 +58,7 @@ def _safe_path(name):
 
 def _protected(name):
  low=name.casefold()
+ if low.split('/',1)[0] in ('imported-appearance','appearance-cache'):return True
  return (low in {x.casefold() for x in PROTECTED} or low.startswith(PROTECTED_PREFIXES) or low.endswith(('.log','.bak','.flag','.lock','.tmp')) or pathlib.PurePosixPath(low).name.startswith(('native_runtime','auto_registry','pool_update_status','warmup_status','workbench-save')))
 
 def merge_catalog(local_bytes,release_bytes):
@@ -75,6 +80,8 @@ def merge_catalog(local_bytes,release_bytes):
   for key,e in after.items():
    entry=dict(e)
    if key in before:
+    if key.startswith('story_WBImp_'):
+     entry.update(before[key])
     for field in ('weight','enabled'):
      if field in before[key]:entry[field]=before[key][field]
    rows.append(entry)

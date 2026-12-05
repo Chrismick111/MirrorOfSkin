@@ -32,7 +32,7 @@ REPORT_NAME = 'discovered_units.json'
 LOCK_NAME = 'scan.lock'
 # 缓存是「包没变就不用重开」的捷径，但这假设解析逻辑本身没变。改了正则或
 # 扫描方式就把它 +1，旧缓存自动作废，否则新认出的名字永远不会出现。
-SCAN_VERSION = 6
+SCAN_VERSION = 7
 # 单个 bundle 上限：正常包几百 KB，超过这个量级基本是坏包或解压炸弹。
 MAX_BUNDLE_BYTES = 512 * 1024 * 1024
 MAX_OBJECTS = 200000
@@ -48,14 +48,7 @@ def cache_root(game_dir, override=None):
     root they are reading.
     """
     import resource_catalog
-    if override:
-        chosen = pathlib.Path(override)
-        return chosen if chosen.is_dir() else None
-    env = os.environ.get(resource_catalog.ENV_RESOURCE)
-    if env:
-        chosen = pathlib.Path(env)
-        return chosen if chosen.is_dir() else None
-    return resource_catalog.find_resource_root(game_dir)
+    return resource_catalog.resolve_roots(game_dir=game_dir, resource_root=override)['resource_root']
 
 
 def steam_libraries():
@@ -118,8 +111,37 @@ def find_game_dir():
 GROUP_NAMES = ('SD_Enemy', 'SD_Personality', 'SD_Abnormality', 'SD_EGO', 'SD_DeadScene')
 
 
-def catalog_groups(game_dir):
-    """prefab basename -> Addressables group, read straight out of catalog.bin.
+def _catalog_paths(game_dir):
+    import catalog_index
+    return catalog_index.catalog_paths(game_dir)
+
+
+def _targeted_bundles(game_dir, root):
+    """Only the bundles that can hold an SD appearance prefab.
+
+    The catalog maps every prefab's internal path to the bundle that stores it,
+    so a pass touches the 326 bundles that carry appearances instead of every
+    cached bundle. Anything unexpected returns None and the caller keeps the
+    complete walk.
+    """
+    if game_dir is None:
+        return None
+    try:
+        import catalog_index
+        import resource_catalog
+        index_dir = resource_catalog.resolve_roots(game_dir=game_dir)['index_dir']
+        paths = catalog_index.bundle_paths_for(
+            game_dir, [root], index_dir, catalog_index.RELEVANT_PATTERNS,
+            prefix=catalog_index.PREFAB_PREFIX)
+    except Exception:
+        return None
+    if not paths or len(paths) < 10:
+        return None
+    return paths
+
+
+def _read_catalog_groups(path):
+    """Yield prefab basenames and Addressables groups from one binary catalog.
 
     The catalog is a string table. Every address record is
     '<ascii name>.prefab' followed by two uint32 words:
@@ -130,17 +152,11 @@ def catalog_groups(game_dir):
     that same length word); the anchor we match against is that offset, which
     equals (position of G in the blob) + len(G).
 
-    Verified against every pool entry: 663/663 exact, zero mismatches. That is
-    why this is used instead of guessing from directory, id family or bundle --
-    all three of those were measured and are ambiguous.
     """
-    if game_dir is None:
-        return {}
-    path = pathlib.Path(game_dir) / 'LimbusCompany_Data/StreamingAssets/aa/catalog.bin'
     try:
         blob = path.read_bytes()
     except OSError:
-        return {}
+        return
 
     anchors = {}
     for name in GROUP_NAMES:
@@ -148,7 +164,6 @@ def catalog_groups(game_dir):
         if at >= 0:
             anchors[at + len(name)] = name
 
-    records = {}
     suffix = b'.prefab'
     pos = 0
     while True:
@@ -178,21 +193,60 @@ def catalog_groups(game_dir):
                 if self_off == len(raw) and blob[end + 4:end + 4 + len(raw)] == raw:
                     group = candidate
                     break
-        if group and name not in records:
-            records[name] = group
+        if group:
+            yield name, group
+
+
+def catalog_groups(game_dir):
+    """Use installed and downloaded catalogs, preserving ambiguous names."""
+    records = {}
+    for path in _catalog_paths(game_dir):
+        for name, group in _read_catalog_groups(path):
+            if records.setdefault(name, group) != group:
+                records[name] = None
     return records
 
 
+def catalog_pending(catalog_map, pool):
+    """Prefab names the catalog knows and the pool does not.
+
+    Limited to names a discovery import could actually accept: an appearance
+    family we model, and either a known Addressables group or an ambiguous one
+    (which the heuristic classifier may still resolve). Everything else stays out
+    so a permanent catalog resident cannot keep the bundle pass alive forever.
+    """
+    return sorted(
+        name for name, group in catalog_map.items()
+        if name not in pool and APPEARANCE.match(name) and (group in GROUP_NAMES or group is None)
+    )
+
+
 def catalog_hash(game_dir):
-    """catalog.hash changes on every content update. It is the one cheap signal
-    that says 'the game shipped new prefabs' without opening a single bundle."""
-    if game_dir is None:
+    """Detect catalog updates without reopening Unity bundles."""
+    paths = _catalog_paths(game_dir)
+    if not paths:
         return None
-    path = pathlib.Path(game_dir) / 'LimbusCompany_Data/StreamingAssets/aa/catalog.hash'
-    try:
-        return path.read_text(encoding='utf-8-sig').strip()
-    except OSError:
-        return None
+
+    def read_hash(path):
+        try:
+            return path.with_suffix('.hash').read_text(encoding='utf-8-sig').strip()
+        except (OSError, ValueError):
+            return None
+
+    installed_hash = read_hash(paths[0])
+    if len(paths) == 1:
+        return installed_hash
+    fingerprints = [installed_hash or '']
+    for path in paths[1:]:
+        value = read_hash(path)
+        if not value:
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            value = f'{stat.st_size}:{stat.st_mtime_ns}'
+        fingerprints.append(f'{path.name}:{value}')
+    return hashlib.sha256('\n'.join(fingerprints).encode('utf-8')).hexdigest()
 
 
 def bundle_paths(root):
@@ -428,7 +482,12 @@ def main(argv=None):
     ap.add_argument('--no-write', action='store_true', help='report only, do not save state')
     ap.add_argument('--weekly', action='store_true', help='weekly discovery enrichment')
     ap.add_argument('--cache', default=None, help='Addressables cache root (default: derive it)')
+    ap.add_argument('--owner-pid', type=int, help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    if args.owner_pid and os.name == 'nt':
+        from host_lifetime import contain_descendants, exit_with_owner
+        contain_descendants()
+        exit_with_owner(args.owner_pid)
 
     try:
         from resource_tools import unity
@@ -475,14 +534,35 @@ def main(argv=None):
             print('另一个扫描正在进行，稍后再试。', file=sys.stderr)
             return 4
 
+    def release_lock():
+        if lock_handle is None:
+            return
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock_handle.seek(0)
+                msvcrt.locking(lock_handle.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        try:
+            lock_handle.close()
+        except OSError:
+            pass
+
     run = os.environ.get('FAUST_SCAN_RUN', '')
     if args.weekly:
         try:
             run = json.loads((addon/'Workbench/weekly_scan_status.json').read_text(encoding='utf-8')).get('started')
         except (ValueError, OSError):
             run = None
+    def portrait_count():
+        try:
+            raw = (addon/'Workbench/local_portraits/local_portraits.json').read_text(encoding='utf-8-sig')
+            return len(json.loads(raw))
+        except (OSError, ValueError):
+            return 0
     last_phase, last_time = None, 0
-    def progress(phase, done=0, total=0):
+    def progress(phase, done=0, total=0, message='', **extra):
         nonlocal last_phase, last_time
         if args.no_write:
             return
@@ -491,8 +571,13 @@ def main(argv=None):
             return
         last_phase, last_time = phase, now
         try:
+            payload = dict(run=run, phase=phase, done=done, total=total,
+                           added=portrait_count())
+            if message: payload['message'] = message
+            for key in ('added', 'revision'):
+                if key in extra: payload[key] = extra[key]
             atomic_write(addon/'Workbench/scan_progress.json',
-                         json.dumps(dict(run=run, phase=phase, done=done, total=total)))
+                         json.dumps(payload, ensure_ascii=False))
         except OSError:
             # A busy status file may drop a single frame of progress.
             pass
@@ -528,8 +613,59 @@ def main(argv=None):
         if hash_before and hash_now != hash_before:
             print('catalog changed since the last scan: %s -> %s' % (hash_before, hash_now))
         print('catalog.hash: %s' % hash_now)
-    bundles = bundle_paths(root)
-    print('bundles: %d' % len(bundles))
+    # Catalog-first discovery. The Addressables catalog lists every prefab and its
+    # group without opening a single bundle, so "did the game add a prefab the pool
+    # has never seen" is answerable from one file read. When the answer is no, the
+    # bundle pass would only rediscover what is already known and is skipped; one
+    # new name still takes the full pass, because motions and attack contracts can
+    # only come from bundle contents.
+    if catalog_map and not args.full:
+        pending = catalog_pending(catalog_map, pool)
+        if not pending:
+            print('catalog lists no new prefab; skipping the bundle pass')
+            progress('finish', 0, 0, '目录无新增外观，跳过资源包扫描')
+            if not args.no_write:
+                report = {
+                    'generated': time.strftime('%Y-%m-%dT%H:%M:%S'),
+                    'catalog_hash': hash_now,
+                    'catalog_previous': hash_before,
+                    'catalog_changed': bool(hash_now and hash_before and hash_now != hash_before),
+                    'catalog_short_circuit': True,
+                    'game_dir': str(game) if game else None,
+                    'bundles_total': 0,
+                    'bundles_rescanned': 0,
+                    'bundle_errors': {},
+                    'pool_entries': len(pool),
+                    'known_prefabs_seen': len(catalog_map),
+                    'new_prefabs': 0,
+                    'unmatched_count': 0,
+                    'new_by_confidence': {},
+                    'units': {},
+                }
+                atomic_write(addon / 'Workbench' / REPORT_NAME,
+                             json.dumps(report, ensure_ascii=False, indent=1))
+                # Record the catalog so the next run only reports a real change.
+                # Per-bundle entries are kept: nothing about them went stale.
+                merged = dict(state)
+                merged['__version__'] = SCAN_VERSION
+                merged['__known_aliases__'] = known_aliases
+                merged['__catalog__'] = hash_now
+                try:
+                    atomic_write(state_path, state_text(merged))
+                except OSError as exc:
+                    print('state write skipped: %s' % exc)
+                try:
+                    (addon / 'Workbench/scan_last_error.txt').unlink()
+                except OSError:
+                    pass
+            release_lock()
+            return 0
+    bundles = _targeted_bundles(game, root)
+    if bundles is None:
+        bundles = bundle_paths(root)
+        print('bundles: %d (full walk)' % len(bundles))
+    else:
+        print('bundles: %d (catalog)' % len(bundles))
     started = time.time()
     seen = {}
     changed = 0
@@ -578,22 +714,27 @@ def main(argv=None):
                 print('  checkpoint skipped: %s' % exc)
 
     progress("bundles", len(bundles), len(bundles))
-    progress("units")
     name_dir, by_combo, by_family = build_group_lookup(pool, seen)
+    units_total = sum(len(info.get('entries') or {}) for info in seen.values()) or 1
+    progress("units", 0, units_total)
     # 名字没被 APPEARANCE 认出来的 prefab 不参与发现，但留下计数，免得无声漏报。
     unmatched = unmatched_total
 
     discovered = {}
     known_hits = 0
+    built = 0
     for key, info in seen.items():
         for name, payload in (info.get('entries') or {}).items():
+            built += 1
+            if built % 100 == 0: progress('units', built, units_total)
             if name in pool:
                 known_hits += 1
                 continue
             directory = payload['path'].rsplit('/', 1)[0]
-            real = catalog_map.get(name)
-            if real:
-                group, confidence, evidence = real, 'catalog', 'catalog.bin'
+            if name in catalog_map:
+                group = catalog_map[name]
+                confidence = 'catalog' if group else 'unknown'
+                evidence = 'Addressables catalog' if group else 'conflicting Addressables groups'
             else:
                 group, confidence, evidence = predict_group(name, directory, by_combo, by_family)
             # Only a group we can stand behind becomes a copyable asset_key; a
@@ -610,6 +751,7 @@ def main(argv=None):
                 'bundle': key,
             }
 
+    progress('units', units_total, units_total)
     by_confidence = {}
     for name, payload in discovered.items():
         by_confidence.setdefault(payload['group_confidence'], []).append(name)
@@ -749,10 +891,11 @@ def main(argv=None):
                 report['attack_import_errors'] = attack_errors
             import auto_artwork
             progress('chapters')
-            with FileLock(addon/'Workbench/image_resources.lock'):
+            with FileLock(addon/'Workbench/image_resources.lock',timeout=1800):
                 report['artwork'] = auto_artwork.extract(
                     addon, root, UnityPy, game=game, index=seen, progress=progress,
-                    portraits=args.weekly, images=not (addon/'Workbench/images_disabled.flag').exists())
+                    portraits=not (addon/'Workbench/images_disabled.flag').exists(),
+                    images=not (addon/'Workbench/images_disabled.flag').exists())
             progress('finish')
             seen['__catalog__'] = hash_now
             seen['__version__'] = SCAN_VERSION
@@ -780,16 +923,7 @@ def main(argv=None):
             print('wrote %s' % out.name)
         else:
             print('缓存为空，未写入报告，稍后重试。')
-    if lock_handle is not None:
-        try:
-            if os.name == 'nt':
-                import msvcrt
-                lock_handle.seek(0)
-                msvcrt.locking(lock_handle.fileno(), msvcrt.LK_UNLCK, 1)
-        except OSError:
-            pass
-        try: lock_handle.close()
-        except OSError: pass
+    release_lock()
     return 7 if failed else (0 if complete else 3)
 
 

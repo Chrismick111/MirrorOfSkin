@@ -303,8 +303,9 @@ def _catalog_by_identity(pools):
     return catalog
 
 
-def _resolve_rows(items, base, catalog, include_zero=False):
+def _resolve_rows(items, base, catalog, aliases, include_zero=False):
     import math
+    rows = []
     for item in items or []:
         if not isinstance(item, dict):
             continue
@@ -314,16 +315,18 @@ def _resolve_rows(items, base, catalog, include_zero=False):
             continue
         if not math.isfinite(weight) or weight < 0 or weight > 1000000:
             continue
-        if weight <= 0 and not include_zero:
-            continue
         kind = item.get('entry_kind', 'appearance')
         if kind != 'appearance':
             continue
-        identity = str(item.get('identity_id', ''))
+        rows.append(dict(identity_id=str(item.get('identity_id', '')), weight=weight))
+    for item in _chapter_nine.canonical_entries(rows, aliases):
+        identity, weight = item['identity_id'], item['weight']
+        if weight <= 0 and not include_zero:
+            continue
         source = catalog.get(identity)
         if not source:
             continue
-        yield dict(source, weight=weight, entry_kind=kind, group_id='', base_identity=base)
+        yield dict(source, weight=weight, entry_kind='appearance', group_id='', base_identity=base)
 
 
 def _pool_row_key(sinner, row):
@@ -393,6 +396,7 @@ def _pool_workbench_module(name):
 
 
 _pool_evidence = _pool_workbench_module('prepare_view')
+_chapter_nine = _pool_workbench_module('chapter_nine')
 
 def prepare_native_pools():
     lock = getattr(prepare_native_pools, 'lock', None)
@@ -402,7 +406,7 @@ def prepare_native_pools():
         prepare_native_pools.lock = lock
     with lock:
         if not getattr(prepare_native_pools, 'story_ready', False):
-            _pool_workbench_module('chapter_nine').migrate(DATA_ROOT, prepare_native_pools.stage_files)
+            prepare_native_pools.stage_files.ensure_runtime(DATA_ROOT)
             _pool_workbench_module('story_defaults').restore(ROOT)
             try:
                 _pool_workbench_module('voice_binding').reconcile_locked(DATA_ROOT, _pool_workbench_module('bank_evidence'))
@@ -420,6 +424,7 @@ def _prepare_native_pools_unlocked():
     import math
     pools = json.loads((DATA_ROOT / 'Assets/runtime/all_sinners_pools.json').read_text(encoding='utf-8-sig'))
     catalog = _catalog_by_identity(pools)
+    aliases = _chapter_nine.phase_aliases(_chapter_nine.families(DATA_ROOT))
     custom = load_user_json('custom_pools.json', DEFAULT_CUSTOM_POOLS)
     state = ruleset_state()
     settings = load_user_json('random_settings.json', DEFAULT_SETTINGS)
@@ -433,7 +438,7 @@ def _prepare_native_pools_unlocked():
 
     def add_profile(sinner, profile, base=''):
         if isinstance(profile, dict):
-            for row in _resolve_rows(profile.get('entries', []), base, catalog, include_zero=True):
+            for row in _resolve_rows(profile.get('entries', []), base, catalog, aliases, include_zero=True):
                 add(sinner, row)
 
     def default_entries(sinner):
@@ -468,7 +473,7 @@ def _prepare_native_pools_unlocked():
     if global_rule:
         if isinstance(global_rule.get('entries'), list):
             for sinner in range(101, 113):
-                for row in _resolve_rows(global_rule['entries'], '', catalog, include_zero=True):
+                for row in _resolve_rows(global_rule['entries'], '', catalog, aliases, include_zero=True):
                     add(str(sinner), row)
         else:
             for target, profile in global_rule.get('pools', {}).items():
@@ -531,7 +536,7 @@ def _prepare_native_pools_unlocked():
         if not source:
             continue
         resolved = False
-        for row in _resolve_rows(entries, base, catalog):
+        for row in _resolve_rows(entries, base, catalog, aliases):
             row['sinner'] = sinner
             row_key = _pool_row_key(sinner, row)
             active_rows.setdefault(row_key, row)
@@ -558,7 +563,7 @@ def _prepare_native_pools_unlocked():
             warn('规则集 %s 对罪人=%s 解析出 0 条且没有默认候选；该单位的原生池将为空' % (source, key))
             continue
         warn('规则集 %s 对罪人=%s 解析出 0 条；已回退到 %s 个默认候选' % (source, key, len(fallback)))
-        for row in _resolve_rows(fallback, base, catalog):
+        for row in _resolve_rows(fallback, base, catalog, aliases):
             row['sinner'] = sinner
             row_key = _pool_row_key(sinner, row)
             active_rows.setdefault(row_key, row)
@@ -977,6 +982,26 @@ def _release_workbench():
                 pass
 
 
+def _workbench_window_closed(window):
+    global _WORKBENCH_WINDOW
+    with _PANEL_LOCK:
+        if _WORKBENCH_WINDOW is window:
+            _WORKBENCH_WINDOW = None
+            _release_workbench()
+
+
+def _bind_workbench_window(window):
+    previous = getattr(window, '_mos_on_closed', None)
+    if previous is not None:
+        window.events.closed -= previous
+
+    def closed():
+        _workbench_window_closed(window)
+
+    window.events.closed += closed
+    window._mos_on_closed = closed
+
+
 def _sync_panel():
     with _PANEL_LOCK:
         if STOP.is_set() or not _WORKBENCH_URL:
@@ -1029,10 +1054,8 @@ def _workbench_game_changed(pid):
     global _GAME_STATE
     epoch, previous = _GAME_STATE
     _GAME_STATE = (epoch + int(bool(previous)), pid)
-    if previous:
-        _WEEKLY_STOP.set()
-    if pid and _WEEKLY_STOP.is_set():
-        _start_weekly()
+    if _weekly is not None:
+        _weekly.wake_for_game(pid)
     _auto_open_panel_for_game(pid)
     if not pid and getattr(MANAGER, '_sinners_autopanel_pid', None) is not None:
         MANAGER._sinners_autopanel_pid = None
@@ -1100,38 +1123,51 @@ def _start_workbench_server(game_pid):
 
     The service must live in a separate interpreter: the frozen launcher is
     CPython 3.14 while UnityPy only exists as a cp39 extension inside the
-    mod-loader venv. Anything unexpected here falls back to the PowerShell
-    wrapper, so a moved runtime cannot take the panel away.
+    mod-loader venv.
     """
     python = _venv_python()
     if not python:
-        warn('未找到工作台 Python，回退到 PowerShell 包装器')
-        return _start_workbench_server_wrapper(game_pid)
+        warn('未找到工作台 Python')
+        return None
 
     # Reuse a server an earlier launch left running, but never one built from a
     # different plugin version.
     running = _published_server()
     if running:
         url, ping = running
-        if ping.get('version') == _local_version():
-            _panel_request(url, 'instance-attach', host_pid=os.getpid(), game_pid=game_pid)
-            return url
-        _panel_request(url, 'instance-shutdown', host_pid=0)
-        deadline = time.monotonic() + 3
-        while time.monotonic() < deadline and _published_server():
-            STOP.wait(.15)
+        if ping.get('version') == _local_version() and ping.get('processLifecycle') == 1:
+            if _panel_request(url, 'instance-attach', host_pid=os.getpid(), game_pid=game_pid).get('attached'):
+                return url
+        else:
+            _panel_request(url, 'instance-shutdown', host_pid=0)
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            if STOP.wait(.15):
+                return None
+            if not _published_server():
+                break
+        else:
+            warn('上一个工作台尚在收尾，请稍后打开')
+            return None
 
     args = [python, str(ROOT / 'Workbench' / 'workbench.py'), '--addon', str(ROOT),
             '--no-browser', '--host-pid', str(os.getpid())]
     if game_pid:
         args.extend(['--game-pid', str(game_pid)])
+    from python_process_manager import PythonProcessManager
+    processes = getattr(MANAGER, '_mos_workbench_processes', None)
+    if processes is None:
+        processes = MANAGER._mos_workbench_processes = PythonProcessManager(DATA_ROOT)
+    child = None
+    ready = False
     try:
         deadline = time.monotonic() + 60
         with tempfile.TemporaryFile() as output:
-            child = subprocess.Popen(args, cwd=str(ROOT), stdout=output, stderr=subprocess.STDOUT,
-                                     env=dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT),
-                                              PYTHONIOENCODING='utf-8', PYTHONUTF8='1'),
-                                     creationflags=subprocess.CREATE_NO_WINDOW)
+            child = processes.spawn(args, role='LONG_RUNNING_SERVICE', task_id='workbench',
+                                    cwd=str(ROOT), stdout=output, stderr=subprocess.STDOUT,
+                                    env=dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT),
+                                             PYTHONIOENCODING='utf-8', PYTHONUTF8='1'),
+                                    creationflags=subprocess.CREATE_NO_WINDOW)
             url = None
             while time.monotonic() < deadline:
                 if STOP.is_set() or _GAME_STATE[0] != _PANEL_EPOCH or child.poll() is not None:
@@ -1140,15 +1176,34 @@ def _start_workbench_server(game_pid):
                 if published and published[1].get('pid') == child.pid:
                     url = published[0]
                     break
+                if published and published[1].get('processLifecycle') == 1:
+                    # Another launcher won the server lock during concurrent start.
+                    if _panel_request(published[0], 'instance-attach', host_pid=os.getpid(),
+                                      game_pid=game_pid).get('attached'):
+                        return published[0]
                 STOP.wait(.15)
             output.seek(0)
             message = output.read().decode('utf8', 'replace')
         if url:
+            processes.healthy(child)
+            def reap():
+                child.wait()
+                processes.release(child)
+            threading.Thread(target=reap, name='MOS-WorkbenchExit', daemon=True).start()
+            ready = True
             return url
         if not STOP.is_set():
             warn('工作台服务启动未返回地址：' + message[:300])
     except (OSError, subprocess.TimeoutExpired):
         warn('工作台服务启动失败：' + traceback.format_exc())
+    finally:
+        if child is not None and not ready:
+            try:
+                if child.poll() is None:
+                    processes.cancel(child, reason='工作台启动未完成')
+                child.wait(timeout=5)
+            finally:
+                processes.release(child)
     return None
 
 
@@ -1194,6 +1249,7 @@ def _open_window_in_launcher(url):
     for window in list(getattr(webview, 'windows', []) or []):
         try:
             if getattr(window, 'title', '') == '镜像幻化':
+                _bind_workbench_window(window)
                 _WORKBENCH_WINDOW = window
                 window.show()
                 _reload_workbench_window(window)
@@ -1210,16 +1266,7 @@ def _open_window_in_launcher(url):
         if window is None:
             return False
         _WORKBENCH_WINDOW = window
-        try:
-            def _closing(window=window):
-                try:
-                    window.hide()
-                except Exception:
-                    pass
-                return False
-            window.events.closing += _closing
-        except Exception:
-            pass
+        _bind_workbench_window(window)
         log('工作台窗口已由启动器进程创建')
         return True
     except Exception:
@@ -1258,9 +1305,13 @@ def _workbench_window_bounds():
 def _fallback_open_workbench():
     """Last resort when pywebview cannot host the panel."""
     try:
-        webbrowser.open(_WORKBENCH_URL)
+        browser = _panel_request(_WORKBENCH_URL, 'instance-browser-open', host_pid=os.getpid())
+        ticket = browser.get('ticket')
+        if not ticket or not webbrowser.open(_WORKBENCH_URL + '#mos-window=' + ticket):
+            _release_workbench()
     except Exception:
-        warn('工作台无法显示：' + str(_WORKBENCH_URL))
+        _release_workbench()
+        warn('工作台浏览器窗口无法打开')
 
 
 def open_workbench(*unused, from_menu=False):
@@ -1284,6 +1335,8 @@ def open_workbench(*unused, from_menu=False):
         if not _WORKBENCH_URL or STOP.is_set():
             return
         if _open_window_in_launcher(_WORKBENCH_URL):
+            _panel_request(_WORKBENCH_URL, 'instance-attach', host_pid=os.getpid(),
+                           game_pid=game_pid, native_window=True)
             return
         _fallback_open_workbench()
 

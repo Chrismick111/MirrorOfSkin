@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 4,
   "cosmetic_ui": {
     "enabled": false,
     "skill_name": true,
@@ -7,5 +7,6 @@
     "portrait": true,
     "buff": true,
     "blood_off": false
-  }
+  },
+  "voice_takeover_enabled": true
 }

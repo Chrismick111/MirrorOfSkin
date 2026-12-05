@@ -34,6 +34,9 @@ typedef struct {
   void *appearance;
   DWORD at;
   char key[192];
+  void *battle,*action;
+  unsigned generation,appearanceRevision;
+  int shown;
 } SrVoiceCue;
 
 typedef struct {

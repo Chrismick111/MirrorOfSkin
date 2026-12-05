@@ -33,12 +33,9 @@ def automatic_groups(root):
   key='ch9_'+row['identity']
   group=dict(id=key,enabled=True,hold=row.get('hold',False),stages=row['stages'])
   groups.append(group)
-  alternate={'10314':['story_1355_Index_Disciple_NormalAppearance','story_1355_Index_DiscipleAppearance'],
-             '10215':['story_1354_RingFinger_DiscipleAppearance','story_1336_RingFinger_Disciple_CastoffAppearance'],
-             '11015':['story_1353_Pinky_DiscipleAppearance']}.get(row['identity'])
+  alternate=row.get('alternate_stages')
   if alternate:
-   stages=[dict(stage,identity_id=identity) for stage,identity in zip(group['stages'],alternate)]
-   groups.append(dict(group,id=key+'_alt',stages=stages))
+   groups.append(dict(group,id=key+'_alt',stages=alternate))
  pair_path = root / 'Workbench/data/appearance_pairs.json'
  if pair_path.exists():
   groups.extend(_paired_form_groups(json.loads(pair_path.read_bytes())))

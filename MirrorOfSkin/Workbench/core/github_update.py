@@ -11,6 +11,7 @@ CATALOG='Assets/runtime/all_sinners_pools.json'
 MAX_ZIP=200*1024*1024
 MAX_TOTAL=512*1024*1024
 PROTECTED={'random_settings.json','custom_pools.json','director.json','native_pools.bin','stop_random.flag','workbench_rules.bin','workbench_forms.bin','Assets/runtime/all_sinners_pools.json','auto_forms.bin','auto_internal_forms.jsonl','auto_form_annotations.json','auto_registry.json','identity_catalog.json','Workbench/data/portrait_source.local.json','Workbench/portrait_source.local.json'}
+PROTECTED.update({'workbench_playback.bin', 'multi_rulesets.json', 'rulesets-v45.json'})
 PROTECTED.update({'Workbench/weekly_scan_status.json','Workbench/weekly_scan.lock','Workbench/auto_translation_cache.json','Workbench/chapter_art/chapters.discovered.json','Workbench/chapter_art/discovered-assets.json'})
 PROTECTED.update({'workbench-instance.json','Workbench/appearance_names.json','Workbench/appearance_chapters.json',BLOOD_VISIBILITY_FILE})
 PROTECTED.add('Workbench/portrait_source_paths.local.json')

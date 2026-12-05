@@ -15,8 +15,11 @@ enum {
  SR_UI_BUFF = 1u << 4,
  /* 全局禁用血迹：独立于外观覆盖总开关，优先于每个外观的血迹白名单。 */
  SR_UI_BLOOD_OFF = 1u << 5,
+ SR_UI_VOICE_CONFIGURED = 1u << 12,
+ SR_UI_VOICE_ENABLED = 1u << 13,
  SR_UI_ALL = SR_UI_MASTER | SR_UI_SKILL_NAME | SR_UI_SKILL_ICON |
-             SR_UI_PORTRAIT | SR_UI_BUFF | SR_UI_BLOOD_OFF
+             SR_UI_PORTRAIT | SR_UI_BUFF | SR_UI_BLOOD_OFF | SR_UI_VOICE_CONFIGURED |
+             SR_UI_VOICE_ENABLED
 };
 typedef struct {uint32_t magic,version,flags;} SrUiSettingsHeader;
 
@@ -25,6 +28,9 @@ static int sr_ui_loaded;
 
 static int sr_ui_on(uint32_t bit){
  return sr_ui_loaded&&(sr_ui_flags&bit)!=0;
+}
+static int voice_takeover_enabled(void){
+ return !sr_ui_on(SR_UI_VOICE_CONFIGURED)||sr_ui_on(SR_UI_VOICE_ENABLED);
 }
 
 static void sr_ui_settings_apply(uint32_t flags,const char *source){

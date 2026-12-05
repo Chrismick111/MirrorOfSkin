@@ -134,7 +134,7 @@ static void wav_caption_fixture(Unit *unit,Skin *skin,TestView *view){
  assert(centerShown==shown+1&&stockBubbles==stock&&lastLength==3.5f&&lastCustom==1);
  allowCenter=0;dialogSuccess=0;
  print_bubble_hook(10109,&key,3.5f,1,NULL);
- assert(stockBubbles==++stock);
+ assert(stockBubbles==stock);
  allowCenter=1;dialogSuccess=1;
  Unit *second=&g_units[1];*second=*unit;
  TestView otherView=*view;otherView.appearance=NULL;second->view=&otherView;
@@ -151,7 +151,7 @@ static void wav_caption_fixture(Unit *unit,Skin *skin,TestView *view){
  assert(stockBubbles==++stock);
  key=test_string("battle_stage_10109_1");
  print_bubble_hook(10109,&key,3.5f,1,NULL);
- assert(stockBubbles==++stock);
+ assert(stockBubbles==stock);
  /* A late stock caption for a registered event is part of the earlier
     successful replacement. A different variant remains a separate cue. */
  const char exact[]="battle_s2_10109_1_1";
@@ -282,7 +282,7 @@ int main(void){
  voice_index_hook(&event,10101,1,&key,&out,NULL);assert(lastId==10101);
  int nativeBubbleBefore=stockBubbles;
  TestString sourceLine=test_string("battle_select_10101_1");
- print_bubble_hook(10101,&sourceLine,2.0f,0,NULL);assert(stockBubbles==nativeBubbleBefore+1&&lastBubbleId==10101);
+ print_bubble_hook(10101,&sourceLine,2.0f,0,NULL);assert(stockBubbles==nativeBubbleBefore);
  strcpy(imported.layout,"UnknownLayout");
  voice_index_hook(&event,10101,1,&key,&out,NULL);assert(lastId==10101);
  VoiceLibrary lib={.captionsRead=1};
@@ -328,18 +328,18 @@ int main(void){
  print_bubble_hook(10109,&selection,3.5f,1,NULL);
  allowCenter=1;dialogSuccess=1;priorShown=centerShown;
  private_playing_caption(e);
- assert(stockBubbles==beforeStock+1&&centerShown==priorShown);
+ assert(stockBubbles==beforeStock&&centerShown==priorShown);
  registeringVoice=NULL;
  /* Another view with the same source identity retains its own bubble. */
  *second=*u;second->view=&secondView;secondView.appearance=NULL;
  voiceView=second;
  print_bubble_hook(10109,&selection,3.5f,1,NULL);
- assert(stockBubbles==beforeStock+2&&centerShown==priorShown);
+ assert(stockBubbles==beforeStock+1&&centerShown==priorShown);
  voiceView=NULL;memset(second,0,sizeof(*second));
- /* Blank caption data keeps the stock bubble even when audio has taken over. */
+ /* A blank caption leaves the owned line silent while takeover is active. */
  cap->text[0]=0;e->muted=1;registeringVoice=e;
  print_bubble_hook(10109,&selection,3.5f,1,NULL);
- assert(stockBubbles==beforeStock+3&&centerShown==priorShown);
+ assert(stockBubbles==beforeStock+1&&centerShown==priorShown);
  registeringVoice=NULL;
  VoiceBinding other=binding;other.owner=10102;
  assert(!private_caption(&other,cap->key)&&!private_caption(&binding,"battle_kill_10109_1"));
@@ -351,5 +351,55 @@ int main(void){
  sr_voice_cancel_view(&view);assert(!roots&&!g_voicePendingCount);
  assert(sr_voice_request(&view,8378,"OnDie_View"));sr_voice_clear();assert(!roots);
  char tiny[3];assert(!sr_voice_single(8378,"OnDie_View",tiny,sizeof(tiny)));
+
+ /* The timeline registration identifies a wearer even if two deployed views
+    share one personality ID. A late registration cannot create a loose cue. */
+ strcpy(u->baseName,"10115_YiSang_Index_FatherAppearance");
+ strcpy(skin->look,"1347_Index_fatherAppearance");
+ skin->chapterActor=sr_chapter_actor(u->baseName,skin->look);
+ assert(skin->chapterActor&&voice_skin_owner(skin)==1347);
+ view.appearance=&app;u->stageRevision=2;u->playbackGeneration=7;
+ u->playback=(PlaybackContext){.unit=&view,.receiver=&app,.visible=&app,.chapterAction=ChapterActionAttack,
+  .parentId=10115,.childId=1347,.generation=7,.appearanceRevision=2,.detail=7,.part=0,.status=PlaybackPlaying};
+ strcpy(u->playback.donor,skin->look);
+ TestString chapterKey=test_string("9SV-BAT17-BR1-1-03");
+ const SrChapterCue *chapterCue=chapter_find_cue(&u->playback,"9SV-BAT17-BR1-1-03");
+ assert(chapterCue);
+ *second=*u;second->view=&secondView;secondView.appearance=NULL;
+ voiceSegment=(VoiceSegment){u,skin,42,chapterCue,7};
+ unsigned beforeCue=u->voiceCueNext;
+ voice_add_hook(42,1347,7,0.75f,1,3.5f,&chapterKey,0,NULL,0,1,NULL);
+ assert(u->voiceCueNext==beforeCue+1&&second->voiceCueNext==beforeCue);
+ priorShown=centerShown;beforeStock=stockBubbles;languageMissing=0;
+ print_bubble_hook(10115,&chapterKey,3.5f,1,NULL);
+ print_bubble_hook(1347,&chapterKey,3.5f,1,NULL);
+ assert(centerShown==priorShown+1&&stockBubbles==beforeStock&&lastTextOwner==1347);
+ TestString otherLine=test_string("an_unrelated_native_line");
+ print_bubble_hook(10115,&otherLine,3.5f,1,NULL);
+ assert(stockBubbles==++beforeStock);
+ multiHasView=1;multiRequestView=second;
+ print_bubble_hook(10115,&chapterKey,3.5f,1,NULL);
+ assert(stockBubbles==++beforeStock);
+ multiHasView=0;multiRequestView=NULL;
+ second->used=0;
+ TestString wrongCoin=test_string("9SV-BAT17-BR1-1-01");
+ print_bubble_hook(10115,&wrongCoin,3.5f,1,NULL);
+ assert(stockBubbles==beforeStock&&centerShown==priorShown+1);
+ /* A rejected timeline registration has a wearer but no accepted authored cue. */
+ voiceSegment=(VoiceSegment){u,skin,43};
+ print_bubble_hook(1347,&wrongCoin,3.5f,1,NULL);
+ assert(stockBubbles==beforeStock&&centerShown==priorShown+1);
+ print_bubble_hook(1347,&otherLine,3.5f,1,NULL);
+ assert(stockBubbles==++beforeStock);
+ voiceSegment=(VoiceSegment){u,skin,42,chapterCue,7};
+ second->used=1;
+ ++u->playbackGeneration;
+ voice_add_hook(42,1347,7,0.75f,1,3.5f,&chapterKey,0,NULL,0,1,NULL);
+ print_bubble_hook(10115,&chapterKey,3.5f,1,NULL);
+ assert(u->voiceCueNext==beforeCue+1&&centerShown==priorShown+1&&stockBubbles==beforeStock);
+ voiceSegment=(VoiceSegment){u,skin,42};
+ voice_add_hook(42,1347,7,0.75f,1,3.5f,&chapterKey,0,NULL,0,1,NULL);
+ assert(u->voiceCueNext==beforeCue+1);
+ puts("PASS same-personality views, exact timeline subtitle ownership, duplicate and stale rejection");
  puts("Voice routing tests passed");return 0;
 }

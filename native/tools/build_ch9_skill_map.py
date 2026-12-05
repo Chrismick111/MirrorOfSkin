@@ -84,6 +84,22 @@ def main():
                     by_id.append((pid,look,src[0],d))
                     evidence.append(dict(identity=identity,player_skill=pid,player_name=name(skill),player_detail=src[0],
                                          enemy_appearance=look,enemy_detail=d,enemy_skills=[i for i,_ in candidates]))
+    # The mirror encounter uses a separate serialized Timeline with matching
+    # camera templates and timings for Ren's authored S7, including its final cut.
+    story = '1318_Pinky_DiscipleAppearance'
+    mirror = '1353_Pinky_DiscipleAppearance'
+    if (1101503,story,9,13) in by_id and mirror in shots:
+        matches = [next((slot for slot in shots[look]['motion_slots']
+                         if slot['detail']==13 and slot['index']==0), None)
+                   for look in (story,mirror)]
+        def camera(slot):
+            return [(c['track'],c['start'],c['duration'],c['speed'],c['template'])
+                    for c in slot['camera_clips']]
+        if all(matches) and camera(matches[0]) and camera(matches[0])==camera(matches[1]):
+            by_id.append((1101503,mirror,9,13))
+            evidence.append(dict(identity=11015,player_skill=1101503,player_detail=9,
+                                 enemy_appearance=mirror,enemy_detail=13,enemy_skills=[131807],
+                                 evidence='verified mirror encounter S7 camera and clip timings'))
     by_id=sorted(set(by_id))
     # If different player skills share a motion, missing or conflicting results
     # prohibit inferring the target from that motion alone.

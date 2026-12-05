@@ -42,6 +42,7 @@ static const Ch9SkillMapping ch9BySkill[]={
  {1091606,"1314_Thumb_FatherAppearance",12,10},
  {1091607,"1314_Thumb_FatherAppearance",13,13},
  {1101503,"1318_Pinky_DiscipleAppearance",9,13},
+ {1101503,"1353_Pinky_DiscipleAppearance",9,13},
  {1111501,"1327_MiddleFinger_fatherAppearance",7,7},
  {1111501,"1327_MiddleFinger_father_Phase4Appearance",7,7},
  {1111503,"1327_MiddleFinger_fatherAppearance",9,9},

@@ -1,5 +1,6 @@
 import hashlib, json, pathlib
 from file_lock import FileLock
+from chapter_nine import families, phase_aliases
 import group_entries
 
 SINNER_NAMES = ['李箱', '浮士德', '堂吉诃德', '良秀', '默尔索', '鸿璐', '希斯克利夫', '以实玛利', '罗佳', '辛克莱', '奥提斯', '格里高尔']
@@ -37,6 +38,20 @@ def save_state(root, data):
     _write(pathlib.Path(root) / STATE, data)
 
 
+def save_activation(root, state_data, settings_data):
+    """The two files consumed by the existing rule activation and publisher."""
+    root = pathlib.Path(root)
+    save_state(root, state_data)
+    _write(root / 'random_settings.json', settings_data)
+
+
+def enabled_characters(state_data):
+    flags = {str(i): state_data['global'] for i in range(101, 113)}
+    flags.update({str(key): True for key, value in state_data['active'].items()
+                  if str(key).isdigit() and value != 'none'})
+    return flags
+
+
 def settings(root):
     return _read(pathlib.Path(root) / 'random_settings.json', {'enabled': True, 'characters': {}})
 
@@ -51,10 +66,11 @@ def pools(root):
 
 def catalog(root, pool_data=None):
     result = {}
+    aliases = phase_aliases(families(root))
     for pool in (pools(root) if pool_data is None else pool_data).values():
         for entry in pool.get('entries', []):
             identity = str(entry.get('identity_id', ''))
-            if identity:
+            if identity and identity not in aliases:
                 result.setdefault(identity, entry)
     return result
 
@@ -297,7 +313,7 @@ def save_entries(root, rule, entries, expected_revision, known, validate, lock=N
     return revision(root, rule)
 
 
-def fill_default(root, rule, pool_data=None):
+def fill_default(root, rule, pool_data=None, lock=None):
     root = pathlib.Path(root)
     if not rule:
         raise ValueError('未选择规则集')
@@ -308,14 +324,14 @@ def fill_default(root, rule, pool_data=None):
         entries = _all_default_entries(pool_data)
         if not entries:
             raise ValueError('没有可填入的默认外观候选；请先更新资源。')
-        with FileLock(root / 'workbench-save.lock'):
+        with (lock or FileLock(root / 'workbench-save.lock')):
             _write(global_file(root), {'schema': 1, 'scope': 'global', 'name': '所有角色', 'entries': entries, 'locked': True})
         return entries
     entries = _default_entries(pool_data.get(sinner, {}), sinner)
     if not entries:
         raise ValueError('该角色没有可填入的默认外观候选；请先更新资源。')
     if kind == 'sinner':
-        with FileLock(root / 'workbench-save.lock'):
+        with (lock or FileLock(root / 'workbench-save.lock')):
             data = custom(root)
             data.setdefault('characters', {})[sinner] = {'enabled': True, 'entries': entries}
             _write(root / CUSTOM, data)
@@ -326,22 +342,22 @@ def fill_default(root, rule, pool_data=None):
         if not data:
             raise ValueError('单人格规则集不存在')
         data['entries'] = entries
-        with FileLock(root / 'workbench-save.lock'):
+        with (lock or FileLock(root / 'workbench-save.lock')):
             _write(path, data)
         return entries
     raise ValueError('未知规则集类型')
 
 
-def clear(root, rule):
+def clear(root, rule, lock=None):
     root = pathlib.Path(root)
     if not rule:
         raise ValueError('未选择规则集')
     kind, sinner, identity = rule.get('kind'), str(rule.get('sinner') or ''), rule.get('identity')
     if kind == 'global':
-        with FileLock(root / 'workbench-save.lock'):
+        with (lock or FileLock(root / 'workbench-save.lock')):
             _write(global_file(root), {'schema': 1, 'scope': 'global', 'name': '所有角色', 'entries': [], 'locked': False})
     elif kind == 'sinner':
-        with FileLock(root / 'workbench-save.lock'):
+        with (lock or FileLock(root / 'workbench-save.lock')):
             data = custom(root)
             profile = (data.get('characters') or {}).get(sinner)
             if not isinstance(profile, dict):
@@ -354,14 +370,14 @@ def clear(root, rule):
         data = _read(path, None)
         if data:
             data['entries'] = []
-            with FileLock(root / 'workbench-save.lock'):
+            with (lock or FileLock(root / 'workbench-save.lock')):
                 _write(path, data)
     else:
         raise ValueError('未知规则集类型')
     return []
 
 
-def activate(root, rule):
+def activate(root, rule, lock=None):
     root = pathlib.Path(root)
     if not rule:
         raise ValueError('未选择规则集')
@@ -386,13 +402,12 @@ def activate(root, rule):
     else:
         raise ValueError('未知规则集类型')
     st['selected'] = {'id': rule['id'], 'kind': kind, 'sinner': sinner, 'identity': identity}
-    with FileLock(root / 'workbench-save.lock'):
-        save_state(root, st)
-        _write(root / 'random_settings.json', cfg)
+    with (lock or FileLock(root / 'workbench-save.lock')):
+        save_activation(root, st, cfg)
     return st
 
 
-def select(root, rule):
+def select(root, rule, lock=None):
     root = pathlib.Path(root)
     if not rule:
         raise ValueError('未选择规则集')
@@ -406,12 +421,12 @@ def select(root, rule):
         'sinner': rule.get('sinner'),
         'identity': rule.get('identity'),
     }
-    with FileLock(root / 'workbench-save.lock'):
+    with (lock or FileLock(root / 'workbench-save.lock')):
         save_state(root, st)
     return st
 
 
-def create_identity(root, sinner, identity, known):
+def create_identity(root, sinner, identity, known, lock=None):
     root = pathlib.Path(root)
     identity = str(identity)
     sinner = str(sinner)
@@ -431,11 +446,11 @@ def create_identity(root, sinner, identity, known):
         'schema': 1, 'scope': 'identity', 'sinner': int(sinner), 'identity': identity,
         'name': str(entry.get('name') or identity), 'entries': entries,
     }
-    with FileLock(root / 'workbench-save.lock'):
+    with (lock or FileLock(root / 'workbench-save.lock')):
         _write(identity_file(root, identity), data)
     return data
 
-def only(root, rule):
+def only(root, rule, lock=None):
     root = pathlib.Path(root)
     if not rule:
         raise ValueError('未选择规则集')
@@ -450,12 +465,11 @@ def only(root, rule):
     cfg = settings(root)
     cfg['enabled'] = True
     cfg['characters'] = {str(i): str(i) == sinner for i in range(101, 113)}
-    with FileLock(root / 'workbench-save.lock'):
-        save_state(root, st)
-        _write(root / 'random_settings.json', cfg)
+    with (lock or FileLock(root / 'workbench-save.lock')):
+        save_activation(root, st, cfg)
     return st
 
-def deactivate(root, rule):
+def deactivate(root, rule, lock=None):
     root = pathlib.Path(root)
     if not rule:
         raise ValueError('未选择规则集')
@@ -476,19 +490,12 @@ def deactivate(root, rule):
         if selected.get('id') == rule.get('id'):
             st['selected'] = None
     cfg = settings(root)
-    cfg['characters'] = {str(i): False for i in range(101, 113)}
-    for key, value in st['active'].items():
-        if str(value) != 'none' and str(key).isdigit():
-            cfg['characters'][str(key)] = True
-    if st['global']:
-        for i in range(101, 113):
-            cfg['characters'][str(i)] = True
-    with FileLock(root / 'workbench-save.lock'):
-        save_state(root, st)
-        _write(root / 'random_settings.json', cfg)
+    cfg['characters'] = enabled_characters(st)
+    with (lock or FileLock(root / 'workbench-save.lock')):
+        save_activation(root, st, cfg)
     return st
 
-def delete(root, rule):
+def delete(root, rule, lock=None):
     root = pathlib.Path(root)
     if not rule or rule.get('kind') != 'identity':
         raise ValueError('只能删除单人格规则集')
@@ -498,7 +505,7 @@ def delete(root, rule):
     if not data or data.get('scope') != 'identity' or str(data.get('identity')) != identity:
         raise ValueError('规则集不存在或已损坏')
     sinner = str(data.get('sinner', ''))
-    with FileLock(root / 'workbench-save.lock'):
+    with (lock or FileLock(root / 'workbench-save.lock')):
         path.unlink(missing_ok=True)
         st = state(root)
         if st['active'].get(sinner) == 'identity:' + identity:

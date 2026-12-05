@@ -1,7 +1,13 @@
 """Track each launcher and its optional game by kernel process handles."""
 import ctypes
 import os
+import secrets
 import threading
+import time
+
+
+BROWSER_HEARTBEAT_SECONDS = 180
+BROWSER_CLOSE_GRACE_SECONDS = 5
 
 
 class Process:
@@ -33,6 +39,7 @@ class Lifetime:
     def __init__(self):
         self.lock = threading.Lock()
         self.hosts = {}
+        self.browsers = {}
         self.standalone = False
         self.closing = False
         self.closed = threading.Event()
@@ -67,6 +74,7 @@ class Lifetime:
                 raise
 
     def _remove(self, pid):
+        self.browsers.pop(pid, None)
         for process in self.hosts.pop(pid, ()):
             if process:
                 process.close()
@@ -74,6 +82,30 @@ class Lifetime:
     def release(self, pid):
         with self.lock:
             self._remove(pid)
+
+    def browser_open(self, pid):
+        with self.lock:
+            if self.closing or pid not in self.hosts:
+                raise ValueError('工作台会话已关闭')
+            ticket = secrets.token_urlsafe(24)
+            self.browsers.setdefault(pid, {})[ticket] = time.monotonic() + BROWSER_HEARTBEAT_SECONDS
+            return ticket
+
+    def browser_clear(self, pid):
+        with self.lock:
+            self.browsers.pop(pid, None)
+
+    def browser_heartbeat(self, ticket, closing):
+        if not isinstance(ticket, str):
+            raise ValueError('无效的工作台会话')
+        with self.lock:
+            now = time.monotonic()
+            for tabs in self.browsers.values():
+                if tabs.get(ticket, 0) > now and not self.closing:
+                    ttl = BROWSER_CLOSE_GRACE_SECONDS if closing else BROWSER_HEARTBEAT_SECONDS
+                    tabs[ticket] = now + ttl
+                    return
+        raise ValueError('工作台浏览器会话已关闭')
 
     def begin_shutdown(self):
         with self.lock:
@@ -83,6 +115,11 @@ class Lifetime:
         with self.lock:
             for pid, processes in list(self.hosts.items()):
                 if any(proc and proc.exited() for proc in processes):
+                    self._remove(pid)
+            now = time.monotonic()
+            for pid, tabs in list(self.browsers.items()):
+                self.browsers[pid] = {ticket: deadline for ticket, deadline in tabs.items() if deadline > now}
+                if not self.browsers[pid]:
                     self._remove(pid)
             if self.standalone or self.hosts:
                 return False
@@ -95,7 +132,8 @@ class Lifetime:
                 if self.unowned():
                     server.shutdown()
                     return
-        threading.Thread(target=run, daemon=True).start()
+        self.watcher = threading.Thread(target=run, name='MOS-WorkbenchLifetime', daemon=True)
+        self.watcher.start()
 
     def close(self):
         with self.lock:
@@ -103,6 +141,8 @@ class Lifetime:
             self.closing = True
             for pid in list(self.hosts):
                 self._remove(pid)
+        if hasattr(self, 'watcher') and self.watcher is not threading.current_thread():
+            self.watcher.join()
 
 def contain_descendants():
     """Close this helper's entire process tree when Windows releases its last handle.

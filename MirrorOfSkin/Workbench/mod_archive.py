@@ -130,6 +130,25 @@ def _archive_stream(archive, tmp):
                 proc.kill()
 
 
+def zip_members(archive):
+    """Inspect the ZIP directory using the same path rules as local import."""
+    with ZipFile(archive) as container:
+        files = {}
+        for entry in container.infolist():
+            original = entry.orig_filename
+            path = PurePosixPath(original.replace('\\', '/'))
+            if (not path.parts or path.is_absolute() or '..' in path.parts
+                    or ':' in original or '\x00' in original):
+                raise ValueError('压缩包包含无效路径')
+            if entry.is_dir():
+                continue
+            key = path.as_posix().casefold()
+            if key in files:
+                raise ValueError('压缩包包含重复文件：' + path.as_posix())
+            files[key] = path.as_posix()
+        return tuple(files.values())
+
+
 @contextmanager
 def normalized(archive):
     archive = Path(archive).resolve()
@@ -178,6 +197,7 @@ def normalized(archive):
     if not header.startswith((b'7z\xbc\xaf\x27\x1c', b'Rar!\x1a\x07')):
         # A stored Carra2 can expose an inner ZIP trailer in an outer 7z/RAR.
         if is_zipfile(archive):
+            zip_members(archive)
             yield archive
             return
         raise ValueError('无法识别压缩格式，请选择完整的 ZIP、7z 或 RAR 文件。')

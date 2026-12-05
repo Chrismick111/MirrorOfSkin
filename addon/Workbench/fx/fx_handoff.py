@@ -8,6 +8,12 @@ def _mos_data():
 
 mos_data=_mos_data()
 
+def _process_manager(data):
+    path=pathlib.Path(__file__).resolve().parents[1]/'core'/'python_process_manager.py'
+    spec=importlib.util.spec_from_file_location('_fx_python_process_manager',path)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    return module.PythonProcessManager(data)
+
 def launcher_python(root):
     base=pathlib.Path(root).parent.parent/'resources/mod_loader/_internal/venv'
     for relative in ('Bins/python.exe','Scripts/python.exe'):
@@ -19,9 +25,9 @@ def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
     addon=pathlib.Path(root);data=mos_data.data_dir();active=mos_data.path(addon,'fx-active.bin')
     try:active.unlink(missing_ok=True)
     except OSError as exc:raise RuntimeError('无法清除旧特效快照，停止加载原生插件') from exc
-    runner=addon/'Workbench/fx_prepare_runner.py'
+    runner=addon/'Workbench/fx/fx_prepare_runner.py'
     try:
-        state_file=mos_data.path(addon,'特效启用状态.json')
+        state_file=mos_data.path(addon,'fx_active.json')
         if not state_file.is_file():log('特效方案未启用');return False
         state=json.loads(state_file.read_text(encoding='utf-8-sig'))
         if not isinstance(state,dict) or type(state.get('enabled')) is not bool or not isinstance(state.get('name'),str):raise ValueError('特效启用状态无效')
@@ -29,7 +35,8 @@ def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
         if cancelled and cancelled():raise RuntimeError('特效准备已取消')
         exe=pathlib.Path(python_exe) if python_exe else launcher_python(addon)
         log('正在读取游戏资源并准备特效方案，首次建立索引可能需要几分钟')
-        process=subprocess.Popen([str(exe),'-B',str(runner),str(data),str(game_dir)],cwd=str(addon),
+        manager=_process_manager(data)
+        process=manager.spawn([str(exe),'-B',str(runner),str(data),str(game_dir)],cwd=str(addon),task_id='prepare-effect-snapshot',
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',errors='replace',
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
         deadline=time.monotonic()+timeout
@@ -41,7 +48,10 @@ def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
                 try:stdout,stderr=process.communicate(timeout=min(.25,left));break
                 except subprocess.TimeoutExpired:continue
         except BaseException:
-            process.kill();process.communicate();raise
+            manager.cancel(process,reason='effect preparation interrupted or timed out')
+            process.communicate();raise
+        finally:
+            manager.release(process)
         if cancelled and cancelled():raise RuntimeError('特效准备已取消')
         if process.returncode==0 and active.is_file():
             log('特效方案快照已准备');return True
@@ -50,3 +60,4 @@ def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
         try:active.unlink(missing_ok=True)
         except OSError as cleanup:raise RuntimeError('无法清除特效快照，停止加载原生插件') from cleanup
         log('特效未启用：'+str(exc));return False
+

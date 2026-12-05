@@ -25,6 +25,7 @@
 static uintptr_t ui_root(void *o);
 static void ui_unroot(uintptr_t h);
 #include "voice_runtime.h"
+#include "lotus_voice_policy.h"
 #include "appearance_voice_catalog.h"
 #define SR_WORKBENCH_FORMS_WINDOWS
 static void bootlog(const char *line);
@@ -109,7 +110,7 @@ static HINSTANCE g_self;
 static void **api;
 static Config *g_cfg;
 static HANDLE configSection;
-static void *g_game,*g_core,*g_corlib,*g_addr,*g_ui,*g_json;
+static void *g_game,*g_core,*g_corlib,*g_addr,*g_ui,*g_json,*g_animation;
 static volatile LONG g_quitting;
 
 static PoolRow g_rows[SR_ROW_MAX];
@@ -122,6 +123,14 @@ static void *t_appearance; /* System.Type of SD.CharacterAppearance */
 /* methods */
 static void *m_init,*m_changeMotion,*m_parryOnly,*m_skillStart,*m_startDuel,*m_getMotion,*m_setAnimSpeed;
 static void *m_getViewer,*m_changeAppearance,*m_viewDestroy,*m_cancelDelay,*m_resetTimeline;
+static void *m_viewStageStart,*orig_viewStageStart;
+static void *m_animatorPlayHash,*orig_animatorPlayHash,*m_animatorHash,*m_animatorHasState;
+static void *m_matthiasOutline,*orig_matthiasOutline;
+static void *m_matthiasAnimatorState,*m_matthiasAnimatorUpdate,*m_matthiasRankRound,*orig_matthiasRankRound;
+static void *m_matthiasStageInstance,*m_matthiasStageModel;
+static void *m_matthiasUnsealEnd,*orig_matthiasUnsealEnd;
+static void *m_matthiasViewerEnd,*orig_matthiasViewerEnd;
+static void *m_wireEffectActive,*orig_wireEffectActive;
 static void *m_die,*m_revive,*orig_revive;
 static void *m_playMultiVoice,*m_printBubble,*orig_printBubble,*c_voiceGenerator;
 static void *m_checkVoiceIndex,*orig_checkVoiceIndex,*orig_multiVoice,*m_addMultiVoice,*orig_addMultiVoice;
@@ -280,7 +289,7 @@ static void *call_obj(void *method,void *obj,void **args,int *ok){
 
 /* ---------------- pools ---------------- */
 static int pool_read(HANDLE f,PoolRow *rows,uint32_t *count){
- static unsigned char bytes[16+SR_ROW_MAX*412];DWORD size=GetFileSize(f,NULL),got=0;
+ static unsigned char bytes[16+SR_ROW_MAX*476];DWORD size=GetFileSize(f,NULL),got=0;
  if(size<16||size>sizeof(bytes)||!ReadFile(f,bytes,size,&got,NULL)||got!=size)return 0;
  uint32_t h[4];memcpy(h,bytes,16);
  if(h[0]==SR_POOL_V5_MAGIC)return sr_pool_v5_parse(rows,SR_ROW_MAX,count,bytes,size);
@@ -311,6 +320,23 @@ static int random_double(double *out){
 #include "imported_skin.h"
 #include "segment_latch.h"
 typedef struct BodyVisibility BodyVisibility;
+typedef struct { void *clip,*sample; uintptr_t root; int rank; void *sprite; } MatthiasPoseClip;
+typedef struct {
+  void *animator;
+  unsigned generation;
+  int rank,state,requestedFrame,advancedFrame;
+  int requested,entered,visible,completed,idlePending;
+} MatthiasLiveHit;
+typedef struct {
+  void *action,*viewer,*app;
+  int from,resolved,lastUnconfirmed,tailAdvanced;
+  unsigned tailGeneration;
+  unsigned cueSeen,cueInFlight,phasePending;
+  unsigned tailCueAttempted,tailCuePlayed;
+  DWORD began;
+} MatthiasUnseal;
+enum { SR_WIRE_EFFECTS = 16 };
+typedef struct {void *effect,*state,*fire;uint8_t triedBind;} WireEffect;
 typedef struct {
   const ImportedConfig *imported;
   const ImportedConfig *bundledPolicy;
@@ -320,7 +346,14 @@ typedef struct {
   void *weaponAction,*weaponViewer;
   unsigned char weaponGroups[SR_VARIETY_COINS],weaponParts[SR_VARIETY_COINS];
   int internalStage,internalFailed,chapterApplied,chapterDefault;
-  DWORD chapterRetry;
+  DWORD chapterRetry,matthiasRestoreAfter,matthiasHitAt;
+  DWORD matthiasSpineRetry;
+  int matthiasSpineApplied,matthiasIdleRenderStage;
+  unsigned matthiasPoseGeneration,matthiasPaintReport;
+  MatthiasPoseClip matthiasPose[2];
+  MatthiasLiveHit matthiasLiveHit;
+  void *matthiasRankController;
+  void *matthiasMotionDetail;
   int motionCounts[SR_MOTION_CACHE];
   uint32_t ordinaryClips[SR_MOTION_CACHE];
   BodyVisibility *bodyVisibility;
@@ -331,6 +364,9 @@ typedef struct {
   void *storyTarget;
   const SrChapterActor *chapterActor;
   signed char chapterRole[SR_MOTION_CACHE];
+  WireEffect wireEffects[SR_WIRE_EFFECTS];
+  unsigned wireEffectCount;
+  int wireEffectsScanned;
   short clashCount[SR_MOTION_CACHE];
   /* The clone owns these lists for the lifetime of the cached skin. */
   void *clashSparse[SR_MOTION_CACHE];
@@ -348,10 +384,34 @@ static const char *skin_timing_key(Skin *skin){
 #define SR_MOTION_QUEUE 16
 typedef struct {
  void *source,*callback,*method,*action,*viewer;
- uintptr_t sourceRoot,callbackRoot;
+ uintptr_t sourceRoot,callbackRoot,actionRoot,viewerRoot;
  int row,coin,detail,index,tier,last,endReturned,chapterSkill,importedSkill,importedCoins;
+ unsigned captureGeneration;
+ int scoped;
  uint8_t a1,a3,a5;
 } PendingMotion;
+enum PlaybackStatus { PlaybackNone, PlaybackReady, PlaybackPlaying, PlaybackPaused,
+                      PlaybackCompleted, PlaybackCancelled, PlaybackFailed };
+enum ChapterActionType { ChapterActionNone, ChapterActionAttack, ChapterActionCounter,
+                        ChapterActionHit, ChapterActionGuard, ChapterActionEvade, ChapterActionClash };
+typedef struct {void *log;int index,origin,rerolled,real,skillLevel;} NativeCoinEvidence;
+typedef struct {
+ void *unit,*action,*viewer,*receiver,*visible,*director,*asset,*callback;
+ void *battle,*unitModel;
+ unsigned generation;
+ unsigned parentId,childId,appearanceRevision;
+ enum ChapterActionType chapterAction;
+ int skill,coin,coinCount,donorCount,stage,detail,part,advanced,stallReported,releaseSeen;
+ unsigned phaseRevision;
+ DWORD lastClockAt;
+ double lastClock;
+ enum PlaybackStatus status;
+ char donor[64];
+ char personality[64];
+ char ruleId[64];
+ const char *relationId,*relationType;
+ NativeCoinEvidence nativeCoin;
+} PlaybackContext;
 typedef struct {
   int used;
   void *view,*baseApp;
@@ -379,14 +439,21 @@ typedef struct {
   int preserveSpecial;
   unsigned deathVoiceAccepted;
   SrVoiceCue voiceCues[8];unsigned voiceCueNext;
+  void *lotusVoiceBattle,*lotusVoiceModel,*lotusVoiceApp,*lotusVoiceAction;
+  unsigned lotusVoiceSeen,lotusVoiceGeneration,lotusVoiceRevision;
+  enum LotusDialogueKind lotusVoicePending;
+  void *chapterDefenseAction,*chapterDefenseViewer;
   unsigned voiceBoss; /* owner of the committed appearance */
   int viewerActive,idleRestoreFrames,retainConsumed;
   unsigned warmCursor;
   PendingMotion motions[SR_MOTION_QUEUE];int motionCount;
   void *endedApp,*endedDirector;unsigned playbackGeneration,endedGeneration;
+  void *endedAsset;
+  PlaybackContext playback;
   void *observedViewer,*observedAction;uintptr_t observedViewerRoot;
   size_t observedCoinOffset;int observedCoinField;
-  void *attackDrawAction,*attackDrawViewer;int attackDrawValid,attackDrawIndex,attackDrawRow;
+  void *attackDrawAction,*attackDrawViewer;int attackDrawValid,attackDrawIndex,attackDrawRow,attackDrawWhole;
+  uint16_t attackDrawRows[SR_VARIETY_COINS]; /* 0 unseen; otherwise row + 2 */
   int wantedSourceCoin;
   void *deliveredAction,*deliveredApp;int deliveredCoin,deliveredValid;
   void *retainedAction,*retainedApp;
@@ -394,12 +461,24 @@ typedef struct {
   int sanity,sanityValid;
   int formHp,formMaxHp;
   char stageSource[64];
+  char stageRuleId[64];
   int stageGroup,stageChoice; /* group index + 1; zero means inactive */
   int stageShown,stageWanted; /* actually presented stage, director-owned row */
   uint32_t stageRevision;
   DWORD formHpAt,chapterAt;
-  int chapterSignal,chapterPhase;void *chapterModel;
-  void *chapterReplayAction;
+  int chapterSignal;void *chapterModel,*chapterBattleModel;
+  SrChapterPhaseLock chapterPhase;
+  int chapterWireStack,chapterWireStackValid;
+  SrChapterPhaseLock matthiasPhase;
+  MatthiasUnseal matthiasUnseal;
+  unsigned matthiasBattle;
+  unsigned matthiasOutlineBattle,matthiasOutlineShown;
+  unsigned matthiasOutlineRevision;
+  void *matthiasBattleModel,*matthiasUnitModel;
+  int matthiasAuxRow; /* private preloaded row plus one */
+  void *chapterReplayAction,*chapterReplayViewer,*chapterReplayApp;
+  unsigned chapterReplayRevision;
+  int chapterReplaySkill;
   unsigned char chapterReplayDetail[SR_VARIETY_COINS],chapterReplayPart[SR_VARIETY_COINS];
   unsigned alternateForms, alternateSeen;
   int evaded;
@@ -441,7 +520,7 @@ static void rebuild_candidates(Unit *u){
  for(uint32_t i=0;i<count;i++){
   int k=candidateOrderCount?candidateOrder[i]:(int)i;
   PoolRow *r=&g_rows[k];
-  if(r->sinner==u->sinner&&r->enabled&&r->weight>0&&base_rule_match(u,r)){specific=1;break;}
+  if(r->sinner==u->sinner&&(r->rule_id[0]||(r->enabled&&r->weight>0))&&base_rule_match(u,r)){specific=1;break;}
  }
  for(uint32_t i=0;i<count&&u->ncand<SR_CAND_MAX;i++){
   int k=candidateOrderCount?candidateOrder[i]:(int)i;
@@ -618,9 +697,51 @@ static int queue_pop(Unit **u,int *row){
  sinner, attack mode, clash mode, defense mode. Modes 0/1/2.
  Order uses the current pool's entry order. Hot reload resets draw cycles. */
 static uint32_t drawModes[12][3];
+static uint32_t wholeAttackMask;
+static void read_attack_playback(void){
+ wchar_t path[32768];sr_data_path(g_self,path,32768,L"workbench_playback.bin");
+ if(!path[0])return;
+ HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                         NULL,OPEN_EXISTING,0,NULL);
+ if(file==INVALID_HANDLE_VALUE){
+  DWORD error=GetLastError();
+  if(error==ERROR_FILE_NOT_FOUND||error==ERROR_PATH_NOT_FOUND)wholeAttackMask=0;
+  return;
+ }
+ uint32_t row[3];DWORD bytes;
+ int valid=GetFileSize(file,NULL)==sizeof(row)&&ReadFile(file,row,sizeof(row),&bytes,NULL)&&
+           bytes==sizeof(row)&&row[0]==0x50415253&&row[1]==1&&row[2]<=0xfff;
+ CloseHandle(file);
+ if(valid&&row[2]!=wholeAttackMask){
+  wholeAttackMask=row[2];
+  bootlog("workbench attack playback flags applied");
+ }
+}
+static int same_attack_draw(const Unit *u,void *action,void *viewer){
+ return action&&viewer&&u->attackDrawValid&&u->attackDrawAction==action&&u->attackDrawViewer==viewer;
+}
+static int reuse_attack_draw(const Unit *u,void *action,void *viewer,int coin){
+ return coin>=0&&same_attack_draw(u,action,viewer)&&
+        (u->attackDrawWhole||(coin<SR_VARIETY_COINS?u->attackDrawRows[coin]!=0:u->attackDrawIndex==coin));
+}
+static int attack_draw_row(const Unit *u,int coin){
+ return u->attackDrawWhole||coin>=SR_VARIETY_COINS?u->attackDrawRow:(int)u->attackDrawRows[coin]-2;
+}
+static void remember_attack_draw(Unit *u,void *action,void *viewer,int coin,int row){
+ if(!action||!viewer||coin<0)return;
+ if(!same_attack_draw(u,action,viewer)){
+  u->attackDrawWhole=u->sinner>=101&&u->sinner<=112&&
+                     (wholeAttackMask&(1u<<(u->sinner-101)))!=0;
+  memset(u->attackDrawRows,0,sizeof(u->attackDrawRows));
+ }
+ u->attackDrawValid=1;u->attackDrawAction=action;u->attackDrawViewer=viewer;
+ u->attackDrawIndex=coin;u->attackDrawRow=row;
+ if(coin<SR_VARIETY_COINS)u->attackDrawRows[coin]=(uint16_t)(row+2);
+}
 static void draw_rules_tick(void){
  static DWORD checked;static FILETIME stamp;DWORD now=GetTickCount();
  if((DWORD)(now-checked)<1000)return;checked=now;
+ read_attack_playback();
  wchar_t path[32768];sr_data_path(g_self,path,32768,L"workbench_rules.bin");if(!path[0])return;
  WIN32_FILE_ATTRIBUTE_DATA attr;
  if(!GetFileAttributesExW(path,GetFileExInfoStandard,&attr))return;
@@ -918,10 +1039,23 @@ static int normalize_source_name(const char *id,char *name){
  int len=(int)strlen(name);while(len>0&&name[len-1]==' ')name[--len]=0;
  return len>6;
 }
+static int chapter_animator_slot(const Skin *skin,int detail){
+ static const char *const states[]={"Base Layer.Evade","Base Layer.Guard"};
+ if(detail<2||detail>3||!m_animatorHash||!m_animatorHasState)return 0;
+ void *animator=rfield(skin->app,"_anim");if(!animator)return 0;
+ void *state=make_string(states[detail-2]);uintptr_t root=ui_root(state);
+ if(!root)return 0;
+ void *hashArgs[]={state};int hash=call_int(m_animatorHash,NULL,hashArgs);
+ ui_unroot(root);
+ int layer=0;void *stateArgs[]={&layer,&hash};
+ return hash&&hash!=-1&&call_bool(m_animatorHasState,animator,stateArgs)==1;
+}
 /* Attack-like duel slots do not have attack timing contracts. Query the native
    motion itself once at prewarm/switch, including timeline-less Spine defenses. */
 static void cache_clash_roles(Skin *skin){
  const ImportedConfig *policy=skin_local_policy(skin);
+ Unit *u=unit_for_app(skin->app);
+ int chapter=u&&!policy&&g_rows[skin->row].story&&sr_chapter_actor(u->baseName,skin->look)!=NULL;
  for(int d=0;d<SR_MOTION_CACHE;d++){
   if(policy&&!policy->roles[d]){skin->chapterRole[d]=-1;continue;}
   if(!policy&&d!=4&&!defenseMotions[d]&&!is_parry_detail(d)&&!(d>=20&&d<=22)&&d!=32&&d!=33&&!sr_clash_role(skin->look,d))continue;
@@ -941,6 +1075,7 @@ static void cache_clash_roles(Skin *skin){
     void *f=find_field_obj(motion,"isSpineAnim");
     if(f&&*(uint8_t *)((char*)motion+((size_t (*)(void*))api[API_FIELD_OFFSET])(f)))available=1;
     if(count==0&&policy&&policy->animator[d]&&rfield(skin->app,"_anim"))available=1;
+    if(count==0&&chapter&&chapter_animator_slot(skin,d))available=1;
    }
   }
   skin->chapterRole[d]=available?1:-1;
@@ -1009,17 +1144,26 @@ static void prepare_imported_body_bindings(Skin *skin){
  }
  char line[152];snprintf(line,sizeof(line),"导入身体绑定 外观=%.63s 已修复=%d",skin->look,repairs);bootlog(line);
 }
+static int play_authored_animator_state(Skin *skin,const char *name){
+ if(!name||!skin)return 0;
+ void *anim=rfield(skin->app,"_anim");if(!anim)return 0;
+ if(!importedAnimatorPlay){
+  const char *types[]={"System.String","System.Int32","System.Single"};
+  importedAnimatorPlay=pick_method(ui_class(anim),"Play",types,3);
+ }
+ if(!importedAnimatorPlay)return 0;
+ void *state=make_string(name);uintptr_t root=ui_root(state);
+ if(!root)return 0;
+ int layer=-1;float time=0.0f;void *args[]={state,&layer,&time};
+ int played=call_exc(importedAnimatorPlay,anim,args);
+ ui_unroot(root);
+ return played;
+}
 static void play_imported_defense_state(Skin *skin,int detail){
  static const char *names[]={"Evade","Guard","Damaged"};
  if(!importedAnimatorPlay||!skin||!skin->imported||detail<2||detail>4||
     !skin->imported->animator[detail]||skin->chapterRole[detail]<=0||skin->clashCount[detail])return;
- void *anim=rfield(skin->app,"_anim");if(!anim)return;
- void *state=make_string(names[detail-2]);uintptr_t root=ui_root(state);
- if(root){
-  int layer=-1;float time=0.0f;void *args[]={state,&layer,&time};
-  call_exc(importedAnimatorPlay,anim,args);
-  ui_unroot(root);
- }
+ play_authored_animator_state(skin,names[detail-2]);
 }
 /* Locally imported appearances own private timing metadata even when their
    pool row is intentionally not marked as native story content. */
@@ -1113,7 +1257,25 @@ static int director_playing(void *app){
 /* End evidence is scoped to the exact native playback generation/director. */
 static void playback_begin(void *app){
  Unit *u=unit_for_app(app);if(!u)return;
- ++u->playbackGeneration;u->endedApp=NULL;u->endedDirector=NULL;
+ if(u->playback.status>=PlaybackReady&&u->playback.status<=PlaybackPaused)
+  u->playback.status=PlaybackCancelled;
+ ++u->playbackGeneration;u->endedApp=NULL;u->endedDirector=NULL;u->endedAsset=NULL;
+}
+static int matthias_pose_current(Unit *u,Skin *skin){
+ return skin&&skin->matthiasPoseGeneration==u->playbackGeneration;
+}
+static void matthias_pose_discard(Skin *skin){
+ skin->matthiasHitAt=0;
+ skin->matthiasRestoreAfter=0;
+}
+static int matthias_live_hit_scope(Unit *u,Skin *skin){
+ const MatthiasLiveHit *hit=&skin->matthiasLiveHit;
+ return hit->animator&&hit->state&&hit->generation==u->playbackGeneration&&
+        sr_matthias_hit_phase_current(hit->rank,sr_matthias_rank(skin->look,skin->internalStage),
+                                      sr_chapter_phase_rank(&u->matthiasPhase));
+}
+static int matthias_live_hit_active(Unit *u,Skin *skin){
+ return skin->matthiasLiveHit.requested!=2&&matthias_live_hit_scope(u,skin);
 }
 static int presentation_busy(void *app){
   if(!app)return 0;
@@ -1217,10 +1379,15 @@ static int native_retreat_state(Unit *u){
  if(!reported){bootlog(result>=0?"原生撤退：状态读取器就绪":"原生撤退：状态读取器不可用");reported=1;}
  return result;
 }
+static void lotus_dialogue_queue(Unit *u,Skin *skin,enum LotusDialogueKind beat);
 static void update_native_retreat(Unit *u){
  int state=sr_retreat_next(u->retreated,native_retreat_state(u));if(state==u->retreated)return;
  u->retreated=state;
- if(state)u->retreatAt=GetTickCount();
+ if(state){
+  u->retreatAt=GetTickCount();
+  Skin *skin=skin_for_app(u,rfield(u->view,"_curAppearance"));
+  if(skin)lotus_dialogue_queue(u,skin,LotusDialogueRetreat);
+ }
  else {u->retreatAt=0;u->hiddenAppearance=NULL;u->idleRestoreFrames=0;}
  {char line[128];snprintf(line,sizeof(line),"原生撤退 罪人=%lu 激活=%d",(unsigned long)u->sinner,state);bootlog(line);}
 }
@@ -1254,6 +1421,12 @@ static void sync_visibility(Unit *u){
 static void mark_bad(Unit *u,int row);
 static void disable_failed_form(Unit *u,int row,int form);
 static void poll_paired_native(Unit *u);
+static void matthias_resume_idle(Unit *,Skin *,unsigned,const char *);
+static void chapter_matthias_boundary(Unit *,Skin *);
+static int chapter_matthias_transition_tracks(Skin *,int);
+static int mirror_lotus_sync(Unit *,Skin *);
+static void lotus_voice_changed(Unit *,void *);
+static int g_timelineEndDepth;
 static void *unit_switch(Unit *u,Skin *skin){
   if(!u||!u->view||!m_changeAppearance)return NULL;
   if(u->retreated&&enabled_now())return NULL;
@@ -1289,6 +1462,10 @@ static void *unit_switch(Unit *u,Skin *skin){
   if(!result&&!hadMask&&actual==u->baseApp)static_restore_renderers(u);
   sync_visibility(u);
   u->switching=0;
+  if(result){
+   lotus_voice_changed(u,actual);
+   if(skin)mirror_lotus_sync(u,skin);
+  }
   return result;
 }
 
@@ -1333,7 +1510,9 @@ static void retain_last_appearance(Unit *u){
   int idleDetail=donor_idle_detail(held->app);
   g_motionDepth++;
   playback_begin(held->app);
+  unsigned recovery=u->playbackGeneration;
   ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(held->app,idleDetail,0,0,0,NULL,0,m_changeMotion);
+  matthias_resume_idle(u,held,recovery,"retained-idle-restored");
   sync_donor_body(held);
   g_motionDepth--;
   u->retainConsumed=1;u->retainedAction=action;u->retainedApp=held->app;u->idleRestoreFrames=0;
@@ -1446,6 +1625,7 @@ static void retire_slot(void *go,void *handleBox,uintptr_t handleRoot){
 }
 static void release_unused_local_art(const char *look);
 static void retire_skin(Skin *s){
+  ui_unroot(s->matthiasPose[0].root);ui_unroot(s->matthiasPose[1].root);
   if(!s->used)return;
   if(s->app)release_owned_appearance_camera(s->app);
   if(s->go){
@@ -1481,6 +1661,7 @@ static Skin *replaceable_skin(Unit *u){
  for(int k=0;k<SR_SKIN_MAX;k++){
   Skin *s=&u->skins[k];
   if(!s->used||s->app==current||k==u->last||presentation_busy(s->app))continue;
+  if(u->matthiasAuxRow==s->row+1)continue;
   if((s->row==u->pending||s->row==u->wanted)&&s->form==desired_row_form(u,s->row))continue;
   if(g_cfg&&g_cfg->mode==1&&warm_cache_required(u,s->row,s->form))continue;
   int queued=0;for(int j=0;j<u->motionCount;j++)if(u->motions[j].source==s->app||u->motions[j].row==s->row)queued=1;
@@ -1862,12 +2043,14 @@ static int startup_row_valid(Unit *u,int row){
  return 0;
 }
 static void stage_commit_source(Unit *u,int row);
+static void matthias_warm_family(Unit *,int);
 static void startup_select(Unit *u){
  if(!u||!u->startupPending||u->dead||u->retreated||u->preserveSpecial||!enabled_now())return;
  if(u->viewerActive||u->wanted>=0||u->motionCount){u->startupPending=0;return;}
  if(!startup_row_valid(u,u->startupRow))u->startupRow=-1;
  if(u->startupRow<0){double r;if(!random_double(&r))return;u->startupRow=unit_draw(u,0,r);if(u->startupRow<0)return;}
  int row=u->startupRow,k=skin_index(u,row);
+ matthias_warm_family(u,row);
  if(k<0){
   queue_push(u,row);
   return;
@@ -1883,7 +2066,9 @@ static void startup_select(Unit *u){
    ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(u->skins[k].app,idleDetail,0,0,0,NULL,0,m_changeMotion);
    sync_donor_body(&u->skins[k]);g_motionDepth--;
   }
+  mirror_lotus_sync(u,&u->skins[k]);
   char line[160];snprintf(line,sizeof(line),"battle start appearance 战斗开始外观 sinner=%lu identity=%.64s",(unsigned long)u->sinner,g_rows[row].identity);bootlog(line);
+  lotus_dialogue_queue(u,&u->skins[k],LotusDialogueStart);
  }
 }
 static double timing_speed(Unit *u,Skin *skin,int detail,int mapped,int index,int sourceIndex,int last){
@@ -1934,7 +2119,13 @@ static const char *effective_stage_source(Unit *u,const PoolRow *row){
 static void stage_commit_source(Unit *u,int row){
  unsigned kind=0;const char *id=NULL;
  if(row>=0&&(uint32_t)row<g_rowCount){id=effective_stage_source(u,&g_rows[row]);kind=id!=NULL;}
+ if(row!=u->stageWanted){
+  if(!id||sr_chapter_signal(u->baseName,id)!=CH_SWORD)u->matthiasAuxRow=0;
+  else matthias_warm_family(u,row);
+ }
  if(!sr_stage_source_commit(u->stageSource,row,u->stageWanted,kind,id))return;
+ u->stageRuleId[0]=0;
+ if(id)memcpy(u->stageRuleId,g_rows[row].rule_id,sizeof(u->stageRuleId));
  u->stageGroup=0;u->stageShown=-1;u->stageChoice=-1;
 }
 
@@ -1963,6 +2154,19 @@ static int stage_target_row(const Unit *u,const char *identity,const char *base)
   if(fallback<0&&!r->base_identity[0])fallback=(int)i;
  }
  return fallback;
+}
+static void matthias_warm_family(Unit *u,int row){
+ if(row<0||(uint32_t)row>=g_rowCount)return;
+ const PoolRow *selected=&g_rows[row];
+ if(strcmp(selected->identity,"story_1327_MiddleFinger_fatherAppearance")||
+    !sr_chapter_actor(u->baseName,selected->appearance_name)||sr_sg_find_id(&g_stageGroups,"ch9_11115")<0)return;
+ if(!u->matthiasAuxRow){
+  int aux=stage_target_row(u,"story_1327_MiddleFinger_father_Phase4Appearance",selected->base_identity);
+  if(aux<0)return;
+  u->matthiasAuxRow=aux+1;
+  char line[145];snprintf(line,sizeof(line),"Matthias pool family view=%p selected=%d privatePhase4=%d",u->view,row,aux);bootlog(line);
+ }
+ queue_push_form(u,u->matthiasAuxRow-1,0);
 }
 static int stage_keep_visible(Unit *u,int row,int director_owned){
  if(!u||row<0||(uint32_t)row>=g_rowCount)return 0;
@@ -2006,12 +2210,15 @@ static int stage_reselect_row(Unit *u,int row,void *current,int director_owned){
 static void apply_pending(Unit *u,int slot){
   if(!u||!u->view||u->dead||u->switching||introUnit==u)return;
   if(u->preserveSpecial){u->wanted=u->pending=-1;u->stageWanted=-1;return;}
-  if(g_cfg&&g_cfg->mode==1&&u->viewerActive)return;
+  int familyMove=u->wanted>=0&&u->wanted==u->stageWanted&&sr_chapter_signal(u->baseName,u->stageSource)==CH_SWORD;
+  if(u->viewerActive&&(familyMove||(g_cfg&&g_cfg->mode==1)))return;
+  if(familyMove&&g_timelineEndDepth)return;
   if(!g_ready||!enabled_now()||!sr_coin_switch_ready(g_anyViewerActive,g_presentationGate,0))return;
   if(!rfield(u->view,"m_CachedPtr"))return;
   if(g_switchGate[slot]&&g_frame<g_switchGate[slot])return;
   if(u->wanted<0)return;
   if(stage_keep_visible(u,u->wanted,u->stageWanted==u->wanted)){
+    memcpy(u->stageRuleId,g_rows[u->wanted].rule_id,sizeof(u->stageRuleId));
     u->wanted=-1;u->stageWanted=-1;return;
   }
   void *current=rfield(u->view,"_curAppearance");
@@ -2023,21 +2230,45 @@ static void apply_pending(Unit *u,int slot){
   if(unit_bad(u,resource)){u->wanted=-1;u->stageWanted=-1;return;}
   int k=skin_index(u,resource);
   if(k<0){queue_push(u,resource);return;}
-  if(current==u->skins[k].app){if(resolved<0)stage_commit_source(u,u->wanted);u->wanted=-1;u->stageWanted=-1;u->last=k;return;}
+  if(current==u->skins[k].app){
+   if(resolved<0)stage_commit_source(u,u->wanted);
+   else memcpy(u->stageRuleId,g_rows[u->wanted].rule_id,sizeof(u->stageRuleId));
+   u->wanted=-1;u->stageWanted=-1;u->last=k;return;
+  }
   Skin *held=held_appearance(u);
   int busy=presentation_busy(current);
   if(!busy&&u->baseApp!=current)busy=presentation_busy(u->baseApp);
   if(!busy&&held&&held->app!=current&&held->app!=u->baseApp)busy=presentation_busy(held->app);
   if(!sr_coin_switch_ready(g_anyViewerActive,g_presentationGate,busy))return;
   Skin *before=skin_for_app(u,current);
+  if(familyMove&&before&&matthias_live_hit_active(u,before)&&!before->matthiasLiveHit.completed)return;
   if(!before && u->nativeValid && u->nativeAppearance==current && !strncmp(u->baseName,"10314",5)) before=held;
   int stageIntro=u->stageWanted==u->wanted && before && before->row>=0 && (uint32_t)before->row<g_rowCount &&
     !strcmp(g_rows[before->row].identity,"story_1325_Index_Disciple_NormalAppearance") &&
     !strcmp(g_rows[u->skins[k].row].identity,"story_1325_Index_discipleAppearance");
   void *applied=unit_switch(u,&u->skins[k]);
   if(!applied){u->wanted=-1;u->stageWanted=-1;return;}
+  Skin *after=&u->skins[k];
+  int newRank=sr_matthias_rank(after->look,after->internalStage);
+  if(newRank>=0){
+   int oldRank=before?sr_matthias_rank(before->look,before->internalStage):-1;
+   if(oldRank>=0)matthias_pose_discard(before);
+   matthias_pose_discard(after);
+   if(oldRank>=0&&newRank!=oldRank){
+    playback_begin(after->app);
+    char line[262];snprintf(line,sizeof(line),
+     "NORMAL_PHASE_CHANGE view=%p action=%p phase=%d->%d receiver=%p director=%p prefab=%.63s gen=%u",
+     u->view,rfield(u->view,"_currentActionLog"),oldRank,newRank,after->app,
+     rfield(after->app,"_playableDirector"),after->look,u->playbackGeneration);bootlog(line);
+   }
+   unsigned generation=u->playbackGeneration;
+   chapter_matthias_boundary(u,after);
+   matthias_resume_idle(u,after,generation,"appearance-idle-restored");
+  }
   if(stageIntro){u->stageIntroPending=1;u->stageIntroRow=u->skins[k].row;}
-  if(resolved<0)stage_commit_source(u,u->wanted);u->wanted=-1;u->stageWanted=-1;
+  if(resolved<0)stage_commit_source(u,u->wanted);
+  else memcpy(u->stageRuleId,g_rows[u->wanted].rule_id,sizeof(u->stageRuleId));
+  u->wanted=-1;u->stageWanted=-1;
   g_switchGate[slot]=g_frame+1; /* At most one switch/frame; no 15-frame coin lock. */
   InterlockedIncrement(&g_switches);
   {char line[192];snprintf(line,sizeof(line),"apply look= 应用外观=%.64s 单位=%d 帧=%d 形态=%d 疯狂=%d 来源币=%d",u->skins[k].look,slot,g_frame,u->skins[k].form,u->sanity,u->wantedSourceCoin);bootlog(line);}
@@ -2066,12 +2297,11 @@ static void decide_and_apply(void **pself,int *pdetail,int *pindex){
       int live=*(int *)((char *)u->observedViewer+u->observedCoinOffset);
       if(live>=0&&live<1024)sourceCoin=live;
     }
-    int reuseAttack=action==2&&attackAction&&sourceCoin>=0&&u->attackDrawValid&&
-      u->attackDrawAction==attackAction&&u->attackDrawViewer==u->observedViewer&&u->attackDrawIndex==sourceCoin;
+    int reuseAttack=action==2&&reuse_attack_draw(u,attackAction,u->observedViewer,sourceCoin);
     void *defenseAction=action==1?rfield(u->view,"_currentActionLog"):NULL;
     int reuseDefense=action==1&&u->defenseDrawLatched&&
       (!defenseAction||defenseAction==u->lastDefenseDrawAction);
-    if(reuseAttack)row=u->attackDrawRow;
+    if(reuseAttack)row=attack_draw_row(u,sourceCoin);
     else if(reuseDefense)row=u->defensePickedRow;
     else if((action==2||action==4)&&u->pending>=0)row=u->pending;
     else{
@@ -2081,7 +2311,7 @@ static void decide_and_apply(void **pself,int *pdetail,int *pindex){
     }
     if(action==2){
       u->pending=-1;
-      if(attackAction&&sourceCoin>=0){u->attackDrawValid=1;u->attackDrawAction=attackAction;u->attackDrawViewer=u->observedViewer;u->attackDrawIndex=sourceCoin;u->attackDrawRow=row;}
+      if(!reuseAttack)remember_attack_draw(u,attackAction,u->observedViewer,sourceCoin,row);
     }
     else if(action==4||action==8)u->pending=row;
     if(row<0){char line[176];snprintf(line,sizeof(line),"动作=%u 罪人=%lu 没有可用外观；保留当前外观并使用原生动画",action,(unsigned long)(u?u->sinner:0));bootlog(line);return;}
@@ -2145,6 +2375,8 @@ static void *motion_anim_item_hook(void *retbuf,void *app,int sourceDetail,int d
  return result;
 }
 typedef struct {void *app;int detail,index;} MotionDelivery;
+static unsigned playback_arm(Unit *,Skin *,void *,void *,int,int,int,int,void *);
+static void playback_sample(Unit *,unsigned);
 /*
  * 把原技能的一个动作投影到目标外观上。
  *
@@ -2500,7 +2732,10 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
  if(u&&skin&&is_skill_detail(sourceDetail)&&enabled_now()&&!cleanup_pending&&!g_motionDepth&&!u->coinDefense&&
     !(g_rows[skin->row].excluded&2))
   visible_watch_begin(u,skin,sourceDetail,coin);
+ unsigned generation=validAction&&is_skill_detail(sourceDetail)?
+  playback_arm(u,skin,app,weaponAction,0,coin,detail,index,cb):0;
  ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(app,detail,a1,index,a3,cb,a5,mi);
+ if(generation)playback_sample(u,generation);
  sync_donor_body(skin);
  hiddenTimingApp=savedTiming;g_fxCapture=savedCapture;g_fxCaptureOwner=savedOwner;
  g_projection=saved;
@@ -2509,7 +2744,8 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
 #include "coin_diagnostics.h"
 static int current_attack_coin(Unit *u){
  if(!u||!u->viewerActive||!u->observedViewer||!u->observedCoinField||!u->observedAction||
-    rfield(u->view,"_currentActionLog")!=u->observedAction)return -1;
+    rfield(u->view,"_currentActionLog")!=u->observedAction||
+    rfield(u->observedViewer,"_actor")!=u->view)return -1;
  int coin=*(int *)((char *)u->observedViewer+u->observedCoinOffset);
  return coin>=0&&coin<1024?coin:-1;
 }
@@ -2525,6 +2761,8 @@ static int single_skin_cycle_index(Unit *u,Skin *skin,int coin,int count,int *ou
  u->cycleCoin=coin;*out=u->cycleOrdinal%count;return 1;
 }
 #include "native_order_runtime.h"
+#include "action_correspondence.h"
+#include "playback_context.inc"
 static int observed_skill_id(Unit *u,void *action,int strictOwner);
 static int imported_routed_slot(Skin *skin,int skill,int tier,int coins){
  if(!skin->imported->routeCount)return -1;
@@ -2622,6 +2860,42 @@ static enum ClashTiming clash_timing(Skin *skin,void *app,int detail){
 }
 #include "chapter_nine_runtime.inc"
 #include "coin_boundary_runtime.h"
+static void *m_skillStartAudit,*orig_skillStartAudit;
+static void *m_releaseAudit,*orig_releaseAudit;
+static void release_audit(void *app,void *release,void *mi){
+ Unit *u=unit_for_app(app);
+ if(u&&release&&release==rfield(app,"_activeTimelineDelayReleaseCallback")){
+  PlaybackContext *p=&u->playback;
+  void *delegate=rfield(release,"_callback");
+  if(delegate&&p->generation==u->playbackGeneration&&p->receiver==app&&
+     p->director==rfield(app,"_playableDirector")&&p->asset&&p->asset==playback_asset(p->director)&&
+     playback_action_current(u,p)&&!p->releaseSeen){
+   p->releaseSeen=1;
+   playback_report(p,delegate==p->callback?"release-same-delegate":"release-native-wrapper",
+                   director_playing(app),playback_scalar(p->director,"get_time"),playback_scalar(p->director,"get_duration"));
+  }
+ }
+ ((void (*)(void *,void *,void *))orig_releaseAudit)(app,release,mi);
+}
+static void skill_start_audit(void *self,void *mi){
+ if(enabled_now()&&!cleanup_pending){
+  void *viewer=rfield(self,"_skillViewer");
+  void *get=viewer?find_method(ui_class(viewer),"GetSkillID",0):NULL;
+  int skill=get&&team_returns(get,"System.Int32")?call_int(get,viewer,NULL):0;
+  if(skill==1111508||skill==1031407||skill==1010101){
+   void *logs=rfield(self,"_coinLogs"),*items=rfield(logs,"_items");
+   int event=-1,coin=-1;
+   story_int(self,"_currentEventNum_Action",&event);
+   story_int(viewer,"_curCoinLogIndex",&coin);
+   uintptr_t capacity=items?*(uintptr_t *)((char*)items+24):0;
+   char line[300];snprintf(line,sizeof(line),
+    "skill-start bounds skill=%d view=%p viewer=%p action=%p event-before=%d coin=%d _coinLogs=%p size=%d backing=%llu",
+    skill,self,viewer,rfield(self,"_curActionLog"),event,coin,logs,list_count(logs),(unsigned long long)capacity);
+   bootlog(line);
+  }
+ }
+ ((void (*)(void *,void *))orig_skillStartAudit)(self,mi);
+}
 /* ---------------- generic binding ---------------- */
 static void *close_generic(void *definition,void *declaring,void *elementClass,void *elementType){
   if(!definition||!declaring||!elementClass||!elementType)return NULL;
@@ -2676,12 +2950,336 @@ static void hook_canvas(void *mi);
 static volatile LONG g_busy;
 
 static int g_visualEventDepth;
+/* Resolve a hit on the already displayed body independently of the draw rules. */
+static Skin *visible_hit_skin(Unit *u){
+ if(!u||!u->view||u->dead||u->retreated||u->switching||u->preserveSpecial||introUnit==u)return NULL;
+ void *visible=rfield(u->view,"_curAppearance");
+ Skin *skin=skin_for_app(u,visible);
+ if(!skin&&visible==u->baseApp&&u->staticHidden)skin=held_appearance(u);
+ return skin&&rfield(skin->app,"m_CachedPtr")?skin:NULL;
+}
+static int chapter_has_native_hit(const Skin *skin);
+static int has_visual_hit(const Skin *skin){
+ /* The existing cache also accepts an isSpineAnim flag by itself. Require
+    either a populated timeline or an explicitly declared Animator hit. */
+ if(!skin)return 0;
+ if(sr_matthias_state(skin->look,skin->internalStage,1)&&rfield(skin->app,"_anim"))return 1;
+ if(skin->chapterActor&&chapter_has_native_hit(skin))return 1;
+ if(skin->chapterRole[4]<=0)return 0;
+ const ImportedConfig *policy=skin_local_policy(skin);
+ return skin->clashCount[4]>0||
+        (policy&&policy->animator[4]&&rfield(skin->app,"_anim"));
+}
+static void *hit_receiver(Unit *u,Skin *skin,void *source){
+ if(has_visual_hit(skin))return skin->app;
+ return skin&&source==skin->app&&u->baseApp?u->baseApp:source;
+}
+static int matthias_name_matches(void *obj,const char *name){
+ void *get=obj?find_method(ui_class(obj),"get_name",0):NULL;
+ int ok=0;char actual[128];
+ void *text=get?call_obj(get,obj,NULL,&ok):NULL;
+ return ok&&string_ascii(text,actual,sizeof(actual))&&!strcmp(name,actual);
+}
+static void *matthias_body_sprite(Skin *skin){
+ void *renderer=rfield(skin->app,"sprenderer_charactermotion");
+ void *get=renderer?find_method(ui_class(renderer),"get_sprite",0):NULL;
+ return get?call_obj(get,renderer,NULL,NULL):NULL;
+}
+#include "matthias_render.inc"
+#include "mirror_lotus_render.inc"
+static int sample_matthias_pose(Skin *skin,int damaged){
+ int rank=sr_matthias_rank(skin->look,skin->internalStage);
+ const char *clipName=sr_matthias_pose_clip(rank,damaged);
+ if(!clipName)return 0;
+ MatthiasPoseClip *pose=&skin->matthiasPose[damaged!=0];
+ if(!pose->root||rank!=pose->rank){
+  ui_unroot(pose->root);*pose=(MatthiasPoseClip){0};
+  void *anim=rfield(skin->app,"_anim");
+  void *get=anim?find_method(ui_class(anim),"get_runtimeAnimatorController",0):NULL;
+  void *controller=get?call_obj(get,anim,NULL,NULL):NULL;
+  get=controller?find_method(ui_class(controller),"get_animationClips",0):NULL;
+  void *array=get?call_obj(get,controller,NULL,NULL):NULL;
+  uintptr_t root=ui_root(array),n=root?*(uintptr_t *)((char*)array+24):0;
+  for(uintptr_t i=0;i<n&&n<=512;i++){
+   void *clip=((void **)((char*)array+32))[i];
+   if(!matthias_name_matches(clip,clipName))continue;
+   const char *types[]={"UnityEngine.GameObject","System.Single"};
+   void *sample=pick_method(ui_class(clip),"SampleAnimation",types,2);
+   if(sample&&team_returns(sample,"System.Void")){
+    uintptr_t clipRoot=ui_root(clip);
+    if(clipRoot)*pose=(MatthiasPoseClip){clip,sample,clipRoot,rank};
+   }
+   break;
+  }
+  ui_unroot(root);
+ }
+ if(!pose->root)return 0;
+ /* These authored idle/hit clips set only the body sprite, including the sword. */
+ float frame=0.0f;void *args[]={skin->go,&frame};
+ int sampled=call_exc(pose->sample,pose->clip,args);
+ if(sampled&&(!pose->sprite||!damaged))pose->sprite=matthias_body_sprite(skin);
+ return sampled;
+}
+static void matthias_report_pose(Unit *u,Skin *skin,const char *event,const char *state,int sampled){
+ void *sprite=matthias_body_sprite(skin);
+ void *get=sprite?find_method(ui_class(sprite),"get_name",0):NULL;
+ char name[96]="unavailable";
+ void *value=get?call_obj(get,sprite,NULL,NULL):NULL;
+ if(value)string_ascii(value,name,sizeof(name));
+ char line[385];snprintf(line,sizeof(line),"Matthias %s view=%p receiver=%p gen=%u rank=%d pose=%s sampled=%d body=%.63s sprite=%.72s spriteRef=%p",
+  event,u->view,skin->app,u->playbackGeneration,sr_matthias_rank(skin->look,skin->internalStage),
+  state,sampled,skin->look,name,sprite);bootlog(line);
+}
+static void matthias_keep_visible_pose(Unit *u,Skin *skin){
+ if(!skin||g_presentationGate||u->viewerActive||u->switching||u->motionCount||
+    sr_chapter_signal(u->baseName,u->stageSource)!=CH_SWORD)return;
+ int rank=sr_matthias_rank(skin->look,skin->internalStage);
+ if(rank<1)return;
+ if(matthias_live_hit_active(u,skin))return;
+ void *actual=rfield(u->view,"_curAppearance");
+ if(actual!=skin->app&&!(u->staticHidden&&actual==u->baseApp))return;
+ if(presentation_busy(skin->app)||(actual!=skin->app&&presentation_busy(actual)))return;
+ if(!skin->matthiasMotionDetail)skin->matthiasMotionDetail=find_method(ui_class(skin->app),"get_CurrentMotionDetail",0);
+ int detail=skin->matthiasMotionDetail?call_int(skin->matthiasMotionDetail,skin->app,NULL):-1;
+ int slot=sr_matthias_pose_slot(detail);
+ if(slot<0)return;
+ if(slot&&(!matthias_pose_current(u,skin)||!skin->matthiasHitAt))return;
+ MatthiasPoseClip *pose=&skin->matthiasPose[slot];
+ if(pose->rank!=rank||!pose->sprite||matthias_body_sprite(skin)==pose->sprite)return;
+ void *expected=pose->sprite;
+ if(sample_matthias_pose(skin,slot)&&matthias_body_sprite(skin)==expected&&skin->matthiasPaintReport!=u->playbackGeneration){
+  skin->matthiasPaintReport=u->playbackGeneration;
+  matthias_report_pose(u,skin,"late-pose-restored",sr_matthias_state(skin->look,rank,slot),1);
+ }
+}
+static void matthias_resume_idle(Unit *u,Skin *skin,unsigned generation,const char *event){
+ if(u->playbackGeneration!=generation||skin->app!=rfield(u->view,"_curAppearance"))return;
+ if(matthias_live_hit_active(u,skin))return;
+ const char *idle=sr_matthias_state(skin->look,skin->internalStage,0);
+ if(!idle)return;
+ if(presentation_busy(skin->app)){
+  skin->matthiasPoseGeneration=generation;
+  skin->matthiasHitAt=0;
+  if(!skin->matthiasRestoreAfter)skin->matthiasRestoreAfter=GetTickCount();
+  return;
+ }
+ matthias_pose_discard(skin);
+ int played=play_authored_animator_state(skin,idle);
+ int sampled=sample_matthias_pose(skin,0);
+ if(played||sampled){
+  matthias_report_pose(u,skin,event,idle,sampled);
+  int rank=sr_matthias_rank(skin->look,skin->internalStage);
+  if(rank>=0&&skin->matthiasIdleRenderStage!=rank+1&&sr_chapter_actor(u->baseName,skin->look)){
+   skin->matthiasIdleRenderStage=rank+1;
+   matthias_report_render(u,skin,"idle");
+  }
+ }
+}
+static void play_matthias_hit(Unit *u,Skin *skin,int nativeSelected){
+ if(!skin)return;
+ int rank=sr_matthias_rank(skin->look,skin->internalStage);
+ if(sr_chapter_actor(u->baseName,skin->look)&&sr_matthias_hit_phase_current(rank,rank,sr_chapter_phase_rank(&u->matthiasPhase)))return;
+ const char *state=sr_matthias_state(skin->look,skin->internalStage,1);
+ if(state&&(nativeSelected||play_authored_animator_state(skin,state))){
+  if(!matthias_pose_current(u,skin)||!skin->matthiasHitAt){
+   skin->matthiasPoseGeneration=u->playbackGeneration;
+   skin->matthiasHitAt=GetTickCount();
+   skin->matthiasRestoreAfter=skin->matthiasHitAt+140;
+  }
+  int sampled=sample_matthias_pose(skin,1);
+  matthias_report_pose(u,skin,"hit",state,sampled);
+ }
+}
+typedef struct {
+ Unit *unit;Skin *skin;void *animator;
+ unsigned generation;int rank,state,selected;
+} MatthiasHitSelection;
+static _Thread_local MatthiasHitSelection *matthiasHitSelection;
+static int matthiasHitHashes[4][2],matthiasIdleHashes[4][2],matthiasHashesReady;
+static int matthias_cache_hit_hashes(void){
+ if(matthiasHashesReady)return 1;
+ if(!m_animatorHash)return 0;
+ static const char *const names[][2]={
+  {"Damaged","Base Layer.Damaged"}, {"Damaged_1","Base Layer.Damaged_1"},
+  {"Damaged_2","Base Layer.Damaged_2"}, {"Damaged_3","Base Layer.Damaged_3"},
+  {"Default","Base Layer.Default"}, {"Default_1","Base Layer.Default_1"},
+  {"Default_2","Base Layer.Default_2"}, {"Default2","Base Layer.Default2"}
+ };
+ for(unsigned i=0;i<sizeof(names)/sizeof(*names);i++)for(int j=0;j<2;j++){
+  void *name=make_string(names[i][j]);uintptr_t root=ui_root(name);
+  if(!root)return 0;
+  void *args[]={name};int hash=call_int(m_animatorHash,NULL,args);ui_unroot(root);
+  if(!hash||hash==-1)return 0;
+  if(i<4)matthiasHitHashes[i][j]=hash;else matthiasIdleHashes[i-4][j]=hash;
+ }
+ return matthiasHashesReady=1;
+}
+static int chapter_has_native_hit(const Skin *skin){
+ void *animator=rfield(skin->app,"_anim");
+ if(!animator||!m_animatorHasState||!matthias_cache_hit_hashes())return 0;
+ int layer=0,hash=matthiasHitHashes[0][1];
+ void *args[]={&layer,&hash};
+ return call_bool(m_animatorHasState,animator,args)==1;
+}
+#include "matthias_live_hit.inc"
+static int matthias_phase_idle_hash(void *animator,int state){
+ if(!matthias_idle_hash(state)||!enabled_now()||cleanup_pending||g_presentationGate||!m_animatorHasState)return state;
+ for(int i=0;i<SR_UNIT_MAX;i++){
+  Unit *u=&g_units[i];
+  if(!u->used||u->viewerActive||u->motionCount)continue;
+  Skin *skin=visible_hit_skin(u);
+  if(!skin||rfield(u->view,"_curAppearance")!=skin->app||!sr_chapter_actor(u->baseName,skin->look)||
+     rfield(skin->app,"_anim")!=animator)continue;
+  if(matthias_live_hit_active(u,skin))return state;
+  int rank=sr_matthias_rank(skin->look,skin->internalStage);
+  if((rank!=1&&rank!=2)||rank!=sr_chapter_phase_rank(&u->matthiasPhase))return state;
+  int layer=0,selected=matthiasIdleHashes[rank][1];
+  if(state==selected||state==matthiasIdleHashes[rank][0])return state;
+  void *args[]={&layer,&selected};
+  if(call_bool(m_animatorHasState,animator,args)!=1)return state;
+  char line[215];snprintf(line,sizeof(line),"Matthias IDLE_PHASE_SELECTED view=%p app=%p animator=%p rank=%d requestedHash=%d selectedHash=%d",
+   u->view,skin->app,animator,rank,state,selected);bootlog(line);
+  return selected;
+ }
+ return state;
+}
+static void matthias_animator_play_hook(void *animator,int state,int layer,float time,void *mi){
+ MatthiasHitSelection *hit=matthiasHitSelection;
+ if(hit&&hit->animator==animator&&(layer==0||layer==-1)&&hit->generation==hit->unit->playbackGeneration&&
+    visible_hit_skin(hit->unit)==hit->skin&&rfield(hit->skin->app,"_anim")==animator&&
+    sr_matthias_rank(hit->skin->look,hit->skin->internalStage)==hit->rank){
+  int matched=0;
+  for(int i=0;i<4;i++)if(state==matthiasHitHashes[i][0]||state==matthiasHitHashes[i][1]){matched=1;break;}
+  if(matched){
+   if(!hit->selected){
+    char line[215];snprintf(line,sizeof(line),"Matthias native hit selection view=%p receiver=%p gen=%u rank=%d requestedHash=%d selectedHash=%d",
+     hit->unit->view,hit->skin->app,hit->generation,hit->rank,state,hit->state);bootlog(line);
+   }
+   state=hit->state;hit->selected=1;
+   if(matthias_live_hit_active(hit->unit,hit->skin)){
+    time=0.0f;
+    matthias_live_hit_request(hit->unit,hit->skin);
+   }
+  }
+ }
+ if(layer==0||layer==-1){
+  if(matthias_live_hit_defer_idle(animator,state))return;
+  state=matthias_phase_idle_hash(animator,state);
+ }
+ ((void (*)(void *,int,int,float,void *))orig_animatorPlayHash)(animator,state,layer,time,mi);
+}
+static int dispatch_matthias_hit(Unit *u,Skin *skin,void *receiver,unsigned generation,
+                                 uint8_t a1,int index,uint8_t a3,void *callback,uint8_t a5,void *mi){
+ MatthiasHitSelection hit={0},*saved=matthiasHitSelection;
+ if(generation&&orig_animatorPlayHash&&skin->app==receiver&&visible_hit_skin(u)==skin){
+  int rank=sr_matthias_rank(skin->look,skin->internalStage);
+  void *animator=rank>=0?rfield(receiver,"_anim"):NULL;
+  int trackHit=sr_chapter_actor(u->baseName,skin->look)&&
+               sr_matthias_hit_phase_current(rank,rank,sr_chapter_phase_rank(&u->matthiasPhase));
+  if(trackHit){
+   matthias_pose_discard(skin);
+   skin->matthiasLiveHit=(MatthiasLiveHit){.animator=animator,.generation=generation,.rank=rank};
+   matthias_live_hit_log(u,skin,"HIT_RECEIVED",0);
+  }
+  if(animator&&m_animatorHasState&&matthias_cache_hit_hashes()){
+   int layer=0,state=matthiasHitHashes[rank==3?0:rank][1];void *args[]={&layer,&state};
+   if(call_bool(m_animatorHasState,animator,args)==1){
+    hit=(MatthiasHitSelection){.unit=u,.skin=skin,.animator=animator,.generation=generation,.rank=rank,.state=state};
+    if(trackHit){
+     skin->matthiasLiveHit.state=state;
+     matthias_live_hit_log(u,skin,"HIT_ACTION_SELECTED",0);
+    }
+   }
+  }
+  if(trackHit){
+   if(!hit.animator)matthias_live_hit_end(u,skin,"HIT_ACTION_UNAVAILABLE",0);
+   else if(!m_matthiasAnimatorState||!m_matthiasAnimatorUpdate)matthias_live_hit_end(u,skin,"HIT_OBSERVER_UNAVAILABLE",0);
+  }
+ }
+ matthiasHitSelection=hit.animator?&hit:NULL;
+ ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(receiver,4,a1,index,a3,callback,a5,mi);
+ matthiasHitSelection=saved;
+ int current=hit.animator&&hit.generation==u->playbackGeneration&&visible_hit_skin(u)==skin&&
+             rfield(receiver,"_anim")==hit.animator&&sr_matthias_rank(skin->look,skin->internalStage)==hit.rank;
+ if(current&&!hit.selected&&matthias_live_hit_active(u,skin)){
+  matthias_live_hit_request(u,skin);
+  if(!play_authored_animator_state(skin,sr_matthias_state(skin->look,hit.rank,1)))
+   matthias_live_hit_end(u,skin,"HIT_REQUEST_FAILED",0);
+ }
+ if(current&&matthias_live_hit_active(u,skin)&&skin->matthiasLiveHit.requested)
+  matthias_live_hit_enter(u,skin);
+ return current&&hit.selected&&u->playbackGeneration==generation;
+}
+static int route_visible_hit(void *source,uint8_t a1,int index,uint8_t a3,void *callback,uint8_t a5,void *mi){
+ Unit *u=unit_for_app(source);
+ Skin *skin=visible_hit_skin(u);
+ if(!skin)return 0;
+ if(sr_chapter_actor(u->baseName,skin->look))chapter_matthias_boundary(u,skin);
+ void *receiver=hit_receiver(u,skin,source);
+ int donor=receiver==skin->app;
+ void *view=u->view;
+ if(donor&&skin->clashCount[4]>0&&index>=skin->clashCount[4])index=skin->clashCount[4]-1;
+ visible_watch_clear(u);
+ visible_attack_end(u);
+ if(receiver==u->baseApp)keep_hidden_timing_active(u);
+ if(donor){
+  playback_begin(receiver);
+  play_imported_defense_state(skin,4);
+ }
+ ClashPlayback prior=g_clashPlayback;
+ g_clashPlayback=(ClashPlayback){receiver,4,4,index,ClashNativeTiming};
+ unsigned generation=donor&&(skin->chapterActor||sr_matthias_rank(skin->look,skin->internalStage)>=0)?
+   playback_arm(u,skin,receiver,NULL,0,-1,4,index,callback):0;
+ int nativeSelected=dispatch_matthias_hit(u,skin,receiver,generation,a1,index,a3,callback,a5,mi);
+ if(generation)playback_sample(u,generation);
+ g_clashPlayback=prior;
+ if(donor&&u->view==view&&visible_hit_skin(u)==skin){
+  if(generation&&u->playbackGeneration==generation)play_matthias_hit(u,skin,nativeSelected);
+  sync_donor_body(skin);
+ }
+ return 1;
+}
+static Skin *chapter_defense_skin(Unit *u,int detail){
+ if(detail!=2&&detail!=3)return NULL;
+ Skin *skin=visible_hit_skin(u);
+ return skin&&skin->chapterActor&&skin->chapterRole[detail]>0&&
+        rfield(u->view,"_curAppearance")==skin->app?skin:NULL;
+}
+/* Some stock defenses declare Default as their motion. Only the first
+   Default of the owned cast may select an authored donor defense. */
+static int chapter_default_defense(Unit *u,int detail){
+ if(!u||detail!=0||!u->coinDefense||!u->coinKnown||u->coinMotion!=detail||
+    !u->observedAction||!u->observedViewer||
+    (u->chapterDefenseAction==u->observedAction&&u->chapterDefenseViewer==u->observedViewer))return 0;
+ Skin *shown=visible_hit_skin(u);
+ if(!shown||!shown->chapterActor)return 0;
+ int skill=chapter_skill_id(u,u->observedAction);
+ int slot=ch9_default_defense_slot(shown->look,skill);
+ return chapter_defense_skin(u,slot)?slot:0;
+}
 static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_t a3,void *callback,uint8_t a5,void *mi){
+  if(detail==4&&clash_raw(self,detail)){
+   Unit *unit=unit_for_app(self);
+   Skin *skin=visible_hit_skin(unit);
+   if(skin&&sr_chapter_actor(unit->baseName,skin->look))chapter_matthias_boundary(unit,skin);
+   int tracked=skin&&skin->app==self&&(skin->chapterActor||sr_matthias_rank(skin->look,skin->internalStage)>=0);
+   if(tracked)playback_begin(self);
+   unsigned hit=tracked?playback_arm(unit,skin,self,NULL,0,-1,4,index,callback):0;
+   int nativeSelected=dispatch_matthias_hit(unit,skin,self,hit,a1,index,a3,callback,a5,mi);
+   if(hit&&hit==unit->playbackGeneration&&visible_hit_skin(unit)==skin){
+    playback_sample(unit,hit);
+    play_matthias_hit(unit,skin,nativeSelected);
+   }
+   return;
+  }
+  if(detail==4&&enabled_now()&&!cleanup_pending&&!g_creating&&!g_motionDepth&&
+     route_visible_hit(self,a1,index,a3,callback,a5,mi))return;
   if(enabled_now()&&!g_creating&&!g_motionDepth&&!cleanup_pending){
    Unit *u=unit_for_app(self);int role=u?clash_request(u,detail):0;
    if(u&&!u->switching&&!u->dead&&!u->preserveSpecial&&introUnit!=u&&
       (clash_raw(self,detail)||role)){
     void *app=clash_visible(u,self);Skin *skin=skin_for_app(u,app);
+     if(skin&&sr_chapter_phase_rank(&u->matthiasPhase)==2)chapter_matthias_boundary(u,skin);
     if((clash_raw(self,detail)||skin)&&special_clash_available(skin,"change_motion")){
      int mapped=detail,sourceIndex=index,valid=clash_raw(self,detail)||!skin;
      if(!clash_raw(self,detail)&&skin){
@@ -2707,8 +3305,11 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
       if(!clash_raw(app,mapped))g_clashPlayback=(ClashPlayback){app,mapped,detail,sourceIndex,timing};
       else if(saved.index<0)g_clashPlayback.index=sourceIndex;
       playback_begin(app);
+      unsigned generation=skin&&skin->chapterActor?playback_arm_role(u,skin,app,NULL,0,-1,mapped,index,callback,
+         role!=7?ChapterActionClash:detail==2?ChapterActionEvade:ChapterActionGuard):0;
       play_imported_defense_state(skin,mapped);
       ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(app,mapped,a1,index,a3,callback,a5,mi);
+      playback_sample(u,generation);
       sync_donor_body(skin);
       g_clashPlayback=saved;return;
      }
@@ -2743,6 +3344,36 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
     InterlockedExchange(&g_busy,0);
   }
   if(enabled_now()&&!g_motionDepth&&!g_creating)observe_defense(unit_for_app(target),detail);
+  if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&!g_creating&&!g_visualEventDepth){
+    Unit *u=unit_for_app(target);
+    int nativeDefense=chapter_default_defense(u,detail);
+    int defense=nativeDefense?nativeDefense:detail;
+    Skin *skin=chapter_defense_skin(u,defense);
+    if(skin){
+      void *app=skin->app;
+      if(nativeDefense){u->chapterDefenseAction=u->observedAction;u->chapterDefenseViewer=u->observedViewer;}
+      ClashPlayback saved=g_clashPlayback;
+      g_clashPlayback=(ClashPlayback){app,defense,detail,index,ClashNativeTiming};
+      playback_begin(app);
+      void *action=nativeDefense?u->observedAction:NULL;
+      unsigned generation=playback_arm_role(u,skin,app,action,chapter_skill_id(u,u->observedAction),-1,
+            defense,index,callback,defense==2?ChapterActionEvade:ChapterActionGuard);
+      ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(app,defense,a1,index,a3,callback,a5,mi);
+      playback_sample(u,generation);
+      g_clashPlayback=saved;
+      return;
+    }
+    /* The player's S6 guard can still be addressed to the native body. */
+    if(detail==12&&u&&target==u->baseApp){
+      Skin *shown=chapter_defense_skin(u,3);
+      int skill=shown?chapter_skill_id(u,u->observedAction):0;
+      if(chapter_native_guard_timing(skill,detail)){
+        chapter_forward(u,shown,detail,index,skill,u->observedAction,current_attack_coin(u),
+                        u->coinKnown&&u->coinLast,a1,a3,callback,a5,mi);
+        return;
+      }
+    }
+  }
   if(enabled_now()&&!g_visualEventDepth&&!g_motionDepth&&!g_creating&&g_cfg&&g_cfg->mode==1){
     Unit *u=unit_for_app(target);
     if(u&&!u->switching&&!u->dead){
@@ -2811,6 +3442,30 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
 static Unit *event_unit_for_view(void *view){
  for(int i=0;i<SR_UNIT_MAX;i++)if(g_units[i].used&&!g_units[i].dead&&g_units[i].view==view)return &g_units[i];return NULL;
 }
+static void matthias_outline_hook(void *view,uint8_t on,uint8_t parrying,void *mi){
+ ((void (*)(void *,uint8_t,uint8_t,void *))orig_matthiasOutline)(view,on,parrying,mi);
+ if(!enabled_now()||cleanup_pending)return;
+ Unit *u=event_unit_for_view(view);
+ Skin *skin=u?held_appearance(u):NULL;
+ if(!skin||!sr_chapter_actor(u->baseName,skin->look))return;
+ int rank=sr_matthias_rank(skin->look,skin->internalStage);
+ if(rank<0||rank>3)return;
+ unsigned shown=!!on+1;
+ if(u->matthiasOutlineBattle==u->matthiasBattle&&u->matthiasOutlineShown==shown&&
+    u->matthiasOutlineRevision==u->matthiasPhase.revision)return;
+ u->matthiasOutlineBattle=u->matthiasBattle;u->matthiasOutlineShown=shown;
+ u->matthiasOutlineRevision=u->matthiasPhase.revision;
+ matthias_report_render(u,skin,on?"hover":"normal");
+ void *current=rfield(view,"_curAppearance"),*animator=rfield(skin->app,"_anim");
+ void *renderer=rfield(skin->app,"sprenderer_charactermotion");
+ void *forceOff=renderer?find_method(ui_class(renderer),"get_forceRenderingOff",0):NULL;
+ int hash=0;float time=0;
+ if(animator&&m_matthiasAnimatorState)matthias_read_animator_state(animator,&hash,&time);
+ int hidden=forceOff?call_bool(forceOff,renderer,NULL):-1;
+ char line[360];snprintf(line,sizeof(line),"Matthias SELECTION_OUTLINE on=%u parrying=%u view=%p current=%p held=%p animator=%p rank=%d generation=%u stateHash=%d normalized=%.4f sprite=%p forceRenderingOff=%d",
+  !!on,!!parrying,view,current,skin->app,animator,rank,u->playbackGeneration,hash,time,matthias_body_sprite(skin),hidden);
+ bootlog(line);
+}
 static void trace_event(const char *event,Unit *u,int coin,const char *reason){
  char line[384];void *current=u?rfield(u->view,"_curAppearance"):NULL;
  snprintf(line,sizeof(line),"事件=%s 单位=%ld 币=%d 结果=%s 镜头=%d 观察者=%d 队列=%d 掩码=%d 当前=%p 尾币=%d 深度=%d",event,u?(long)u->sinner:0,coin,reason,g_presentationGate,u?u->viewerActive:0,u?u->motionCount:0,current?motion_busy_mask(current):0,current,u?u->last:-1,g_visualEventDepth);bootlog(line);
@@ -2822,17 +3477,15 @@ static int event_select(Unit *u,int action,int coin,void *viewer){
  void *current=rfield(u->view,"_curAppearance");
  if(motion_busy_mask(current)&(g_duelCameraBoundary?15:7)){trace_event(event,u,coin,"演出忙碌");return 0;}
  void *log=action==2?rfield(u->view,"_currentActionLog"):NULL;
- int reuse=viewer&&log&&coin>=0&&u->attackDrawValid&&u->attackDrawAction==log&&
-          u->attackDrawViewer==viewer&&u->attackDrawIndex==coin;
+ if(same_attack_draw(u,log,viewer)&&coin>=0&&coin<u->attackDrawIndex&&
+    current_attack_coin(u)>coin)return 0;
+ int reuse=reuse_attack_draw(u,log,viewer,coin);
  int row;
- if(reuse)row=u->attackDrawRow;
+ if(reuse)row=attack_draw_row(u,coin);
  else{
   double value=0;if(!random_double(&value)){trace_event(event,u,coin,"随机数失败");return 0;}
   row=unit_draw(u,action,value);
-  if(viewer&&log&&coin>=0){
-   u->attackDrawAction=log;u->attackDrawViewer=viewer;u->attackDrawIndex=coin;
-   u->attackDrawRow=row;u->attackDrawValid=1;
-  }
+  remember_attack_draw(u,log,viewer,coin,row);
  }
  int keep=stage_keep_visible(u,row,0);Skin *visible=keep?skin_for_app(u,current):NULL;
  int resolved=stage_reselect_row(u,row,current,0);
@@ -2849,8 +3502,14 @@ static int event_select(Unit *u,int action,int coin,void *viewer){
  if(!shown){trace_event(event,u,coin,"切换失败");return 0;}
  u->last=slot;
  if(current!=shown)InterlockedIncrement(&g_switches);
- u->stageWanted=-1;if(!keep)stage_commit_source(u,row);
- u->wanted=u->pending=-1;u->wantedSourceCoin=coin;
+ int preserveSwordTarget=keep&&current==shown&&u->stageWanted>=0&&u->wanted==u->stageWanted&&
+                          sr_chapter_signal(u->baseName,u->stageSource)==CH_SWORD;
+ if(!preserveSwordTarget){
+  u->stageWanted=-1;
+  if(!keep)stage_commit_source(u,row);
+  else memcpy(u->stageRuleId,g_rows[row].rule_id,sizeof(u->stageRuleId));
+  u->wanted=u->pending=-1;u->wantedSourceCoin=coin;
+ }
  if(action==1){u->defenseDrawLatched=1;u->lastDefenseDrawAction=rfield(u->view,"_currentActionLog");u->defensePickedRow=row;}
  char line[224];snprintf(line,sizeof(line),"visual event 可视事件 action=%d sinner=%lu coin=%d selected=%.63s shown=%d",action,(unsigned long)u->sinner,coin,g_rows[row].identity,shown==skin->app);bootlog(line);
  return 1;
@@ -2958,6 +3617,8 @@ static void parry_playback_hook(void *self,int detail,void *mi){
  }
  void *app=enabled_now()?clash_visible(u,self):self;
  Skin *skin=u?skin_for_app(u,app):NULL;
+ if(enabled_now()&&!cleanup_pending&&skin&&sr_chapter_phase_rank(&u->matthiasPhase)==2)
+  chapter_matthias_boundary(u,skin);
  if(enabled_now()&&!special_clash_available(skin,"parry_playback")){
   ((void (*)(void *,int,void *))orig_parryPlayback)(self,detail,mi);
   return;
@@ -2987,6 +3648,10 @@ static int parry_hook(void *self,int result,float delay,uint8_t a2,int close,int
     return ((int (*)(void *,int,float,uint8_t,int,int,int,uint8_t,void *))orig_parryOnly)(self,result,delay,a2,close,defense,detail,a6,mi);
   Unit *owner=enabled_now()?unit_for_app(self):NULL;
   void *target=clash_visible(owner,self);int entered=0;
+ if(owner&&!cleanup_pending&&sr_chapter_phase_rank(&owner->matthiasPhase)==2){
+  Skin *skin=skin_for_app(owner,target);
+  if(skin)chapter_matthias_boundary(owner,skin);
+ }
   if(enabled_now()&&!g_visualEventDepth&&!g_clashBoundary&&!InterlockedCompareExchange(&g_busy,1,0)){
     Unit *u=unit_for_app(self);
     if(u&&!u->switching){
@@ -3052,6 +3717,16 @@ static void start_duel_hook(void *self,void *mi){
   ((void (*)(void *,void *))orig_startDuel)(target,mi);
 }
 static void *get_motion_hook(void *self,int detail,uint8_t flag,void *mi){
+  if(detail==4&&enabled_now()&&!cleanup_pending&&!g_motionDepth&&!g_creating&&!clash_raw(self,detail)){
+   Unit *u=unit_for_app(self);
+   Skin *skin=visible_hit_skin(u);
+   if(skin)self=hit_receiver(u,skin,self);
+   return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,detail,flag,mi);
+  }
+  if((detail==2||detail==3)&&enabled_now()&&!cleanup_pending&&!g_motionDepth&&!g_creating&&!clash_raw(self,detail)){
+   Skin *skin=chapter_defense_skin(unit_for_app(self),detail);
+   if(skin)return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(skin->app,detail,flag,mi);
+  }
   if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&!g_creating){
    Unit *owner=unit_for_app(self);
    if(owner&&self!=hiddenTimingApp&&self==owner->baseApp&&owner->view&&!owner->switching&&!owner->coinDefense&&
@@ -3086,7 +3761,10 @@ static void *get_motion_hook(void *self,int detail,uint8_t flag,void *mi){
      if(skin->chapterActor){
       /* Nested GetMotion receives the donor detail already selected at entry. */
       if(g_chapterPlaybackApp!=self){
-       int verified=0,mapped=chapter_group(u,skin,detail,chapter_skill_id(u,u->observedAction),&verified);
+       int skill=chapter_skill_id(u,u->observedAction);
+       if(chapter_native_guard_timing(skill,detail)||((detail==2||detail==3)&&skin->chapterRole[detail]<0))
+        return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,detail,flag,mi);
+       int verified=0,mapped=chapter_group(u,skin,detail,skill,&verified);
        if(mapped>=0)detail=mapped;
        else {
         int fallback=verified==5?0:sr_playback_detail(skin->motionCounts,detail,u->coinTier);
@@ -3179,10 +3857,69 @@ static void view_destroy_hook(void *view,void *mi){
   if(!g_quitting&&InterlockedCompareExchange(&g_busy,1,0)==0){
     Unit *u=NULL;
     for(int i=0;i<SR_UNIT_MAX;i++)if(g_units[i].used&&g_units[i].view==view){u=&g_units[i];break;}
-    if(u)u->dead=1;
+    if(u){lotus_voice_changed(u,NULL);u->lotusVoicePending=0;u->dead=1;}
     InterlockedExchange(&g_busy,0);
   }
   ((void (*)(void *,void *))orig_viewDestroy)(view,mi);
+}
+static void matthias_bind_identity(Unit *u,void *model,void *battle){
+ if(!model)return;
+ int reset=(u->matthiasUnitModel&&u->matthiasUnitModel!=model)||
+           (battle&&u->matthiasBattleModel&&u->matthiasBattleModel!=battle);
+ if(reset){
+  u->matthiasPhase=(SrChapterPhaseLock){0};
+  u->matthiasUnseal=(MatthiasUnseal){0};
+  u->chapterSignal=CH_NONE;u->chapterModel=NULL;u->chapterAt=0;
+  playback_begin(u->baseApp);
+  for(int i=0;i<SR_SKIN_MAX;i++){
+   Skin *skin=&u->skins[i];
+   if(!skin->used||strcmp(skin->look,"1327_MiddleFinger_fatherAppearance"))continue;
+   skin->internalStage=0;skin->chapterApplied=0;skin->chapterRetry=0;
+   skin->matthiasLiveHit=(MatthiasLiveHit){0};
+   matthias_pose_discard(skin);
+  }
+ }
+ u->matthiasUnitModel=model;
+ if(battle)u->matthiasBattleModel=battle;
+ if(reset||!u->matthiasBattle){
+  u->matthiasBattle++;
+  char line[186];snprintf(line,sizeof(line),"Matthias BATTLE_BOUND view=%p battle=%u stageModel=%p unitModel=%p reset=%d",
+   u->view,u->matthiasBattle,u->matthiasBattleModel,model,reset);bootlog(line);
+ }
+}
+static void *chapter_battle_model(void){
+ void *controller=m_matthiasStageInstance?call_obj(m_matthiasStageInstance,NULL,NULL,NULL):NULL;
+ return controller&&m_matthiasStageModel?call_obj(m_matthiasStageModel,controller,NULL,NULL):NULL;
+}
+static void chapter_bind_phase(Unit *u,enum SrChapterSignal signal,void *model,void *battle){
+ if(!model)return;
+ int replaced=(u->chapterModel&&u->chapterModel!=model)||
+              (battle&&u->chapterBattleModel&&u->chapterBattleModel!=battle);
+ if(replaced){
+  u->nativeValid=0;u->nativeStage=0;u->nativeAppearance=NULL;
+  if(u->stageWanted>=0&&u->wanted==u->stageWanted)u->wanted=-1;
+  u->stageWanted=-1;u->stageShown=-1;u->stageChoice=-1;
+ }
+ if(replaced||u->chapterSignal!=(int)signal||u->chapterModel!=model){
+  u->chapterPhase=(SrChapterPhaseLock){0};
+  u->chapterWireStackValid=0;
+  u->chapterAt=0;
+ }
+ u->chapterSignal=(int)signal;
+ u->chapterModel=model;
+ if(battle)u->chapterBattleModel=battle;
+}
+static void matthias_bind_battle(Unit *u,void *model){
+ matthias_bind_identity(u,model,chapter_battle_model());
+}
+static void view_stage_start_hook(void *view,void *mi){
+ ((void (*)(void *,void *))orig_viewStageStart)(view,mi);
+ Unit *u=event_unit_for_view(view);
+ const SrChapterActor *actor=u?sr_chapter_owner(u->baseName):NULL;
+ if(!actor)return;
+ void *model=rfield(view,"_unitModel");
+ if(actor->signal==CH_SWORD)matthias_bind_battle(u,model);
+ else chapter_bind_phase(u,actor->signal,model,chapter_battle_model());
 }
 /* BattleUnitView.OnDie: 8 managed args plus MethodInfo.
    Only the real-death call is forwarded to the voice queue; the over-kill and
@@ -3208,6 +3945,10 @@ static void die_hook(void *view,uint8_t real,uint8_t over,float ratio,void *skil
     for(int i=0;i<SR_UNIT_MAX;i++)if(g_units[i].used&&g_units[i].view==view){u=&g_units[i];break;}
         int active=enabled_now()&&!cleanup_pending;
     accepted=death_voice_accept(u,active,m_playMultiVoice!=NULL&&m_revive!=NULL);
+    if(u&&active&&setVoice&&!over){
+      Skin *skin=skin_for_app(u,rfield(view,"_curAppearance"));
+      if(skin)lotus_dialogue_queue(u,skin,LotusDialogueDeath);
+    }
     /* 普通杂兵死亡会高频回调，逐条记录会把运行日志刷满。
      * 只立即记录首领死亡或语音被替换的事件；其余按 5 秒窗口折叠成一条。 */
     static DWORD lastDeathLog;
@@ -3282,6 +4023,10 @@ static void change_appearance_hook(void *view,void *name,uint8_t flag,void *mi){
     }
     Skin *skin=actual?skin_for_app(u,actual):NULL;
     if(!u->switching&&!u->retreated&&!sr_visibility_suspended(u->hiddenAppearance,actual))sync_donor_body(skin);
+    if(!u->switching&&actual!=previous){
+      lotus_voice_changed(u,actual);
+      if(skin&&enabled_now()&&!cleanup_pending)mirror_lotus_sync(u,skin);
+    }
     u->voiceBoss=voice_skin_owner(skin);
     break;
   }
@@ -3525,7 +4270,8 @@ static void pump_transform_intro(void){
 }
 #include "chapter_forms_runtime.inc"
 static void apply_internal_form(Unit *u){
- if(!u||u->dead||u->switching||!u->view||g_presentationGate||g_anyViewerActive)return;
+ if(!u||u->dead||u->switching||!u->view||g_presentationGate)return;
+ if(g_anyViewerActive&&(u->viewerActive||sr_chapter_signal(u->baseName,u->stageSource)!=CH_SWORD))return;
  /* Do not let legacy form rules alter the current form when a newly selected
     group cannot yet evaluate its conditions. */
  if(u->stageGroup>0&&u->stageRevision==g_stageGroups.revision&&u->stageChoice<0)return;
@@ -3728,7 +4474,7 @@ static int hot_pool_compatible(const PoolRow *rows,uint32_t count){
  if(count<g_rowCount||count>SR_ROW_MAX)return 0;
  for(uint32_t i=0;i<count;i++){
   const PoolRow *r=&rows[i];
-  if(!memchr(r->identity,0,64)||!memchr(r->asset_key,0,128)||!memchr(r->appearance_name,0,64)||!memchr(r->base_identity,0,64)||!memchr(r->group_id,0,64)||!isfinite(r->weight)||r->weight<0||r->weight>1000000)return 0;
+  if(r->sinner<101||r->sinner>112||!memchr(r->identity,0,64)||!memchr(r->asset_key,0,128)||!memchr(r->appearance_name,0,64)||!memchr(r->base_identity,0,64)||!memchr(r->group_id,0,64)||!isfinite(r->weight)||r->weight<0||r->weight>1000000)return 0;
   if(sr_pool_find_key(rows,i,r)>=0)return 0;
   int old=sr_pool_find_key(g_rows,g_rowCount,r);
   if(old<0){
@@ -3753,20 +4499,51 @@ static int hot_pool_compatible(const PoolRow *rows,uint32_t count){
  }
  return 1;
 }
+static unsigned reload_changed_sinners(const PoolRow *rows,uint32_t count){
+ unsigned changed=0;
+ for(uint32_t i=0;i<count;i++){
+  const PoolRow *r=&rows[i];
+  int old=sr_pool_find_key(g_rows,g_rowCount,r);
+  if(old<0||g_rows[old].enabled!=r->enabled||g_rows[old].excluded!=r->excluded||
+     g_rows[old].weight!=r->weight||strcmp(g_rows[old].rule_id,r->rule_id)||
+     (i<candidateOrderCount&&candidateOrder[i]!=old))
+   changed|=1u<<(r->sinner-101);
+ }
+ return changed;
+}
+static int reload_waiting_for_action(unsigned changed){
+ for(int i=0;i<SR_UNIT_MAX;i++){
+  const Unit *u=&g_units[i];
+  if(!u->used||u->dead||u->retreated||u->sinner<101||u->sinner>112||
+     !(changed&(1u<<(u->sinner-101))))continue;
+  if(u->viewerActive||u->motionCount||u->clashDepth||u->switching||
+     (u->playback.status>=PlaybackReady&&u->playback.status<=PlaybackPaused&&
+      u->playback.receiver&&motion_busy_mask(u->playback.receiver)))return 1;
+ }
+ return 0;
+}
 static void reload_probabilities(void){
+ static unsigned deferred_revision,deferred_sinners;
  if(!g_cfg)return;
  uint32_t revision=g_cfg->reserved[0];if(!revision||revision==reload_seen)return;
+ if(revision==deferred_revision&&reload_waiting_for_action(deferred_sinners))return;
  wchar_t path[32768];sr_data_path(g_self,path,32768,L"native_pools.bin");if(!path[0])return;
  HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,NULL,OPEN_EXISTING,0,NULL);
  if(f==INVALID_HANDLE_VALUE)return;
  uint32_t newCount=0;
  int ok=pool_read(f,reload_rows,&newCount);
- CloseHandle(f);reload_seen=revision;
- if(!ok){bootlog("probability reload rejected: invalid pool snapshot; retaining last valid weights");return;}
- if(!hot_pool_compatible(reload_rows,newCount)){bootlog("probability reload rejected: incompatible pool membership; retaining last valid weights");return;}
+ CloseHandle(f);
+ if(!ok){reload_seen=revision;bootlog("probability reload rejected: invalid pool snapshot; retaining last valid weights");return;}
+ if(!hot_pool_compatible(reload_rows,newCount)){reload_seen=revision;bootlog("probability reload rejected: incompatible pool membership; retaining last valid weights");return;}
+ unsigned changed=reload_changed_sinners(reload_rows,newCount);
+ if(reload_waiting_for_action(changed)){
+  deferred_revision=revision;deferred_sinners=changed;return;
+ }
+ reload_seen=revision;
  for(uint32_t i=0;i<g_rowCount;i++){
   PoolRow *r=&reload_rows[incoming_for_old[i]];
   g_rows[i].enabled=r->enabled;g_rows[i].excluded=r->excluded;g_rows[i].weight=r->weight;
+  memcpy(g_rows[i].rule_id,r->rule_id,sizeof(r->rule_id));
  }
  candidateOrderCount=0;
  for(uint32_t i=0;i<newCount;i++){
@@ -3775,12 +4552,11 @@ static void reload_probabilities(void){
   candidateOrder[candidateOrderCount++]=old;
  }
  auto_forms_load();
- q_head=q_tail=0;
  for(int i=0;i<SR_UNIT_MAX;i++){
-  Unit *u=&g_units[i];if(!u->used||u->dead)continue;
-  u->pending=u->wanted=-1;u->stageWanted=-1;u->attackDrawValid=0;u->ncand=0;u->warmCursor=0;
-  if(u->preserveSpecial)continue;
+  Unit *u=&g_units[i];if(!u->used||u->dead||u->preserveSpecial||u->sinner<101||u->sinner>112||
+                         !(changed&(1u<<(u->sinner-101))))continue;
   uint32_t previous=candidate_signature(u);
+  u->pending=u->wanted=-1;u->stageWanted=-1;u->attackDrawValid=0;u->warmCursor=0;
   rebuild_candidates(u);
   startup_pool_changed(u);
   /* 规则集启用/停用会改变候选集合：下一次空闲帧立刻重新抽外观。 */
@@ -3820,6 +4596,7 @@ static void tick(void){
    if(visibleAttacks[k].root)visible_attack_tick(&g_units[k],GetTickCount());
   }
   voice_refresh_poll_at(GetTickCount());
+  kira_voice_tick();
   if(enabled_now()&&!cleanup_pending)voice_pump();else sr_voice_clear();
   private_voice_tick(enabled_now()&&!cleanup_pending);
   imported_wav_tick(enabled_now()&&!cleanup_pending);
@@ -3923,6 +4700,20 @@ static void tick(void){
      if(held&&held->go&&go_active_self(held->go)==0)set_active(held->go,1);
     }
     Skin *held=held_appearance(u);
+    if(held&&held->matthiasLiveHit.animator)matthias_live_hit_tick(u,held);
+    if(g_frame%3==0){
+     playback_sample(u,u->playbackGeneration);
+     matthias_unseal_tail_voice_tick(u);
+    }
+    if(held&&!matthias_pose_current(u,held)&&(held->matthiasHitAt||held->matthiasRestoreAfter))
+     matthias_pose_discard(held);
+    if(held&&held->matthiasHitAt){
+     DWORD elapsed=GetTickCount()-held->matthiasHitAt;
+     if(elapsed>=140)held->matthiasHitAt=0;
+     else if(held->matthiasPose[1].root&&visible_hit_skin(u)==held&&
+             sr_matthias_rank(held->look,held->internalStage)==held->matthiasPose[1].rank)
+      sample_matthias_pose(held,1);
+    }
     if(held&&held->bodyVisibility){
      void *actual=rfield(u->view,"_curAppearance");
      if((actual==held->app||(actual==u->baseApp&&u->staticHidden))&&!sr_visibility_suspended(u->hiddenAppearance,actual))
@@ -3932,11 +4723,31 @@ static void tick(void){
     if(g_frame%15==0)poll_paired_native(u);
     update_stage_group(u);
     if(u->roundPending||!u->formState.round_seen){u->roundSanity=u->sanity;u->roundSanityValid=u->sanityValid;}
-    if(u->roundPending){sr_form_round(&u->formState,u->observedRound,u->sanity,u->sanityValid);u->roundPending=0;}
+    if(u->roundPending){
+     sr_form_round(&u->formState,u->observedRound,u->sanity,u->sanityValid);u->roundPending=0;
+     int rank=sr_chapter_phase_rank(&u->matthiasPhase);
+     if(sr_matthias_live_hit_rank(rank)){
+      char line[191];snprintf(line,sizeof(line),"Matthias PHASE%d_TURN view=%p model=%p battle=%u round=%llu rev=%u",
+       rank,u->view,u->matthiasUnitModel,u->matthiasBattle,(unsigned long long)u->observedRound,u->matthiasPhase.revision);bootlog(line);
+     }
+    }
     if(!g_presentationGate&&!u->motionCount)apply_pending(u,i);
     if(!g_presentationGate&&!u->viewerActive)retain_last_appearance(u);
-    if(!g_presentationGate&&!g_anyViewerActive){update_donor_form(u);apply_internal_form(u);}
-    else u->idleRestoreFrames=0;
+    if(held&&held->matthiasRestoreAfter&&matthias_pose_current(u,held)&&!g_presentationGate&&!u->viewerActive&&
+       !presentation_busy(u->baseApp)&&!presentation_busy(held->app)&&
+       (LONG)(GetTickCount()-held->matthiasRestoreAfter)>=0&&rfield(u->view,"_curAppearance")==held->app){
+      held->matthiasRestoreAfter=0;
+      playback_begin(held->app);
+      unsigned recovery=u->playbackGeneration;
+      ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(
+        held->app,donor_idle_detail(held->app),0,0,0,NULL,0,m_changeMotion);
+      matthias_resume_idle(u,held,recovery,"idle-restored");
+    }
+    if(!g_presentationGate&&!g_anyViewerActive)update_donor_form(u);
+    if(!g_presentationGate&&(!g_anyViewerActive||!u->viewerActive))apply_internal_form(u);
+    matthias_keep_visible_pose(u,held_appearance(u));
+    matthias_unseal_report_commit(u);
+    if(g_presentationGate||g_anyViewerActive)u->idleRestoreFrames=0;
   }
   pump_transform_intro();
   {static DWORD scanAt;DWORD now=GetTickCount();int live=0;for(int k=0;k<SR_UNIT_MAX;k++)if(g_units[k].used&&!g_units[k].dead){live=1;break;}
@@ -4001,6 +4812,27 @@ static int add_hook(void *method,void *detour,void **original){
   g_originals[g_hookCount]=original;
   g_hookCount++;
   return 1;
+}
+static void install_kira_voice_hooks(void){
+ HMODULE fmod=GetModuleHandleW(L"fmodstudio.dll");
+ if(!fmod||g_hookCount+2>=HOOK_MAX)return;
+ kiraDescription=(void *)GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetDescription");
+ kiraPath=(void *)GetProcAddress(fmod,"FMOD_Studio_EventDescription_GetPath");
+ kiraState=(void *)GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetPlaybackState");
+ kiraGain=(void *)GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetVolume");
+ kiraGroup=(void *)GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetChannelGroup");
+ kiraDSP=(void *)GetProcAddress(fmod,"FMOD5_ChannelGroup_GetDSP");
+ kiraMeterOn=(void *)GetProcAddress(fmod,"FMOD5_DSP_SetMeteringEnabled");
+ kiraMeterRead=(void *)GetProcAddress(fmod,"FMOD5_DSP_GetMeteringInfo");
+ void *start=(void *)GetProcAddress(fmod,"FMOD_Studio_EventInstance_Start");
+ void *volume=(void *)GetProcAddress(fmod,"FMOD_Studio_EventInstance_SetVolume");
+ if(!kiraDescription||!kiraPath||!kiraState||!start||!volume)return;
+ if(add_hook(&start,kira_audio_start,(void **)&orig_kiraStart)&&
+    add_hook(&volume,kira_audio_volume,(void **)&orig_kiraVolume)){
+  if(m_kiraCreate)add_hook(m_kiraCreate,kira_voice_create_hook,&orig_kiraCreate);
+  if(m_kiraViewInstance)add_hook(m_kiraViewInstance,kira_voice_view_instance_hook,&orig_kiraViewInstance);
+  bootlog("Kira voice instance routes queued");
+ }
 }
 static void *m_applicationQuit,*orig_applicationQuit;
 #include "sprite_observe_filter.h"
@@ -4093,7 +4925,26 @@ static int install_hooks(void){
   add_hook(m_startDuel,start_duel_hook,&orig_startDuel);
   add_hook(m_getMotion,get_motion_hook,&orig_getMotion);
   add_hook(m_endTimeline,timeline_end_hook,&orig_endTimeline);
+  if(m_releaseAudit)add_hook(m_releaseAudit,release_audit,&orig_releaseAudit);
+  if(m_skillStartAudit)add_hook(m_skillStartAudit,skill_start_audit,&orig_skillStartAudit);
   add_hook(m_viewDestroy,view_destroy_hook,&orig_viewDestroy);
+  if(m_viewStageStart&&add_hook(m_viewStageStart,view_stage_start_hook,&orig_viewStageStart))
+    bootlog("Matthias native stage start bound");
+  if(m_matthiasRankRound&&add_hook(m_matthiasRankRound,chapter_matthias_round_hook,&orig_matthiasRankRound))
+    bootlog("Matthias shared phases round controller bound");
+  if(m_matthiasUnsealEnd&&add_hook(m_matthiasUnsealEnd,matthias_unseal_end_hook,&orig_matthiasUnsealEnd))
+    bootlog("Matthias 1111508 native unlock end bound");
+  if(m_matthiasViewerEnd&&add_hook(m_matthiasViewerEnd,matthias_viewer_end_hook,&orig_matthiasViewerEnd))
+    bootlog("Matthias 1111508 presentation end bound");
+  if(m_wireEffectActive&&add_hook(m_wireEffectActive,chapter_wire_effect_active_hook,&orig_wireEffectActive))
+    bootlog("Kira stock attack effect activation bound");
+  if(m_animatorPlayHash&&m_animatorHash&&m_animatorHasState&&add_hook(m_animatorPlayHash,matthias_animator_play_hook,&orig_animatorPlayHash))
+    bootlog("Matthias native hit animation selection bound");
+  if(m_matthiasOutline&&add_hook(m_matthiasOutline,matthias_outline_hook,&orig_matthiasOutline))
+    bootlog("Matthias selection outline observation bound");
+  bootlog(m_matthiasAnimatorState&&m_matthiasAnimatorUpdate?
+   "Matthias shared phases Animator evaluation and observation bound":"Matthias shared phases Animator evaluation unavailable");
+  bootlog(m_matthiasStageInstance&&m_matthiasStageModel?"Matthias battle identity bound":"Matthias battle identity using unit lifetime");
   if(m_die)add_hook(m_die,die_hook,&orig_die);
   if(m_setViewVoice&&m_checkVoiceIndex&&add_hook(m_setViewVoice,voice_view_hook,&orig_setViewVoice))bootlog("战斗语音视图已注册");
   if(m_registerAppearanceVoice&&m_addMultiVoice&&add_hook(m_registerAppearanceVoice,voice_timeline_hook,&orig_registerAppearanceVoice))
@@ -4104,6 +4955,7 @@ static int install_hooks(void){
     voicePairReady=add_hook(m_playMultiVoice,voice_multi_hook,&orig_multiVoice);
     if(voicePairReady)bootlog("战斗语音事件所有权已注册");
   }
+  if(m_registerAppearanceVoice&&m_addMultiVoice&&m_kiraCreate)install_kira_voice_hooks();
   if(m_printBubble)bootlog(add_hook(m_printBubble,print_bubble_hook,&orig_printBubble)?"基础对话气泡钩子已安装":"基础对话气泡钩子失败；保留原生气泡");
   else bootlog("base bubble method unavailable; native bubbles retained");
   if(m_revive&&!add_hook(m_revive,revive_hook,&orig_revive))m_revive=NULL;
@@ -4364,6 +5216,13 @@ static int resolve_all(void){
     if(!m_setAnimSpeed)m_setAnimSpeed=find_method(c_appearance,"SetAnimSpeed",1);
   }
   m_cancelDelay=find_method(c_appearance,"CancelSkillPresentationDelay",0);
+  {const char *types[]={"CharacterAppearance+TimelineDelayReleaseCallback"};
+   m_releaseAudit=pick_method(c_appearance,"CompleteTimelineDelayRelease",types,1);
+   if(!m_releaseAudit)m_releaseAudit=find_method(c_appearance,"CompleteTimelineDelayRelease",1);
+   if(m_releaseAudit&&!team_returns(m_releaseAudit,"System.Void"))m_releaseAudit=NULL;}
+  {void *base=klass(g_game,"","BattleSkillViewBase");
+   void *method=base?find_method(base,"Skill_Start",0):NULL;
+   if(method&&team_returns(method,"System.Void"))m_skillStartAudit=method;}
   m_resetTimeline=find_method(c_appearance,"ResetTimeline",0);
   {const char *types[]={"UnityEngine.Playables.PlayableDirector"};
    m_endTimeline=pick_method(c_appearance,"OnEndTimelineCallBack",types,1);
@@ -4377,6 +5236,51 @@ static int resolve_all(void){
     bootlog(m_changeAppearance?"解析：ChangeAppearance 已识别类型":"解析：ChangeAppearance 仅识别参数数量");
   }
   m_viewDestroy=find_method(c_view,"OnDestroy",0);
+  m_viewStageStart=find_method(c_view,"OnStageStart",0);
+  if(m_viewStageStart&&(!team_instance_method(c_view,m_viewStageStart)||!team_returns(m_viewStageStart,"System.Void")))m_viewStageStart=NULL;
+  {
+   const char *outlineTypes[]={"System.Boolean","System.Boolean"};
+   m_matthiasOutline=pick_method(c_view,"SetCurrentSelectHighlightByCommand",outlineTypes,2);
+   if(m_matthiasOutline&&(!team_instance_method(c_view,m_matthiasOutline)||!team_returns(m_matthiasOutline,"System.Void")))m_matthiasOutline=NULL;
+  }
+  {
+   void *c=g_animation?klass(g_animation,"UnityEngine","Animator"):NULL;
+   const char *playTypes[]={"System.Int32","System.Int32","System.Single"};
+   const char *hashTypes[]={"System.String"},*hasTypes[]={"System.Int32","System.Int32"};
+   m_animatorPlayHash=c?pick_method(c,"Play",playTypes,3):NULL;
+   m_animatorHash=c?pick_method(c,"StringToHash",hashTypes,1):NULL;
+   m_animatorHasState=c?pick_method(c,"HasState",hasTypes,2):NULL;
+   const char *stateTypes[]={"System.Int32"};
+   m_matthiasAnimatorState=c?pick_method(c,"GetCurrentAnimatorStateInfo",stateTypes,1):NULL;
+   if(m_matthiasAnimatorState&&!team_returns(m_matthiasAnimatorState,"UnityEngine.AnimatorStateInfo"))m_matthiasAnimatorState=NULL;
+   const char *updateTypes[]={"System.Single"};
+   m_matthiasAnimatorUpdate=c?pick_method(c,"Update",updateTypes,1):NULL;
+   if(m_matthiasAnimatorUpdate&&!team_returns(m_matthiasAnimatorUpdate,"System.Void"))m_matthiasAnimatorUpdate=NULL;
+   if(m_animatorPlayHash&&(!team_instance_method(c,m_animatorPlayHash)||!team_returns(m_animatorPlayHash,"System.Void")))m_animatorPlayHash=NULL;
+   if(m_animatorHash&&(sr_method_is_static(m_animatorHash,c)!=1||!team_returns(m_animatorHash,"System.Int32")))m_animatorHash=NULL;
+   if(m_animatorHasState&&(!team_instance_method(c,m_animatorHasState)||!team_returns(m_animatorHasState,"System.Boolean")))m_animatorHasState=NULL;
+  }
+  {
+   void *c=klass(g_game,"","CharacterAppearanceUB_a1c9p2_1");
+   m_matthiasRankRound=c?find_method(c,"UpdateBuffRankInfo_Round",0):NULL;
+   if(m_matthiasRankRound&&(!team_instance_method(c,m_matthiasRankRound)||!team_returns(m_matthiasRankRound,"System.Void")))m_matthiasRankRound=NULL;
+   c=klass(g_game,"","StageController");
+   m_matthiasStageInstance=c?find_method(c,"get_Instance",0):NULL;
+   m_matthiasStageModel=c?find_method(c,"get_StageModel",0):NULL;
+   if(m_matthiasStageModel&&!team_returns(m_matthiasStageModel,"StageModel"))m_matthiasStageModel=NULL;
+   c=klass(g_game,"","SkillAbility_ChangeSwordBuff1111508");
+   const char *endTypes[]={"BattleActionModel","System.Nullable<System.Boolean>","BATTLE_EVENT_TIMING"};
+   m_matthiasUnsealEnd=c?pick_method(c,"OnEndAttack",endTypes,3):NULL;
+   if(m_matthiasUnsealEnd&&(!team_instance_method(c,m_matthiasUnsealEnd)||!team_returns(m_matthiasUnsealEnd,"System.Void")))m_matthiasUnsealEnd=NULL;
+   if(!m_matthiasUnsealEnd)bootlog("Matthias 1111508 nullable OnEndAttack signature unresolved");
+   c=klass(g_game,"","BattleSkillViewer");
+   m_matthiasViewerEnd=c?find_method(c,"EndViewer",0):NULL;
+   if(m_matthiasViewerEnd&&(!team_instance_method(c,m_matthiasViewerEnd)||!team_returns(m_matthiasViewerEnd,"System.Void")))m_matthiasViewerEnd=NULL;
+   c=klass(g_game,"","CharacterAttackEffect");
+   const char *activeTypes[]={"System.Boolean"};
+   m_wireEffectActive=c?pick_method(c,"SetActiveEffect",activeTypes,1):NULL;
+   if(m_wireEffectActive&&(!team_instance_method(c,m_wireEffectActive)||!team_returns(m_wireEffectActive,"System.Void")))m_wireEffectActive=NULL;
+  }
   m_revive=find_method(c_view,"OnReviveView",1);
   m_die=find_method(c_view,"OnDie",8);
   bootlog(m_die?"解析：OnDie 参数数量 8":"解析：OnDie 缺失；首领死亡语音已禁用");
@@ -4388,6 +5292,9 @@ static int resolve_all(void){
     const char *viewVoiceTypes[]={"Voice.BattleCharacterVoiceType","System.Boolean","BattleSkillViewer"};
     m_setViewVoice=pick_method(c_view,"SetPlayVoice",viewVoiceTypes,3);
     if(m_setViewVoice&&(!team_instance_method(c_view,m_setViewVoice)||!team_returns(m_setViewVoice,"System.Void")))m_setViewVoice=NULL;
+    const char *viewInstanceTypes[]={"FMOD.Studio.EventInstance"};
+    m_kiraViewInstance=pick_method(c_view,"SetPlayVoice_Instance",viewInstanceTypes,1);
+    if(m_kiraViewInstance&&(!team_instance_method(c_view,m_kiraViewInstance)||!team_returns(m_kiraViewInstance,"System.Void")))m_kiraViewInstance=NULL;
     void *mixer=((void *(*)(void *,const char *,const char *))api[API_CLASS])(g_game,"","FMODCustomEventMixerBehaviour_Voice");
     const char *segmentTypes[]={"SD.CharacterAppearance","FMOD.Studio.EventInstance","FMODVoiceSegmentBehaviour"};
     m_registerAppearanceVoice=mixer?pick_method(mixer,"RegisterAppearanceVoice",segmentTypes,3):NULL;
@@ -4398,10 +5305,13 @@ static int resolve_all(void){
       const char *multi[]={"System.Int32","System.String","BattleUnitView","System.Boolean","System.Boolean","System.Single"};
       const char *lookup[]={"System.String","System.Int32","System.Int32","System.String&","System.String&"};
       const char *add[]={"FMOD.Studio.EventInstance","System.Int32","Voice.VoiceType","System.Single","System.Boolean","System.Single","System.String","System.Boolean","System.String","System.Boolean","System.Boolean"};
+      const char *create[]={"System.String","System.Boolean"};
       m_printBubble=pick_method(vgk,"PrintSpeechBubble",bubble,4);
       m_playMultiVoice=pick_method(vgk,"PlayMultiVoice",multi,6);
       m_checkVoiceIndex=pick_method(vgk,"CheckVoiceIndex",lookup,5);
       m_addMultiVoice=pick_method(vgk,"AddMultiVoice",add,11);
+      m_kiraCreate=pick_method(vgk,"CreateVoiceInstance",create,2);
+      if(m_kiraCreate&&(!linked_is_static(vgk,m_kiraCreate)||!team_returns(m_kiraCreate,"FMOD.Studio.EventInstance")))m_kiraCreate=NULL;
       if(m_printBubble&&(!linked_is_static(vgk,m_printBubble)||!team_returns(m_printBubble,"System.Void")))m_printBubble=NULL;
       if(m_playMultiVoice&&(!linked_is_static(vgk,m_playMultiVoice)||!team_returns(m_playMultiVoice,"VoiceEventClass")))m_playMultiVoice=NULL;
       if(m_addMultiVoice&&(!linked_is_static(vgk,m_addMultiVoice)||!team_returns(m_addMultiVoice,"VoiceEventClass")))m_addMultiVoice=NULL;
@@ -4529,6 +5439,7 @@ static DWORD WINAPI run(void *unused){
     if(!label)continue;
     if(!strcmp(label,"Assembly-CSharp.dll"))g_game=image;
     else if(!strcmp(label,"UnityEngine.CoreModule.dll"))g_core=image;
+    else if(!strcmp(label,"UnityEngine.AnimationModule.dll"))g_animation=image;
     else if(!strcmp(label,"UnityEngine.AssetBundleModule.dll"))localBundleImage=image;
     else if(!strcmp(label,"UnityEngine.UIModule.dll"))g_ui=image;
     else if(!strcmp(label,"UnityEngine.JSONSerializeModule.dll"))g_json=image;

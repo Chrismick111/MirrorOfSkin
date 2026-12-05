@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from delete_imported import delete_many, rule_paths
 from import_packages import (DIRECTORY, MARKER, encode_index, ensure_library, index_path, locator_path, managed_root,
-                             read_index, read_library, relative_model_path, valid_identity)
+                             read_index, read_library, relative_model_path, valid_identity, migrate_legacy)
 
 CATALOG = 'Assets/runtime/all_sinners_pools.json'
 BUNDLE_NAME = re.compile(r'(?:[a-f0-9]{64}|BRoland)\.bundle')
@@ -281,7 +281,10 @@ def refresh_packages(root, addon, *, lock_factory):
     report = {'removed': [], 'blocked': []}
     with lock_factory(root/'workbench-save.lock'):
         try:
-            ensure_library(root, addon)
+            report["blocked"].extend(migrate_legacy(addon, root))
+            if report["blocked"]:
+                return report
+            ensure_library(root, addon, migrate=False)
             index = read_index(root)
             if not index['packages']:
                 return report

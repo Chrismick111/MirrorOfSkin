@@ -11,7 +11,7 @@ import os
 import pathlib
 import struct
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 4
 FILE_NAME = 'settings.json'
 EXAMPLE_NAME = 'settings.example.json'
 NATIVE_NAME = 'native_ui.bin'
@@ -28,7 +28,11 @@ DEFAULT = {
         'buff': True,
         'blood_off': False,
     },
+    'voice_takeover_enabled': True,
 }
+LEGACY_VOICE_GROUPS = ('kira_voice', 'lotus_voice')
+VOICE_CONFIGURED = 1 << 12
+VOICE_ENABLED = 1 << 13
 FLAG_BITS = (
     ('enabled', 1 << 0),
     ('skill_name', 1 << 1),
@@ -63,7 +67,8 @@ def _version(data):
 
 def _copy_default():
     return {'version': SCHEMA_VERSION,
-            'cosmetic_ui': dict(DEFAULT['cosmetic_ui'])}
+            'cosmetic_ui': dict(DEFAULT['cosmetic_ui']),
+            'voice_takeover_enabled': DEFAULT['voice_takeover_enabled']}
 
 
 def _normalize(raw):
@@ -71,14 +76,24 @@ def _normalize(raw):
     settings = _copy_default()
     if not isinstance(raw, dict):
         return settings
+    settings.update({key: value for key, value in raw.items()
+                     if key not in settings and key not in LEGACY_VOICE_GROUPS})
     version = _version(raw)
     if version > 0:
         settings['version'] = version
-    ui = raw.get('cosmetic_ui')
-    if isinstance(ui, dict):
-        for key in DEFAULT['cosmetic_ui']:
-            if isinstance(ui.get(key), bool):
-                settings['cosmetic_ui'][key] = ui[key]
+    values = raw.get('cosmetic_ui')
+    if isinstance(values, dict):
+        settings['cosmetic_ui'].update({key: value for key, value in values.items()
+                                       if key not in DEFAULT['cosmetic_ui'] or isinstance(value, bool)})
+    takeover = raw.get('voice_takeover_enabled')
+    if isinstance(takeover, bool):
+        settings['voice_takeover_enabled'] = takeover
+    elif version < SCHEMA_VERSION:
+        flags = [raw[group][key] for group in LEGACY_VOICE_GROUPS
+                 if isinstance(raw.get(group), dict) for key in ('follow', 'hide_source')
+                 if isinstance(raw[group].get(key), bool)]
+        if flags:
+            settings['voice_takeover_enabled'] = any(flags)
     return settings
 
 
@@ -88,6 +103,9 @@ def native_flags(settings):
     for key, bit in FLAG_BITS:
         if ui.get(key) is True:
             flags |= bit
+    flags |= VOICE_CONFIGURED
+    if settings.get('voice_takeover_enabled', True):
+        flags |= VOICE_ENABLED
     return flags
 
 
@@ -125,10 +143,13 @@ def load(data_root, addon_root, log=None, persist=True):
     path = data_root / FILE_NAME
     current = _read(path)
     reason = ''
+    original = None
     if current is None:
         settings = example
         settings['version'] = max(settings['version'], SCHEMA_VERSION)
         if persist:
+            if path.exists():
+                raise ValueError('无法读取现有功能设置：' + str(path))
             _write_json(path, settings)
             reason = 'initialized'
     else:
@@ -138,12 +159,25 @@ def load(data_root, addon_root, log=None, persist=True):
             # Keep the user's values, add any new defaults, and stamp the schema.
             settings['version'] = SCHEMA_VERSION
             if persist:
+                backup = path.with_name('settings.before-schema-%d.json' % SCHEMA_VERSION)
+                original = path.read_bytes()
+                if not backup.exists():
+                    temporary = backup.with_suffix('.tmp')
+                    temporary.write_bytes(original)
+                    os.replace(temporary, backup)
                 _write_json(path, settings)
                 reason = 'upgraded %d->%d' % (current_version, SCHEMA_VERSION)
         elif settings != current and persist:
             _write_json(path, settings)
             reason = 'normalized'
-    changed = write_native(data_root, settings) if persist else False
+    try:
+        changed = write_native(data_root, settings) if persist else False
+    except OSError:
+        if original is not None:
+            temporary = path.with_name(path.name + '.settings.tmp')
+            temporary.write_bytes(original)
+            os.replace(temporary, path)
+        raise
     if log and (reason or changed):
         detail = reason or 'native mirror refreshed'
         log('feature settings %s version=%d cosmetic_ui=%s'
@@ -162,11 +196,16 @@ def save(data_root, addon_root, incoming, log=None):
     for key in DEFAULT['cosmetic_ui']:
         if key in ui and not isinstance(ui[key], bool):
             raise ValueError('外观覆盖开关必须是布尔值')
+    if ('voice_takeover_enabled' in incoming and
+            not isinstance(incoming['voice_takeover_enabled'], bool)):
+        raise ValueError('语音接管开关必须是布尔值')
     current = load(data_root, addon_root, log)
     merged = _normalize(current)
     for key in DEFAULT['cosmetic_ui']:
         if key in ui:
             merged['cosmetic_ui'][key] = ui[key]
+    if 'voice_takeover_enabled' in incoming:
+        merged['voice_takeover_enabled'] = incoming['voice_takeover_enabled']
     merged['version'] = max(_version(current), SCHEMA_VERSION)
     _write_json(pathlib.Path(data_root) / FILE_NAME, merged)
     write_native(data_root, merged)

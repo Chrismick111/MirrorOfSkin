@@ -701,8 +701,14 @@ def main():
     parser.add_argument('--addon',type=Path,default=HERE.parent)
     parser.add_argument('--name',help='工作台中的显示名称')
     parser.add_argument('--json',action='store_true')
+    parser.add_argument('--owner-pid',type=int,help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
+        if args.owner_pid is not None:
+            from host_lifetime import contain_descendants, exit_with_owner
+            exit_with_owner(args.owner_pid)
+            if contain_descendants() is False:
+                raise RuntimeError('当前宿主无法管理导入子进程')
         def show_progress(percent, message):
             print(f'[{percent:3}%] {message}', flush=True)
         rows = import_skin(args.archive,args.addon,name=args.name,progress=None if args.json else show_progress)

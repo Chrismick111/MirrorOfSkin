@@ -1,7 +1,6 @@
 /* No Unity hierarchy work in ChangeMotion or timeline-end callbacks.
    All queued native calls are delivered after the old callback stack returns. */
 #include "queue_scope.h"
-static int g_timelineEndDepth;
 static int g_motionDispatchDepth;
 static void *m_endTimeline,*orig_endTimeline;
 static int motion_busy_mask(void *app){
@@ -18,7 +17,8 @@ static int motion_handoff_busy(void *app,PendingMotion *m){
  /* Only a completed native end callback proves its delegates were delivered.
     Their retained references do not prove playback is still in progress.
     Never exempt a running timeline/director, or another appearance. */
- if(m->endReturned&&app==m->source)mask&=9;
+ Unit *u=unit_for_app(app);
+ if(m->endReturned&&app==m->source&&(!m->scoped||(u&&m->captureGeneration==u->playbackGeneration)))mask&=9;
  return mask!=0;
 }
 static int motion_completed_tail(Unit *u,PendingMotion *m,void *current,int mask){
@@ -26,13 +26,18 @@ static int motion_completed_tail(Unit *u,PendingMotion *m,void *current,int mask
  /* The first coin (including a single-coin skill) can follow a completed
     clash/idle director. End callbacks may return BEFORE motion_capture. */
  if(u->endedApp==current&&u->endedDirector&&u->endedGeneration==u->playbackGeneration&&
-    u->endedDirector==rfield(current,"_playableDirector"))return 1;
+    u->endedDirector==rfield(current,"_playableDirector")&&
+    (!m->scoped||(m->captureGeneration==u->endedGeneration&&u->endedAsset&&u->endedAsset==playback_asset(u->endedDirector)&&
+     u->playback.generation==u->endedGeneration&&u->playback.status==PlaybackCompleted&&
+     u->playback.action==m->action&&u->playback.viewer==m->viewer&&m->coin>u->playback.coin)))return 1;
+ if(m->scoped)return 0;
  return u->deliveredValid&&
    u->deliveredApp==current&&m->action&&u->deliveredAction==m->action&&
    m->coin>u->deliveredCoin&&u->observedAction==m->action&&u->observedViewer;
 }
 static void motion_release(PendingMotion *m){
- ui_unroot(m->sourceRoot);ui_unroot(m->callbackRoot);memset(m,0,sizeof(*m));
+ ui_unroot(m->sourceRoot);ui_unroot(m->callbackRoot);
+ ui_unroot(m->actionRoot);ui_unroot(m->viewerRoot);memset(m,0,sizeof(*m));
 }
 static void motion_clear(Unit *u){
  for(int i=0;i<u->motionCount;i++)motion_release(&u->motions[i]);u->motionCount=0;
@@ -47,6 +52,12 @@ static int motion_capture(void *self,int detail,uint8_t a1,int index,uint8_t a3,
  PendingMotion m={0};m.source=self;m.detail=detail;m.index=index;m.a1=a1;m.a3=a3;m.a5=a5;m.callback=callback;m.method=mi;
  m.row=u->wanted;m.coin=u->wantedSourceCoin;m.tier=u->coinTier;m.last=u->coinLast;m.action=rfield(u->view,"_currentActionLog");
  m.viewer=u->observedViewer;
+ int liveCoin=current_attack_coin(u);
+ if(liveCoin>=0&&m.action==u->observedAction){
+  m.scoped=1;m.coin=liveCoin;m.captureGeneration=u->playbackGeneration;
+  m.actionRoot=ui_root(m.action);m.viewerRoot=ui_root(m.viewer);
+  if(!m.actionRoot||!m.viewerRoot){motion_release(&m);return 0;}
+ }
  if(u->skins[k].chapterActor)m.chapterSkill=chapter_skill_id(u,m.action);
  Skin *sourceSkin=skin_for_app(u,self);
  if(!sourceSkin&&self==u->baseApp&&u->staticHidden)sourceSkin=held_appearance(u);
@@ -67,13 +78,15 @@ static int motion_capture(void *self,int detail,uint8_t a1,int index,uint8_t a3,
   void *last=find_method(ui_class(u->observedViewer),"IsLastCoin",1);int minus=-1;void *args[]={&minus};
   value=last?call_bool(last,u->observedViewer,args):-1;if(value>=0)m.last=value;
  }
- m.sourceRoot=ui_root(self);if(!m.sourceRoot)return 0;
+ m.sourceRoot=ui_root(self);if(!m.sourceRoot){motion_release(&m);return 0;}
  if(callback){m.callbackRoot=ui_root(callback);if(!m.callbackRoot){motion_release(&m);return 0;}}
  /* Coalesce only an identical outstanding request. Distinct callbacks/coins
     remain ordered; no callback is overwritten by the following coin. */
  if(u->motionCount){
   PendingMotion *old=&u->motions[u->motionCount-1];
-  if(old->action==m.action&&old->coin==m.coin&&old->detail==m.detail&&old->index==m.index&&old->callback==m.callback){
+  if(old->action==m.action&&old->viewer==m.viewer&&old->source==m.source&&old->captureGeneration==m.captureGeneration&&
+     old->coin==m.coin&&old->detail==m.detail&&old->index==m.index&&old->callback==m.callback&&
+     old->method==m.method&&old->a1==m.a1&&old->a3==m.a3&&old->a5==m.a5){
    motion_release(old);*old=m;u->wanted=-1;return 1;
   }
  }
@@ -85,6 +98,25 @@ static void motion_dispatch(Unit *u,int original_only){
  if(u->dead||!u->view||!rfield(u->view,"m_CachedPtr")){motion_clear(u);return;}
  PendingMotion m=u->motions[0];
  memmove(u->motions,u->motions+1,(u->motionCount-1)*sizeof(PendingMotion));u->motionCount--;
+ if(m.scoped){
+  int live=current_attack_coin(u);
+  if(m.action!=rfield(u->view,"_currentActionLog")||
+     (live>=0&&(m.viewer!=u->observedViewer||m.coin!=live))){
+   bootlog("playback cancelled stale queued viewer/action/coin");
+   motion_release(&m);return;
+  }
+  if(live<0){
+   /* A transient gap in viewer observation does not cancel an otherwise
+      still-current native request. Keep its original receiver and arguments. */
+   if(rfield(m.source,"m_CachedPtr")){
+    g_motionDispatchDepth++;
+    ((void (*)(void *,int,uint8_t,int,uint8_t,void *,uint8_t,void *))orig_changeMotion)(
+      m.source,m.detail,m.a1,m.index,m.a3,m.callback,m.a5,m.method);
+    g_motionDispatchDepth--;
+   }
+   motion_release(&m);return;
+  }
+ }
  void *target=m.source;int detail=m.detail,index=m.index,changed=0;
  void *current=rfield(u->view,"_curAppearance");
  int slot=m.row>=0&&(uint32_t)m.row<g_rowCount?skin_index(u,m.row):-1;
@@ -157,14 +189,39 @@ static void motion_dispatch(Unit *u,int original_only){
 }
 static void timeline_end_hook(void *app,void *director,void *mi){
  Unit *before=unit_for_app(app);unsigned generation=before?before->playbackGeneration:0;
+ void *owner=rfield(app,"_playableDirector");
+ void *asset=director&&director==owner?playback_asset(director):NULL;
  g_timelineEndDepth++;
  ((void (*)(void *,void *,void *))orig_endTimeline)(app,director,mi);
  /* Capture happens during the callback; permit handoff only after it returns. */
  Unit *u=unit_for_app(app);
- if(u&&u->playbackGeneration==generation&&director&&director==rfield(app,"_playableDirector")&&!(motion_busy_mask(app)&7)){
-  u->endedApp=app;u->endedDirector=director;u->endedGeneration=generation;
+ if(before&&u==before&&u->playbackGeneration!=generation)
+  playback_report(&u->playback,"callback-handoff",-1,NAN,NAN);
+ else if(u&&director&&director!=owner)
+  playback_report(&u->playback,"DIRECTOR_MISMATCH",-1,NAN,NAN);
+ if(u&&u==before&&u->playbackGeneration==generation&&director==owner&&owner==rfield(app,"_playableDirector")){
+  PlaybackContext *p=&u->playback;
+  int scoped=p->generation==generation&&p->status!=PlaybackNone;
+  int matching=!scoped||(p->advanced&&p->receiver==app&&p->director==director&&p->asset&&p->asset==asset&&
+    asset==playback_asset(director)&&p->unit==u->view&&p->visible==rfield(u->view,"_curAppearance")&&
+    playback_action_current(u,p));
+  if(scoped&&p->receiver==app&&!matching){
+   const char *reason=!playback_action_current(u,p)?"VIEWER_MISMATCH":
+      p->director!=director?"DIRECTOR_MISMATCH":p->asset&&asset&&p->asset!=asset?"STALE_CALLBACK":"end-unverified";
+   playback_report(p,reason,-1,NAN,NAN);
+  }
+  if(matching&&!(motion_busy_mask(app)&7)){
+   u->endedApp=app;u->endedDirector=director;u->endedGeneration=generation;u->endedAsset=asset;
+   if(scoped&&p->status>=PlaybackReady&&p->status<=PlaybackPaused){
+    p->status=PlaybackCompleted;playback_report(p,"native-end",director_playing(app),playback_scalar(director,"get_time"),playback_scalar(director,"get_duration"));
+   }
+  }
+  if(matching)for(int i=0;i<u->motionCount;i++){
+   PendingMotion *m=&u->motions[i];
+   if(m->source==app&&(!m->scoped||(m->captureGeneration==generation&&asset&&
+     (!scoped||(m->action==p->action&&m->viewer==p->viewer&&m->coin>p->coin)))))m->endReturned=1;
+  }
  }
- if(u)for(int i=0;i<u->motionCount;i++)if(u->motions[i].source==app)u->motions[i].endReturned=1;
  g_timelineEndDepth--;
 }
 

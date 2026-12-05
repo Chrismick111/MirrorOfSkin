@@ -26,7 +26,41 @@ int main(int argc,char **argv){
  static unsigned char bytes[16+SR_SG_MAX*(64+sizeof(SrSgGroup))];
  size_t length=fread(bytes,1,sizeof(bytes),f);fclose(f);
  assert(sr_sg_parse(&g_stageGroups,bytes,length));
+ const SrSgGroup *riens=&g_stageGroups.group[sr_sg_find_id(&g_stageGroups,"ch9_10115")];
+ SrSgStatus phase={.hp=10,.maxhp=100,.chapterValid=1};
+ assert(sr_sg_select(riens,&phase,0)==0); /* Enemy HP threshold is not a player event. */
+ phase.chapterPhase=1;
+ assert(sr_sg_select(riens,&phase,0)==1);
+ SrChapterPhaseLock persistent={0},reversible={0};
+ assert(sr_chapter_phase_update(&persistent,1,1));
+ assert(!sr_chapter_phase_update(&persistent,0,1)&&!sr_chapter_phase_update(&persistent,-1,1));
+ phase.chapterPhase=sr_chapter_phase_rank(&persistent);
+ assert(sr_sg_select(riens,&phase,1)==1);
+ const SrSgGroup *ren=&g_stageGroups.group[sr_sg_find_id(&g_stageGroups,"ch9_11015_alt")];
+ phase.chapterPhase=1;
+ assert(sr_sg_select(ren,&phase,0)==1&&ren->stage[1].form==1&&
+        !strcmp(ren->stage[0].identity,ren->stage[1].identity));
+ assert(sr_chapter_phase_update(&reversible,1,0)&&!sr_chapter_phase_update(&reversible,-1,0));
+ assert(sr_chapter_phase_update(&reversible,0,0)&&sr_chapter_phase_rank(&persistent)==1);
+ phase.chapterPhase=sr_chapter_phase_rank(&reversible);
+ assert(sr_sg_select(ren,&phase,1)==0);
+ const SrSgGroup *yori=&g_stageGroups.group[sr_sg_find_id(&g_stageGroups,"ch9_10415")];
+ phase.chapterPhase=1;
+ assert(sr_sg_select(yori,&phase,0)==0); /* The separate encounter's donor is selectable. */
+ assert(ch9_exact_motion(1101503,"1318_Pinky_DiscipleAppearance",9)==13);
+ assert(ch9_exact_motion(1101503,"1353_Pinky_DiscipleAppearance",9)==13);
  Unit *u=&g_units[0];u->stageWanted=-1;
+ chapter_bind_phase(u,CH_MASK,(void *)1,(void *)2);
+ sr_chapter_phase_update(&u->chapterPhase,1,1);u->chapterAt=350;
+ u->nativeValid=1;u->nativeStage=1;u->nativeAppearance=(void *)4;
+ u->stageWanted=u->wanted=5;
+ chapter_bind_phase(u,CH_MASK,(void *)1,(void *)2);
+ assert(sr_chapter_phase_rank(&u->chapterPhase)==1&&u->chapterAt==350&&u->nativeValid&&u->wanted==5);
+ chapter_bind_phase(u,CH_MASK,(void *)1,NULL);
+ assert(sr_chapter_phase_rank(&u->chapterPhase)==1&&u->chapterBattleModel==(void *)2);
+ chapter_bind_phase(u,CH_MASK,(void *)1,(void *)3);
+ assert(sr_chapter_phase_rank(&u->chapterPhase)==-1&&!u->chapterAt&&!u->nativeValid&&!u->nativeAppearance);
+ assert(u->wanted==-1&&u->stageWanted==-1&&u->stageChoice==-1);
  unsigned matched=0;
  for(unsigned i=0;i<sizeof(sr_chapter_actors)/sizeof(sr_chapter_actors[0]);i++){
   const SrChapterActor *actor=&sr_chapter_actors[i];
@@ -35,7 +69,7 @@ int main(int argc,char **argv){
    strcpy(r->appearance_name,actor->look[k]);snprintf(r->identity,sizeof(r->identity),"story_%s",actor->look[k]);
    strcpy(u->baseName,actor->base);stage_commit_source(u,0);
    assert(!strncmp(u->stageSource,"ch9_",4)&&!strncmp(u->stageSource+4,actor->base,5));
-   if(!strncmp(r->appearance_name,"135",3))assert(strstr(u->stageSource,"_alt"));
+   if(!strncmp(r->appearance_name,"135",3)||!strcmp(r->appearance_name,"1322_Pinky_Father2pAppearance"))assert(strstr(u->stageSource,"_alt"));
    r->kind=1;strcpy(r->group_id,"merged_fixture");
    assert(!effective_stage_source(u,r));
    strcpy(r->group_id,"my_group");assert(!effective_stage_source(u,r));

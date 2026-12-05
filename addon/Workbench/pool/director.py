@@ -2,8 +2,12 @@ import struct,time,zlib
 import json,hashlib,os,math
 MODES={'independent':0,'round':1,'sequence':2}
 ACTIONS=('attack','clash','defense')
+PLAYBACK=('per_coin_random','whole_skill')
 def validate(config,known):
  if config.get('schema')!=1 or not isinstance(config.get('characters',{}),dict) or not isinstance(config.get('forms',{}),dict):raise ValueError('演出规则格式不支持')
+ playback=config.get('attack_playback',{})
+ if not isinstance(playback,dict) or any(target not in {str(i) for i in range(101,113)} or mode not in PLAYBACK for target,mode in playback.items()):
+  raise ValueError('无效攻击播放方式')
  for target,rules in config.get('characters',{}).items():
   if target not in {str(i) for i in range(101,113)}:raise ValueError('无效角色')
   for action,rule in rules.items():
@@ -24,17 +28,19 @@ def binaries(config):
  for target,rules in config.get('characters',{}).items():rows.append(struct.pack('<4I',int(target),*[MODES[rules.get(a,{}).get('mode','independent')] for a in ACTIONS]))
  modes={'native':0,'defense':1,'sanity':2,'health':3,'fixed':4}
  forms=[struct.pack('<IIiIIIII',int(identity),modes[r['mode']],r.get('threshold',1),r.get('stage',1),r.get('compare',0),0,0,0) for identity,r in config.get('forms',{}).items()]
- return {'workbench_rules.bin':struct.pack('<4I',0x31525753,1,len(rows),16)+b''.join(rows),'workbench_forms.bin':struct.pack('<4I',0x31464657,1,zlib.crc32(b''.join(forms))&0xffffffff,len(forms))+b''.join(forms)}
+ whole_mask=sum(1<<(int(target)-101) for target,mode in config.get('attack_playback',{}).items() if mode=='whole_skill')
+ return {'workbench_rules.bin':struct.pack('<4I',0x31525753,1,len(rows),16)+b''.join(rows),'workbench_forms.bin':struct.pack('<4I',0x31464657,1,zlib.crc32(b''.join(forms))&0xffffffff,len(forms))+b''.join(forms),
+         'workbench_playback.bin':struct.pack('<3I',0x50415253,1,whole_mask)}
 def snapshot(root):
- p=root/'演出编排.json';raw=p.read_bytes() if p.exists() else b''
+ p=root/'director.json';raw=p.read_bytes() if p.exists() else b''
  return {'revision':hashlib.sha256(raw).hexdigest(),'config':json.loads(raw.decode('utf-8-sig')) if raw else {'schema':1,'characters':{},'forms':{}}}
 def save(root,config,revision,known):
  validate(config,known)
  blobs=binaries(config)
- blobs['演出编排.json']=json.dumps(config,ensure_ascii=False,allow_nan=False,indent=2).encode('utf8')
+ blobs['director.json']=json.dumps(config,ensure_ascii=False,allow_nan=False,indent=2).encode('utf8')
  if snapshot(root)['revision']!=revision:raise ValueError('演出规则已在其他窗口修改，请刷新后重试')
  originals={name:(root/name).read_bytes() if (root/name).exists() else None for name in blobs}
- if originals['演出编排.json'] is not None:(root/'演出编排.workbench.bak').write_bytes(originals['演出编排.json'])
+ if originals['director.json'] is not None:(root/'director.workbench.bak').write_bytes(originals['director.json'])
  written=[]
  try:
   for name,blob in blobs.items():

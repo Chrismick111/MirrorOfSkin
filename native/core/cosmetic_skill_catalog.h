@@ -2,6 +2,7 @@
 #define SR_COSMETIC_SKILL_CATALOG_H
 #include <stdlib.h>
 #include <string.h>
+#include "../clash/ch9_skill_binding.h"
 
 typedef struct { int id,defense,motion,tier,conditional,label; } SrUiSkill;
 typedef struct { const char *key; int start,count,portrait; } SrUiOwner;
@@ -95,6 +96,11 @@ static int sr_cosmetic_stock_display_skill(const char *identity,const char *look
  if(!source||defense!=(source->defense!=0)||
     (conditional>=0&&source->conditional>=0&&source->conditional!=conditional))return 0;
  if(!defense&&!tier)tier=source->tier;
+ const Ch9SkillBinding *binding=ch9_skill_binding(look,source_id);
+ if(binding){
+  const SrUiSkill *donor=sr_ui_skill(binding->donorSkill);
+  return donor&&donor->defense==source->defense&&(defense||tier==source->tier)?donor->id:0;
+ }
  int existing=sr_cosmetic_stock_skill(identity,look,source_id,tier,defense,conditional);
  if(existing==source_id)return existing;
  const SrUiSkill *matched=sr_ui_skill(existing);

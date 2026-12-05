@@ -18,6 +18,27 @@ def process_alive(pid):
         return bool(kernel.QueryFullProcessImageNameW(handle,0,buffer,ctypes.byref(size))) and os.path.basename(buffer.value).lower()=='limbuscompany.exe'
     finally:kernel.CloseHandle(handle)
 
+def current_session_start(pid, line):
+    import datetime
+    import ctypes.wintypes as wt
+    match = re.search(r'\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) pid=', line)
+    if not match or os.name!='nt': return False
+    kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+    kernel.OpenProcess.argtypes=[wt.DWORD,wt.BOOL,wt.DWORD]
+    kernel.OpenProcess.restype=wt.HANDLE
+    kernel.GetProcessTimes.argtypes=[wt.HANDLE]+[ctypes.POINTER(wt.FILETIME)]*4
+    kernel.CloseHandle.argtypes=[wt.HANDLE]
+    handle=kernel.OpenProcess(0x1000,False,pid)
+    if not handle:return False
+    try:
+        clocks=[wt.FILETIME() for _ in range(4)]
+        if not kernel.GetProcessTimes(handle,*[ctypes.byref(c) for c in clocks]):return False
+        born=((clocks[0].dwHighDateTime<<32)|clocks[0].dwLowDateTime)/10000000-11644473600
+        return datetime.datetime.fromisoformat(match[1]).timestamp()+0.001 >= born
+    except (OSError,ValueError,OverflowError):
+        return False
+    finally:kernel.CloseHandle(handle)
+
 def config_paths(root):
     paths=[root/'random_settings.json',root/'custom_pools.json',root/'ruleset_state.json',root/'Assets/runtime/all_sinners_pools.json']
     directory=root/'rulesets'
@@ -113,6 +134,7 @@ class SessionEvidence:
             except OSError:
                 self.key = None
                 return ''
+            if not current_session_start(pid,self.events.get('start','')):return ''
             return '\n'.join(self.events.values())
 
 def pool_status(pool, evidence, root):

@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include <assert.h>
+#include <stdio.h>
 #include "cosmetic_skill_catalog.h"
 
 int main(void){
@@ -40,5 +41,29 @@ int main(void){
  assert(sr_cosmetic_stock_display_skill(NULL,whale,810201,1,0,0)==810201);
  assert(sr_cosmetic_stock_display_skill(NULL,whale,813905,1,0,0)==810205);
  assert(sr_cosmetic_stock_display_skill(NULL,whale,813901,1,0,0)==0);
+ const char *lucio="1306_Thumb_DiscipleAppearance";
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071601,1,0,0)==130601);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071602,2,0,0)==130602);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071603,3,0,0)==130603);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071604,1,1,0)==130605);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071605,1,1,0)==130606);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071606,3,0,1)==130604);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071601,1,0,1)==0);
+ assert(sr_cosmetic_stock_display_skill(NULL,lucio,1071601,1,1,0)==0);
+ size_t count=sizeof(ch9SkillBindings)/sizeof(ch9SkillBindings[0]);
+ unsigned failures=0;
+ for(size_t i=0;i<count;i++){
+  const Ch9SkillBinding *binding=&ch9SkillBindings[i];
+  const SrUiSkill *source=sr_ui_skill(binding->sourceSkill);
+  int found=source?sr_cosmetic_stock_display_skill(NULL,binding->appearance,source->id,source->tier,
+                                                  source->defense!=0,source->conditional):0;
+  if(found!=binding->donorSkill){
+   fprintf(stderr,"skill production query failed appearance=%s source=%d expected=%d actual=%d\n",
+           binding->appearance,binding->sourceSkill,binding->donorSkill,found);
+   failures++;
+  }
+ }
+ assert(!failures);
+ printf("PASS %zu declared donor rows through the native display-skill resolver\n",count);
  return 0;
 }

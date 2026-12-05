@@ -22,6 +22,7 @@ Format notes (verified against Limbus Company's shipped catalog):
     deduplicated into a shared string pool, so a literal search both misses and
     false-matches. Parse the structures instead.
 """
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -184,6 +185,76 @@ def catalog_paths(game_dir):
         profile = pathlib.Path(os.environ.get('USERPROFILE') or pathlib.Path.home())
         downloaded = profile / 'AppData/LocalLow' / title[0] / title[1] / 'com.unity.addressables'
     return (installed, *sorted(downloaded.glob('catalog*.bin')))
+
+
+def static_bundle_records(blob):
+    """Extract the static-data bundle path and cache key from catalog records."""
+    for match in re.finditer(rb'static_s[0-9]+_[0-9]+_assets_all_([a-f0-9]{32})\.bundle', blob):
+        version = match[1].decode('ascii')
+        fields = match.end() + 8
+        start = fields + 20
+        key = blob[start:start + 32]
+        if (blob[fields:start] == bytes.fromhex(version) + b'\x20\x00\x00\x00'
+                and re.fullmatch(rb'[a-f0-9]{32}', key)):
+            yield match[0].decode('ascii'), key.decode('ascii'), version
+
+
+@lru_cache(maxsize=4)
+def _static_records(path, modified, size):
+    return tuple(static_bundle_records(path.read_bytes()))
+
+
+def complete_bundle_header(path):
+    """Require a complete UnityFS header and the declared on-disk length."""
+    import struct
+    try:
+        with path.open('rb') as stream:
+            size = os.fstat(stream.fileno()).st_size
+            header = stream.read(256)
+        if not header.startswith(b'UnityFS\0') or len(header)<12:
+            return False
+        version = struct.unpack_from('>I',header,8)[0]
+        if version not in (6,7,8): return False
+        first = header.index(b'\0',12)
+        second = header.index(b'\0',first+1)
+        if first==12 or second==first+1: return False
+        offset=second+1
+        total, packed, unpacked, flags = struct.unpack_from('>QIII',header,offset)
+        data_start = offset+20
+        if version>=7: data_start = (data_start+15) & ~15
+        return total==size and 0<packed<=size-data_start and unpacked>0
+    except (OSError,ValueError,struct.error):
+        return False
+
+def current_static_bundle(game_dir):
+    """Check one critical data dependency; never scan or hash all bundles."""
+    paths = catalog_paths(game_dir)
+    if not paths:
+        return None
+    path = paths[-1]
+    stat = path.stat()
+    resources = os.environ.get('LIMBUS_RESOURCE_ROOT')
+    if resources:
+        cache = pathlib.Path(resources)
+    else:
+        try:
+            lines = (pathlib.Path(game_dir) / 'LimbusCompany_Data/app.info').read_text(encoding='utf-8-sig').splitlines()
+        except OSError:
+            lines = []
+        title = [part.strip() for part in lines[:2]]
+        cache = None
+        if len(title) == 2 and all(part not in ('', '.', '..') and pathlib.Path(part).name == part for part in title):
+            profile = pathlib.Path(os.environ.get('USERPROFILE') or pathlib.Path.home())
+            cache = profile / 'AppData/LocalLow/Unity' / '_'.join(title)
+    installed = pathlib.Path(game_dir) / 'LimbusCompany_Data/StreamingAssets/aa'
+    for name, key, version in _static_records(path, stat.st_mtime_ns, stat.st_size):
+        choices = list(installed.glob('*/' + name))
+        if cache is not None:
+            choices.insert(0, cache / key / version / '__data')
+        for candidate in choices:
+            if complete_bundle_header(candidate):
+                return candidate
+    return None
 
 
 def signature(paths):

@@ -19,14 +19,14 @@ def imported_config_shape(lines):
 
 # Files that live directly in MOS_data instead of the add-on directory.
 ROOT_FILES = (
-    'random_settings.json', 'custom_pools.json', 'director.json', 'ruleset_state.json',
+    'random_settings.json', 'custom_pools.json', 'director.json', 'ruleset_state.json', 'multi_rulesets.json', 'rulesets-v45.json',
     'settings.json', 'native_ui.bin',
     'stop_random.flag',
     'native_pools.bin', 'native_forms.json', 'native_stage_groups.bin', BLOOD_VISIBILITY_FILE,
     'pool_update_status.json', 'warmup_status.json', 'probe_asset.txt',
     'auto_forms.bin', 'auto_form_annotations.json', 'auto_internal_forms.jsonl',
     'auto_registry.json', 'identity_catalog.json', 'workbench_rules.bin',
-    'workbench_forms.bin', 'fx-active.bin', 'fx_active.json',
+    'workbench_forms.bin', 'workbench_playback.bin', 'fx-active.bin', 'fx_active.json',
     'native.log', 'native_runtime.log', 'diagnostic_log.txt', 'diagnostic_log-previous.txt',
     'stage_director.json',
 )
@@ -377,19 +377,6 @@ def _prepare_assets(addon, data):
         os.replace(temp, stamp)
 
 
-def _migrate_import_names(addon, data):
-    """Rename the legacy Chinese import folder and repair its ``.loc`` files."""
-    try:
-        import importlib.util
-        path = pathlib.Path(addon) / 'Workbench' / 'import_packages.py'
-        spec = importlib.util.spec_from_file_location('_sinners_import_packages', path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        module.migrate_legacy(addon, data)
-    except Exception:
-        pass
-
-
 def prepare(addon_root):
     """Migrate legacy user files once, then return the MOS_data root."""
     addon = pathlib.Path(addon_root).resolve()
@@ -397,7 +384,6 @@ def prepare(addon_root):
     if data.resolve() == addon:
         raise ValueError('工作台数据目录必须与插件安装目录分开')
     data.mkdir(parents=True, exist_ok=True)
-    _migrate_import_names(addon, data)
     (data / 'Workbench').mkdir(parents=True, exist_ok=True)
     _prepare_assets(addon, data)
     _prepare_workbench_tables(addon, data)

@@ -1,14 +1,16 @@
-param([switch]$OpenWorkbench,[switch]$PickOnly,[Parameter(Position=0,ValueFromRemainingArguments=$true)][string[]]$Archives)
+﻿param([switch]$OpenWorkbench,[switch]$PickOnly,[Parameter(Position=0,ValueFromRemainingArguments=$true)][string[]]$Archives)
 $ErrorActionPreference='Stop'
 $addon=Split-Path $PSScriptRoot -Parent
 $launcher=Split-Path (Split-Path $addon -Parent) -Parent
 $relative='resources\mod_loader\_internal\venv\Bins\python.exe'
-$python=Join-Path $launcher $relative
-if (-not (Test-Path -LiteralPath $python)) {
-    $python=(Get-Command python.exe -ErrorAction Stop).Source
+if (-not $PickOnly) {
+    $python=Join-Path $launcher $relative
+    if (-not (Test-Path -LiteralPath $python)) {
+        $python=(Get-Command python.exe -ErrorAction Stop).Source
+    }
 }
 if ($OpenWorkbench) {
-    & $python (Join-Path $PSScriptRoot 'workbench.py') --addon $addon
+    & $python (Join-Path $PSScriptRoot 'workbench.py') --addon $addon --host-pid $PID
     exit $LASTEXITCODE
 }
 if (-not $Archives) {
@@ -77,7 +79,7 @@ if ($PickOnly) {
 $failures=0
 foreach ($archive in $Archives) {
     Write-Host ('正在读取 '+[IO.Path]::GetFileName($archive)+'，较大的模型可能需要几分钟。')
-    & $python -B -X utf8 (Join-Path $PSScriptRoot 'skin_import.py') --addon $addon $archive
+    & $python -B -X utf8 (Join-Path $PSScriptRoot 'skin_import.py') --addon $addon --owner-pid $PID $archive
     if ($LASTEXITCODE -ne 0) { $failures++ }
 }
 if ($failures) { exit 1 }

@@ -12,20 +12,34 @@ static void test_chapter_repeated_parts(void){
  int action,next_action,part,detail;
  for(int coin=0;coin<3;coin++){
   part=0;detail=9;
-  assert(chapter_replay_avoid(unit,&skin,&action,coin,&detail,&part,3,0)==(coin!=0));
+  assert(chapter_replay_avoid(unit,&skin,&action,1011503,coin,&detail,&part,3,0,0)==(coin!=0));
   assert(part==coin);
   part=0;detail=9;
-  assert(chapter_replay_avoid(unit,&skin,&action,coin,&detail,&part,3,0)==(coin!=0));
+  assert(chapter_replay_avoid(unit,&skin,&action,1011503,coin,&detail,&part,3,0,0)==(coin!=0));
   assert(part==coin);
  }
+ /* The original receiver can request a new part for the same live coin.
+    Once selected, its donor segment is fixed until the next genuine coin. */
+ part=2;detail=9;
+ assert(chapter_replay_avoid(unit,&skin,&action,1011503,0,&detail,&part,3,0,0)&&part==0);
  part=0;detail=9;
- assert(!chapter_replay_avoid(unit,&skin,&action,3,&detail,&part,3,1)&&part==0);
+ assert(!chapter_replay_avoid(unit,&skin,&action,1011503,3,&detail,&part,3,1,0)&&part==0);
  detail=8;
- assert(!chapter_replay_avoid(unit,&skin,&action,3,&detail,&part,3,0)&&part==0);
+ assert(chapter_replay_avoid(unit,&skin,&action,1011503,3,&detail,&part,3,0,0)&&detail==9&&part==0);
  detail=9;
- assert(!chapter_replay_avoid(unit,&skin,&next_action,1,&detail,&part,3,0)&&part==0);
+ assert(!chapter_replay_avoid(unit,&skin,&next_action,1011503,1,&detail,&part,3,0,0)&&part==0);
  detail=0;
- assert(!chapter_replay_avoid(unit,&skin,&next_action,2,&detail,&part,3,0)&&part==0);
+ assert(!chapter_replay_avoid(unit,&skin,&next_action,1011503,2,&detail,&part,3,0,0)&&part==0);
+ {
+  int short_action;
+  skin.motionCounts[8]=1;skin.motionCounts[9]=1;
+  part=0;detail=9;
+  assert(!chapter_replay_avoid(unit,&skin,&short_action,1011503,0,&detail,&part,1,0,0));
+  assert(chapter_replay_avoid(unit,&skin,&short_action,1011503,1,&detail,&part,1,0,0)&&detail==8);
+  skin.motionCounts[10]=1;
+  detail=10;
+  assert(chapter_replay_avoid(unit,&skin,&short_action,1011503,1,&detail,&part,1,1,0)&&detail==8&&part==0);
+ }
 }
 int main(void){
  test_chapter_repeated_parts();
@@ -39,5 +53,5 @@ int main(void){
  if(!native_order_value(nativeValues,3,1,&idx)||idx!=0)return 5;
  if(!native_order_value(nativeValues,3,2,&idx)||idx!=1)return 6;
  if(native_order_value(nativeValues,3,3,&idx))return 7;
- puts("PASS source BuildMotionOrder forwarding all four hooks, scalar capture, native one-based indexes and negative sentinels");return 0;
+ puts("PASS one donor segment per coin through repeat requests, all source order hooks, native indexes and sentinels");return 0;
 }

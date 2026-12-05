@@ -27,9 +27,9 @@ class Instance:
      if json.load(response).get('workbench') is True:return url
    except Exception:time.sleep(.05)
   raise RuntimeError('现有工作台暂不可连接，请稍后重试')
- def attach(self,url,pid):
+ def attach(self,url,pid,game_pid=None):
   token=url.rstrip('/').rsplit('/',1)[-1]
-  data=json.dumps({'host_pid':pid}).encode('utf8')
+  data=json.dumps({'host_pid':pid,'game_pid':game_pid}).encode('utf8')
   request=urllib.request.Request(url+'api/instance-attach',data,{'Content-Type':'application/json','X-Workbench':token})
   with urllib.request.urlopen(request,timeout=3) as response:
    if not json.load(response).get('attached'):raise RuntimeError('无法连接现有工作台')

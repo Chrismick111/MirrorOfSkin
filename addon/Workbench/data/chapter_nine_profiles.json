@@ -48,8 +48,8 @@
     "identity": "10115",
     "role": "食指父辈",
     "enemy": "里恩",
-    "condition": "李箱首次混乱后面具转为灼伤时进入第二形态。也在体力不高于55%时进入，与里恩的敌方被动134701一致。",
-    "hold": true,
+    "condition": "按李箱实际获得的灼伤状态确认解放，之后保持里恩第二阶段。",
+    "hold": false,
     "stages": [
       {
         "identity_id": "story_1347_Index_fatherAppearance",
@@ -66,14 +66,9 @@
             "metric": "chapter_phase",
             "op": "gte",
             "value": 1
-          },
-          {
-            "metric": "health",
-            "op": "lte",
-            "value": 55
           }
         ],
-        "match": "any",
+        "match": "all",
         "priority": 1
       }
     ]
@@ -94,6 +89,28 @@
       },
       {
         "identity_id": "story_1325_Index_discipleAppearance",
+        "form": 0,
+        "conditions": [
+          {
+            "metric": "native",
+            "op": "gte",
+            "value": 1
+          }
+        ],
+        "match": "all",
+        "priority": 1
+      }
+    ],
+    "alternate_stages": [
+      {
+        "identity_id": "story_1355_Index_Disciple_NormalAppearance",
+        "form": 0,
+        "conditions": [],
+        "match": "all",
+        "priority": 0
+      },
+      {
+        "identity_id": "story_1355_Index_DiscipleAppearance",
         "form": 0,
         "conditions": [
           {
@@ -211,8 +228,8 @@
     "identity": "10215",
     "role": "环指子辈",
     "enemy": "阿尔比娜",
-    "condition": "同步浮士德的真实脱甲外观。获得法西娅后在回合结束时脱甲，对应阿尔比娜的脱甲预制体。",
-    "hold": true,
+    "condition": "剧情版跟随浮士德实际脱甲。镜牢版使用独立的铠甲外观及演出资源。",
+    "hold": false,
     "stages": [
       {
         "identity_id": "story_1319_RingFinger_DiscipleAppearance",
@@ -234,14 +251,23 @@
         "match": "all",
         "priority": 1
       }
+    ],
+    "alternate_stages": [
+      {
+        "identity_id": "story_1354_RingFinger_DiscipleAppearance",
+        "form": 0,
+        "conditions": [],
+        "match": "all",
+        "priority": 0
+      }
     ]
   },
   {
     "identity": "10415",
     "role": "小指父辈",
     "enemy": "盐见夜",
-    "condition": "演出换算：良秀的「过往回响」达到原外观控制器最高档（5层）时，改用终战的盐见夜。两套敌方外观原属不同关卡。",
-    "hold": true,
+    "condition": "普通和终战盐见夜属于独立遭遇。各自保留本有的动作组，良秀的残痕与过往回响由本体决定技能。",
+    "hold": false,
     "stages": [
       {
         "identity_id": "story_1322_Pinky_FatherAppearance",
@@ -249,19 +275,15 @@
         "conditions": [],
         "match": "all",
         "priority": 0
-      },
+      }
+    ],
+    "alternate_stages": [
       {
         "identity_id": "story_1322_Pinky_Father2pAppearance",
         "form": 0,
-        "conditions": [
-          {
-            "metric": "chapter_phase",
-            "op": "gte",
-            "value": 1
-          }
-        ],
+        "conditions": [],
         "match": "all",
-        "priority": 1
+        "priority": 0
       }
     ]
   },
@@ -281,6 +303,28 @@
       },
       {
         "identity_id": "story_1318_Pinky_DiscipleAppearance",
+        "form": 1,
+        "conditions": [
+          {
+            "metric": "chapter_phase",
+            "op": "gte",
+            "value": 1
+          }
+        ],
+        "match": "all",
+        "priority": 1
+      }
+    ],
+    "alternate_stages": [
+      {
+        "identity_id": "story_1353_Pinky_DiscipleAppearance",
+        "form": 0,
+        "conditions": [],
+        "match": "all",
+        "priority": 0
+      },
+      {
+        "identity_id": "story_1353_Pinky_DiscipleAppearance",
         "form": 1,
         "conditions": [
           {
