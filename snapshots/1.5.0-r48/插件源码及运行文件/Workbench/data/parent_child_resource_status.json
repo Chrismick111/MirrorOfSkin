@@ -1,0 +1,119 @@
+{
+  "story_1314_Thumb_FatherAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1306_Thumb_DiscipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1347_Index_fatherAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1348_Index_father_Phase2Appearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1325_Index_Disciple_NormalAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1325_Index_discipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1355_Index_Disciple_NormalAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1355_Index_DiscipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1327_MiddleFinger_fatherAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1327_MiddleFinger_father_Phase4Appearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1328_MiddleFinger_discipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1331_RingFinger_FatherAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1319_RingFinger_DiscipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1336_RingFinger_Disciple_CastoffAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1354_RingFinger_DiscipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1322_Pinky_FatherAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1322_Pinky_Father2pAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "camera": true
+  },
+  "story_1318_Pinky_DiscipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": true,
+    "dialogue": "剧情莲语音与气泡",
+    "camera": true
+  },
+  "story_1353_Pinky_DiscipleAppearance": {
+    "guard": true,
+    "hit": true,
+    "voice": false,
+    "dialogue": "无角色语音及气泡",
+    "special_visual": "镜牢残影",
+    "camera": true
+  }
+}

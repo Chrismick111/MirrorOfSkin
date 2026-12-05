@@ -1,0 +1,18 @@
+{
+  "name": "镜像幻化",
+  "desc": "战斗外观、人格池、抽取编排与外观语音工作台。无技能演出编辑台。R22 使用 1.4.28 的基础加载检查及 WarpHook 映射流程。",
+  "authors": {
+    "神必六角恐龙": "https://space.bilibili.com/499174950",
+    "FolkSkill": "https://space.bilibili.com/599331034",
+    "HZBHZB1234": "https://github.com/HZBHZB1234"
+  },
+  "settings": {
+    "enable": true,
+    "是否自动打开调整面板": true,
+    "是否展示教程": false
+  },
+  "version": "1.5.0",
+  "requires": [
+    "WarpHook"
+  ]
+}
