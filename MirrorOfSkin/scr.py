@@ -1065,14 +1065,15 @@ def _workbench_game_changed(pid):
 def on_unload(*unused):
     STOP.set()
     with _PANEL_LOCK:
-        if getattr(MANAGER, '_sinners_panel_owner', None) is not STOP:
-            return
-        _release_workbench()
-        item = getattr(MANAGER, '_sinners_warp_workers', {}).get(NAME)
-        if item and item[0] is STOP and item[1] is not threading.current_thread():
-            item[1].join(timeout=2)
+        # 只有当前实例还是面板所有者时才释放面板；但线程必须无条件停止，
+        # 否则更新插件目录时旧线程仍会占着文件，Windows 替换一定失败。
+        if getattr(MANAGER, '_sinners_panel_owner', None) is STOP:
+            _release_workbench()
+            item = getattr(MANAGER, '_sinners_warp_workers', {}).get(NAME)
+            if item and item[0] is STOP and item[1] is not threading.current_thread():
+                item[1].join(timeout=2)
         _WEEKLY_STOP.set()
-        if _weekly_thread is not None:
+        if _weekly_thread is not None and _weekly_thread is not threading.current_thread():
             _weekly_thread.join(timeout=3)
         try:
             _DATA_MODULE.remove_legacy_links(ROOT)
