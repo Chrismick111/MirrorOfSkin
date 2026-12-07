@@ -9,7 +9,7 @@
   "settings": {
     "enable": true,
     "是否自动打开调整面板": true,
-    "是否展示教程": false
+    "是否展示教程": true
   },
   "version": "1.5.7",
   "requires": [

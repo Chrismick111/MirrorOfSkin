@@ -2306,7 +2306,48 @@
         overflow: auto;
         scrollbar-gutter: stable;
       }
-    </style>
+    
+
+/* 旧版样式补充：仅沿用 1.4.29 配色，不引用任何新版样式 */
+nav button .icon { display: none; }
+#events .event-columns { display: none; }
+#events .log-workspace { display: block; }
+#events .run-log-row {
+  display: flex;
+  gap: 8px;
+  padding: 1px 8px;
+  align-items: baseline;
+  font: 12px/1.5 "Cascadia Mono", Consolas, monospace;
+}
+#events .run-log-row > span { white-space: nowrap; }
+#events .run-log-row [data-log-text] { white-space: normal; }
+#events .log-inspector { display: none; }
+.workbench-module-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.module-state, .log-follow-state { color: #b4b8c1; font-size: 13px; }
+.settings-columns { display: grid; gap: 16px; }
+.scheme-filter { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+
+#events input[type="checkbox"] { display: none; }
+
+.ruleset-entry { position: relative; display: inline-block; min-width: 0; }
+.ruleset-entry .ruleset-delete {
+  position: absolute; top: 2px; right: 2px;
+  width: 28px; height: 28px; padding: 0;
+  border: 1px solid #ff8d8d66; background: #202329; color: #ff8d8d;
+  border-radius: 50%; cursor: pointer; opacity: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity 0.15s;
+}
+.ruleset-entry:hover .ruleset-delete,
+.ruleset-entry:focus-within .ruleset-delete { opacity: 1; }
+.ruleset-entry .ruleset-delete:hover { border-color: #ff8d8d; background: #2c2f35; }
+.ruleset-entry .ruleset-delete .icon { width: 15px; height: 15px; }
+</style>
 
   </head>
   <body>
