@@ -794,7 +794,6 @@ def main():
      from build_observer import load, RECORD
      return self.send(load(store.root/RECORD/'检查状态.json',{}))
     if route=='data':return self.send(store.data())
-    if route=='workbench-theme':return self.send((_HERE/'ui/design-system.css').read_bytes(),ctype='text/css; charset=utf-8')
     if route=='run-log-script':return self.send((_HERE/'ui/run-log.js').read_bytes(),ctype='application/javascript; charset=utf-8')
     if route=='run-log-save-status':return self.send(export_jobs.state('log'))
     if route=='feedback-save-status':return self.send(export_jobs.state('feedback'))

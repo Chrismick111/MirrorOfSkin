@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "version": "1.5.2",
+ "version": "1.5.7",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
  "cpu": "x86-64 baseline",
  "tested_launcher": "0.8.9-release.fix.4",
  "package_files": {
-  "addon_info.json": "82569645a2e175738017e5c9c8502e5c4ca83dfee603b2b28258eb3956b0869a",
+  "addon_info.json": "85efd04b49040509dfd2e2e744976558f4e7370436917b1cc0876223100e6d84",
   "Assets/Migrations/roland-v1.json": "0ec88a1318fcb540e56c32fde77fccee2efdd45658cec2226169c48793c9e675",
   "Assets/Roland/appearance.json": "601769881b787a8359cc8cdf0c309503143b6935fe33db065188b280ffb5d6f5",
   "Assets/Roland/author-notice.txt": "c6db59fbd9018f2034cd9450803064f152f1b6c8381cb95df9b798e56d80c9c8",
@@ -175,10 +175,10 @@
   "Workbench/tools/run_acceptance.py": "1b68c0ae5dae96bc217e3ec5a9fb9f71b120fdfc9d4ee2fb67afb07d7de819cf",
   "Workbench/ui/effect-editor-check.js": "d9a3df142d08ad1e5f01e08b8f387bd6d5f778e2018a824e423d96a42fb76d86",
   "Workbench/ui/effect-editor.html": "1aa017f4536d1a5e66679ac8c8d1268f54bc770342f589b75d986735aa4012fb",
-  "Workbench/ui/index.html": "14f322da06bdad7a827936e6d25e0957438efe3f99a19580fb0508c43237fab8",
+  "Workbench/ui/index.html": "2c602db0a0b0b98bf1b091ad87a9beb428ea9c9ccdf721bb288e3a6b26281bf8",
   "Workbench/ui/USAGE.txt": "5d568d3e0aed64e13c1bbf2b7cf416caa149cc15c759e6f10c74b0a8484b7b5e",
   "Workbench/voice_binding.py": "93d25aadfb79c242427477337d1b17076cba236ce0dfa8f1d897b8c74a0f1ff4",
-  "Workbench/workbench.py": "aaa49089f27dd37604fee49a1bf9744a208f5373f143340339a3f28226eeeedd",
+  "Workbench/workbench.py": "57c362df4ffe8291af7c2d52ad7ffe117016044a2ea83d208af33210f29ca276",
   "技能演示/场景解析/coin_catalog.py": "4769177b380aefa35eef311f1d0e753698a0752268d18a818424052a840be2bb",
   "技能演示/场景解析/performance_fx.py": "212020d1a8f910e6ed2a88696643c9e5c747218e4f6696f387370a8e526ef85e",
   "技能演示/场景解析/performance_scene.py": "a77d94611b2797589e9515a178428f2bd110e1a1f833d440edac4ec227b16f89",
@@ -214,7 +214,6 @@
   "Workbench/data/identity_appearance_correspondence.json": "c8aa9dfa40051c73e187685994f5bda1a377fde3123f5fbb8edb256651592bc5",
   "Workbench/log_export.py": "12920729331d2d948576fe710dbc09937f0b32362976e0035d8b6beda92010ca",
   "Workbench/save_log.ps1": "f4867a20861c16b48d7c1ef3b7e2a40822694f2959b8cd4224a56b019590a907",
-  "Workbench/ui/design-system.css": "d839077c98696967958ef4943bdc62901c6cb58bafa0c1f63c018ffa86a940a7",
   "Workbench/core/python_process_manager.py": "83846ae3e40c331e4b22375d3e14a5b328feec8f61279bef8b92123d5aef4052"
  },
  "game_files": {
