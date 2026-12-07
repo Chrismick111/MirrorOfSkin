@@ -2315,12 +2315,16 @@ nav button .icon { display: none; }
 #events .run-log-row {
   display: flex;
   gap: 8px;
-  padding: 1px 8px;
-  align-items: baseline;
-  font: 12px/1.5 "Cascadia Mono", Consolas, monospace;
+  box-sizing: border-box;
+  height: 24px;
+  line-height: 24px;
+  padding: 0 26px 0 8px;
+  align-items: center;
+  overflow: hidden;
+  font: 12px/24px "Cascadia Mono", Consolas, monospace;
 }
-#events .run-log-row > span { white-space: nowrap; }
-#events .run-log-row [data-log-text] { white-space: normal; }
+#events .run-log-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#events .run-log-row [data-log-text] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 #events .log-inspector { display: none; }
 .workbench-module-head {
   display: flex;
