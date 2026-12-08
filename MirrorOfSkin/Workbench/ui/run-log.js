@@ -19,9 +19,7 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
   const exports = [
     {button:find('exportEvents'), status:find('eventLogSaveStatus'), route:'run-log-save', label:'日志',
      args:()=>({source:controls.Source.value,stream:tail?.stream||''})},
-    {button:find('exportEventFeedback'), status:find('eventFeedbackSaveStatus'), route:'feedback-save', label:'反馈',
-     args:()=>({})},
-  ];
+  ].filter(job => job.button);
 
   async function saveFile(job, start, state) {
     if (job.running) return;
@@ -110,7 +108,7 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
       if (!node) {
         node = document.createElement('div');
         node.className = 'run-log-row';
-        node.innerHTML = '<span data-log-time></span><span data-log-level></span><span data-log-source></span><span data-log-event></span><span data-log-text></span><button type="button" data-log-show aria-label="查看完整日志记录"></button>';
+        node.innerHTML = '<span data-log-text></span>';
       }
       const record = rows[index];
       node.record = record;
@@ -118,14 +116,10 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
       node.dataset.level = record.level || '';
       node.toggleAttribute('data-has-record', !!record.stream);
       node.toggleAttribute('data-alternate', index % 2 === 1);
-      node.querySelector('[data-log-time]').textContent = record.time ? record.time.slice(11) : '—';
-      node.querySelector('[data-log-time]').title = record.time || '';
-      node.querySelector('[data-log-level]').textContent = LEVEL[record.level] || '—';
-      node.querySelector('[data-log-source]').textContent = record.source || '—';
-      node.querySelector('[data-log-event]').textContent = record.event || '—';
-      record.markup ??= color((record.summary || record.text).slice(0,500),controls.Search.value.trim());
-      node.querySelector('[data-log-text]').innerHTML = record.markup;
-      node.querySelector('button').hidden = !record.stream;
+      const text = record.text || record.summary || '';
+      const cell = node.querySelector('[data-log-text]');
+      cell.textContent = text;
+      cell.title = text;
       markSelected(node);
       content.insertBefore(node,anchor);
       visible.set(index,node);
@@ -264,9 +258,7 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
   for (const control of [controls.Source,controls.Level,controls.Since,controls.Until,controls.Limit])
     control.onchange=()=>{if(active)reset();};
   function markSelected(node) {
-    const chosen = node.record === selected;
-    node.toggleAttribute('data-selected', chosen);
-    node.querySelector('[data-log-show]').setAttribute('aria-pressed', String(chosen));
+    node.toggleAttribute('data-selected', node.record === selected);
   }
   function detailStatus(message) {
     for (const label of detailStatuses) label.textContent = message;

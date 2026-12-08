@@ -2310,16 +2310,11 @@
 
 /* 旧版样式补充：仅沿用 1.4.29 配色，不引用任何新版样式 */
 nav button .icon { display: none; }
-/* 运行日志页：1.5.0 的虚拟列表 DOM + 1.4.29 的深色暖金视觉 */
-#events { gap: 10px; padding: 16px 18px; box-sizing: border-box; }
-#events .log-page-head { display: flex; justify-content: flex-end; }
-#events .log-export-actions { display: flex; align-items: center; gap: 10px; }
-#events .event-export {
-  width: 34px; height: 34px; padding: 0; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-#events .event-export .icon { width: 18px; height: 18px; }
-#events .events-toolbar { margin: 0; gap: 8px; justify-content: flex-start; flex: 0 0 auto; }
+/* 运行日志页：只保留筛选栏 + 原始文本行 */
+#events { gap: 8px; padding: 12px 14px; box-sizing: border-box; }
+#events .log-page-head { display: none; }
+#events .log-export-actions { display: none; }
+#events .events-toolbar { margin: 0; gap: 8px; justify-content: flex-start; flex: 0 0 auto; align-items: center; }
 #events .events-toolbar select,
 #events .events-toolbar input {
   height: 32px; padding: 4px 8px; font-size: 13px;
@@ -2327,20 +2322,23 @@ nav button .icon { display: none; }
 }
 #events .events-toolbar input[type="search"] { flex: 1 1 220px; min-width: 140px; }
 #events .events-toolbar input[type="datetime-local"] { flex: 0 0 auto; width: 190px; }
-#events .events-toolbar .log-follow-state { flex: 0 0 auto; margin-left: auto; }
-#events .event-save-status:empty { display: none; }
+#events .events-toolbar .event-export {
+  flex: 0 0 auto; margin-left: auto;
+  width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+#events .events-toolbar .event-export .icon { width: 18px; height: 18px; }
+#events .events-toolbar .log-follow-state,
+#events .event-save-status,
+#events .event-range,
+#events .log-panel-head,
+#events .event-columns,
+#events .log-inspector { display: none !important; }
 #events .log-workspace { display: block; flex: 1 1 auto; min-height: 0; }
 #events .log-records {
   display: flex; flex-direction: column; height: 100%; min-height: 0;
   background: #14161a; border: 1px solid #3a3f47; border-radius: 8px; overflow: hidden;
 }
-#events .log-panel-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 8px 12px; background: #202329; border-bottom: 1px solid #3a3f47;
-}
-#events .log-panel-head h3,
-#events .log-panel-head h4 { margin: 0; font-size: 14px; font-weight: 600; color: #e7e2d6; }
-#events .event-columns { display: none; }
 #events .run-log {
   flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto;
   margin: 0; padding: 0; border: 0; border-radius: 0; background: #14161a;
@@ -2350,9 +2348,8 @@ nav button .icon { display: none; }
 #events #eventRows { position: relative; }
 #events .run-log-row {
   position: absolute; left: 0; right: 0;
-  display: flex; gap: 10px; align-items: center;
   box-sizing: border-box; height: 24px; line-height: 24px;
-  padding: 0 12px; overflow: hidden;
+  padding: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   font: 12px/24px "Cascadia Mono", Consolas, monospace;
   color: #cfd2d8; border-bottom: 1px solid rgba(255, 255, 255, 0.03);
 }
@@ -2360,26 +2357,14 @@ nav button .icon { display: none; }
 #events .run-log-row[data-has-record] { cursor: pointer; }
 #events .run-log-row[data-has-record]:hover { background: #26241c; }
 #events .run-log-row[data-selected] { background: #332c1d; box-shadow: inset 2px 0 0 #deb970; }
-#events .run-log-row > span {
-  flex: 0 0 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-#events .run-log-row [data-log-time] { width: 92px; color: #9aa0a8; }
-#events .run-log-row [data-log-level] { width: 38px; color: #b4b8c1; }
-#events .run-log-row [data-log-source] { width: 104px; color: #c9a86a; }
-#events .run-log-row [data-log-event] { width: 110px; color: #b4b8c1; }
-#events .run-log-row [data-log-text] { flex: 1 1 auto; min-width: 0; }
-#events .run-log-row[data-level="error"] [data-log-level] { color: #ff8d8d; }
-#events .run-log-row[data-level="warning"] [data-log-level] { color: #e0b25c; }
-#events .run-log-row[data-level="debug"] [data-log-level] { color: #7f8792; }
+#events .run-log-row [data-log-text] { display: block; width: 100%; min-width: 0; }
 #events .run-log-row [data-log-show] { display: none; }
 #events #eventEmpty { padding: 28px 12px; text-align: center; color: #8b919b; }
 #events .log-table-footer {
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; background: #202329; border-top: 1px solid #3a3f47;
+  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 6px 12px; background: #202329; border-top: 1px solid #3a3f47;
 }
 #events .log-table-footer button { height: 28px; padding: 0 12px; font-size: 12px; }
-#events .event-range { flex: 1 1 auto; }
-#events .log-inspector { display: none !important; }
 .workbench-module-head {
   display: flex;
   align-items: center;
@@ -2614,17 +2599,6 @@ nav button .icon { display: none; }
           </div>
         </section>
         <section id="events" class="hidden">
-          <div class="log-page-head">
-            <div class="log-export-actions">
-              <button id="exportEvents" class="event-export" type="button"
-                title="下载当前完整日志" aria-label="下载当前完整日志" aria-describedby="eventLogSaveStatus">
-                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-              </button>
-              <span class="muted log-export-label" aria-hidden="true">下载原始日志</span>
-              <button id="exportEventFeedback" class="primary" type="button" title="导出诊断反馈包"
-                aria-describedby="eventFeedbackSaveStatus">导出反馈</button>
-            </div>
-          </div>
           <div class="bar events-toolbar">
             <select id="eventSource" aria-label="日志文件"><option value="native_runtime.log">native_runtime.log</option></select>
             <select id="eventLevel" aria-label="日志级别">
@@ -2639,9 +2613,12 @@ nav button .icon { display: none; }
               <option value="5000">最近 5000 行</option>
             </select>
             <span id="eventFollowStatus" class="log-follow-state" data-following>实时跟随</span>
+            <button id="exportEvents" class="event-export" type="button"
+              title="下载当前完整日志" aria-label="下载当前完整日志" aria-describedby="eventLogSaveStatus">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            </button>
           </div>
           <div id="eventLogSaveStatus" class="event-save-status muted" role="status"></div>
-          <div id="eventFeedbackSaveStatus" class="event-save-status muted" role="status"></div>
           <div class="log-workspace">
             <div class="log-records" role="region" aria-label="日志记录">
               <div class="log-panel-head"><h3>日志记录</h3><span id="eventHistoryNotice" class="muted" hidden>历史位置已保留</span></div>
