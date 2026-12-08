@@ -1312,6 +1312,24 @@
         opacity: 0.4;
         cursor: default;
       }
+      .ruleset-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 12px;
+      }
+      .rules-modal {
+        width: min(600px, 100%);
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+      }
+      .rules-modal .module-state {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .rules-modal .modal-actions.rules-save {
+        justify-content: space-between;
+        align-items: center;
+      }
       .ruleset-layout {
         display: flex;
         justify-content: center;
@@ -2553,8 +2571,7 @@ nav button .icon { display: none; }
     <main>
       <nav aria-label="工作台页面">
         <button type="button" data-page="pool" data-step="01"><svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>人格池</button>
-        <button type="button" data-page="rules" data-step="02"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg>抽取编排</button>
-        <button type="button" data-page="rulesets" data-step="03"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>规则集</button>
+        <button type="button" data-page="rulesets" data-step="02"><svg class="icon" aria-hidden="true"><use href="#i-book"></use></svg>规则集</button>
         <button type="button" data-page="schemes" data-step="04"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>方案管理</button>
         <button type="button" data-page="settings" data-step="05"><svg class="icon" aria-hidden="true"><use href="#i-gear"></use></svg>设置</button>
         <button type="button" data-page="prepare" data-step="06"><svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg>准备状态</button>
@@ -2594,6 +2611,19 @@ nav button .icon { display: none; }
           <div id="poolGrid" class="pool-grid"></div>
         </section>
         <section id="rulesets" class="hidden">
+          <div class="ruleset-toolbar">
+            <button
+              id="editRules"
+              class="scope-action"
+              type="button"
+              title="编辑抽取编排"
+              aria-label="编辑抽取编排"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-shuffle"></use>
+              </svg>
+            </button>
+          </div>
           <div class="ruleset-layout">
             <div id="rulesetList" class="ruleset-grid"></div>
           </div>
@@ -2656,59 +2686,7 @@ nav button .icon { display: none; }
             <span id="eventDialogStatus" class="muted" role="status"></span><pre id="eventFullText"></pre>
           </dialog>
         </section>
-        <section id="rules" class="hidden">
-          <div class="workbench-module-head"><span id="rulesTarget" class="module-state"></span>
-          </div>
-          <div class="notice">
-            顺序抽取采用人格池的保存顺序，可在人格池中调整。
-          </div>
-          <div id="ruleControls" class="setting-group">
-            <div class="setting-row">
-              <label for="attackDraw">
-                <strong id="attackDrawTitle">攻击抽取方式</strong>
-                <span class="muted" id="attackDrawHint">决定攻击时怎样从人格池抽取外观。</span>
-              </label>
-              <select id="attackDraw" data-action="attack" aria-labelledby="attackDrawTitle" aria-describedby="attackDrawHint">
-                <option value="independent">独立加权随机</option>
-                <option value="round">加权轮抽不重复</option>
-                <option value="sequence">按当前池顺序</option>
-              </select>
-            </div>
-            <div class="setting-row">
-              <label for="clashDraw">
-                <strong id="clashDrawTitle">拼点抽取方式</strong>
-                <span class="muted" id="clashDrawHint">决定拼点时怎样从人格池抽取外观。</span>
-              </label>
-              <select id="clashDraw" data-action="clash" aria-labelledby="clashDrawTitle" aria-describedby="clashDrawHint">
-                <option value="independent">独立加权随机</option>
-                <option value="round">加权轮抽不重复</option>
-                <option value="sequence">按当前池顺序</option>
-              </select>
-            </div>
-            <div class="setting-row">
-              <label for="defenseDraw">
-                <strong id="defenseDrawTitle">守备抽取方式</strong>
-                <span class="muted" id="defenseDrawHint">决定守备时怎样从人格池抽取外观。</span>
-              </label>
-              <select id="defenseDraw" data-action="defense" aria-labelledby="defenseDrawTitle" aria-describedby="defenseDrawHint">
-                <option value="independent">独立加权随机</option>
-                <option value="round">加权轮抽不重复</option>
-                <option value="sequence">按当前池顺序</option>
-              </select>
-            </div>
-            <div class="setting-row">
-              <label for="attackPlayback"><strong>攻击播放方式</strong><span class="muted">决定一次技能内何时重新抽取外观。</span></label>
-              <select id="attackPlayback" data-action="playback">
-                <option value="per_coin_random">逐币抽取</option>
-                <option value="whole_skill">整招锁定</option>
-              </select>
-            </div>
-          </div>
-          <div class="rules-save">
-            <button type="button" id="saveRules" class="primary" disabled>保存抽取编排</button>
-            <span id="rulesStatus" class="muted" aria-live="polite" aria-atomic="true"></span>
-          </div>
-        </section>
+
         <section id="schemes" class="hidden">
           <div class="bar scheme-bar">
             <input
@@ -3330,6 +3308,79 @@ nav button .icon { display: none; }
         </div>
       </div>
     </div>
+    <div
+      id="rulesModal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rulesModalTitle"
+    >
+      <div class="modal rules-modal">
+        <div class="modal-title">
+          <h2 id="rulesModalTitle">抽取编排</h2>
+          <button
+            id="rulesClose"
+            class="icon-btn"
+            aria-label="关闭"
+            title="关闭"
+          >
+            <svg class="icon" aria-hidden="true">
+              <use href="#i-close"></use>
+            </svg>
+          </button>
+        </div>
+        <span id="rulesTarget" class="module-state"></span>
+        <div class="notice">
+          顺序抽取采用人格池的保存顺序，可在人格池中调整。
+        </div>
+        <div id="ruleControls" class="setting-group">
+          <div class="setting-row">
+            <label for="attackDraw">
+              <strong id="attackDrawTitle">攻击抽取方式</strong>
+              <span class="muted" id="attackDrawHint">决定攻击时怎样从人格池抽取外观。</span>
+            </label>
+            <select id="attackDraw" data-action="attack" aria-labelledby="attackDrawTitle" aria-describedby="attackDrawHint">
+              <option value="independent">独立加权随机</option>
+              <option value="round">加权轮抽不重复</option>
+              <option value="sequence">按当前池顺序</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="clashDraw">
+              <strong id="clashDrawTitle">拼点抽取方式</strong>
+              <span class="muted" id="clashDrawHint">决定拼点时怎样从人格池抽取外观。</span>
+            </label>
+            <select id="clashDraw" data-action="clash" aria-labelledby="clashDrawTitle" aria-describedby="clashDrawHint">
+              <option value="independent">独立加权随机</option>
+              <option value="round">加权轮抽不重复</option>
+              <option value="sequence">按当前池顺序</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="defenseDraw">
+              <strong id="defenseDrawTitle">守备抽取方式</strong>
+              <span class="muted" id="defenseDrawHint">决定守备时怎样从人格池抽取外观。</span>
+            </label>
+            <select id="defenseDraw" data-action="defense" aria-labelledby="defenseDrawTitle" aria-describedby="defenseDrawHint">
+              <option value="independent">独立加权随机</option>
+              <option value="round">加权轮抽不重复</option>
+              <option value="sequence">按当前池顺序</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="attackPlayback"><strong>攻击播放方式</strong><span class="muted">决定一次技能内何时重新抽取外观。</span></label>
+            <select id="attackPlayback" data-action="playback">
+              <option value="per_coin_random">逐币抽取</option>
+              <option value="whole_skill">整招锁定</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions rules-save">
+          <span id="rulesStatus" class="muted" aria-live="polite" aria-atomic="true"></span>
+          <button type="button" id="saveRules" class="primary" disabled>保存抽取编排</button>
+        </div>
+      </div>
+    </div>
     <div id="identityMenu" class="context-menu hidden" role="menu"></div>
     <input
       id="portraitFile"
@@ -3472,6 +3523,7 @@ nav button .icon { display: none; }
         poolSourceModal: "#poolSourceClose", identityModal: "#identityClose",
         chapterModal: "#chapterClose", importedModal: "#importedClose",
         rulePickerModal: "#rulePickerClose", newRuleModal: "#newRuleClose",
+        rulesModal: "#rulesClose",
         scanDetailModal: "#scanDetailClose", tutorialModal: "#tutorialClose",
       };
       function modalControls(element) {
@@ -4914,6 +4966,14 @@ nav button .icon { display: none; }
       $("#rulePickerModal").onclick = (event) => {
         if (event.target.id === "rulePickerModal")
           hideModal("#rulePickerModal");
+      };
+      $("#editRules").onclick = () => {
+        renderRules();
+        showModal("#rulesModal");
+      };
+      $("#rulesClose").onclick = () => hideModal("#rulesModal");
+      $("#rulesModal").onclick = (event) => {
+        if (event.target.id === "rulesModal") hideModal("#rulesModal");
       };
       $("#fillDefault").onclick = () => fillDefault();
       let newRuleIdentityId = "";
