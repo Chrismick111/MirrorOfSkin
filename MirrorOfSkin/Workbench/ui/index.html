@@ -2310,22 +2310,76 @@
 
 /* 旧版样式补充：仅沿用 1.4.29 配色，不引用任何新版样式 */
 nav button .icon { display: none; }
-#events .event-columns { display: none; }
-#events .log-workspace { display: block; }
-#events .run-log-row {
-  display: flex;
-  gap: 8px;
-  box-sizing: border-box;
-  height: 24px;
-  line-height: 24px;
-  padding: 0 26px 0 8px;
-  align-items: center;
-  overflow: hidden;
-  font: 12px/24px "Cascadia Mono", Consolas, monospace;
+/* 运行日志页：1.5.0 的虚拟列表 DOM + 1.4.29 的深色暖金视觉 */
+#events { gap: 10px; padding: 16px 18px; box-sizing: border-box; }
+#events .log-page-head { display: flex; justify-content: flex-end; }
+#events .log-export-actions { display: flex; align-items: center; gap: 10px; }
+#events .event-export {
+  width: 34px; height: 34px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
 }
-#events .run-log-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#events .run-log-row [data-log-text] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
-#events .log-inspector { display: none; }
+#events .event-export .icon { width: 18px; height: 18px; }
+#events .events-toolbar { margin: 0; gap: 8px; justify-content: flex-start; flex: 0 0 auto; }
+#events .events-toolbar select,
+#events .events-toolbar input {
+  height: 32px; padding: 4px 8px; font-size: 13px;
+  border: 1px solid #4a4f57; border-radius: 6px; box-sizing: border-box;
+}
+#events .events-toolbar input[type="search"] { flex: 1 1 220px; min-width: 140px; }
+#events .events-toolbar input[type="datetime-local"] { flex: 0 0 auto; width: 190px; }
+#events .events-toolbar .log-follow-state { flex: 0 0 auto; margin-left: auto; }
+#events .event-save-status:empty { display: none; }
+#events .log-workspace { display: block; flex: 1 1 auto; min-height: 0; }
+#events .log-records {
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
+  background: #14161a; border: 1px solid #3a3f47; border-radius: 8px; overflow: hidden;
+}
+#events .log-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px; background: #202329; border-bottom: 1px solid #3a3f47;
+}
+#events .log-panel-head h3,
+#events .log-panel-head h4 { margin: 0; font-size: 14px; font-weight: 600; color: #e7e2d6; }
+#events .event-columns { display: none; }
+#events .run-log {
+  flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: #14161a;
+  font: 12px/24px "Cascadia Mono", Consolas, monospace;
+  white-space: normal; overflow-wrap: normal; scrollbar-gutter: stable;
+}
+#events #eventRows { position: relative; }
+#events .run-log-row {
+  position: absolute; left: 0; right: 0;
+  display: flex; gap: 10px; align-items: center;
+  box-sizing: border-box; height: 24px; line-height: 24px;
+  padding: 0 12px; overflow: hidden;
+  font: 12px/24px "Cascadia Mono", Consolas, monospace;
+  color: #cfd2d8; border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+#events .run-log-row[data-alternate] { background: rgba(255, 255, 255, 0.02); }
+#events .run-log-row[data-has-record] { cursor: pointer; }
+#events .run-log-row[data-has-record]:hover { background: #26241c; }
+#events .run-log-row[data-selected] { background: #332c1d; box-shadow: inset 2px 0 0 #deb970; }
+#events .run-log-row > span {
+  flex: 0 0 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#events .run-log-row [data-log-time] { width: 92px; color: #9aa0a8; }
+#events .run-log-row [data-log-level] { width: 38px; color: #b4b8c1; }
+#events .run-log-row [data-log-source] { width: 104px; color: #c9a86a; }
+#events .run-log-row [data-log-event] { width: 110px; color: #b4b8c1; }
+#events .run-log-row [data-log-text] { flex: 1 1 auto; min-width: 0; }
+#events .run-log-row[data-level="error"] [data-log-level] { color: #ff8d8d; }
+#events .run-log-row[data-level="warning"] [data-log-level] { color: #e0b25c; }
+#events .run-log-row[data-level="debug"] [data-log-level] { color: #7f8792; }
+#events .run-log-row [data-log-show] { display: none; }
+#events #eventEmpty { padding: 28px 12px; text-align: center; color: #8b919b; }
+#events .log-table-footer {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; background: #202329; border-top: 1px solid #3a3f47;
+}
+#events .log-table-footer button { height: 28px; padding: 0 12px; font-size: 12px; }
+#events .event-range { flex: 1 1 auto; }
+#events .log-inspector { display: none !important; }
 .workbench-module-head {
   display: flex;
   align-items: center;
@@ -2335,8 +2389,6 @@ nav button .icon { display: none; }
 .module-state, .log-follow-state { color: #b4b8c1; font-size: 13px; }
 .settings-columns { display: grid; gap: 16px; }
 .scheme-filter { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-
-#events input[type="checkbox"] { display: none; }
 
 .ruleset-entry { position: relative; display: inline-block; min-width: 0; }
 .ruleset-entry .ruleset-delete {
@@ -2521,6 +2573,7 @@ nav button .icon { display: none; }
         <button type="button" data-page="schemes" data-step="04"><svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>方案管理</button>
         <button type="button" data-page="settings" data-step="05"><svg class="icon" aria-hidden="true"><use href="#i-gear"></use></svg>设置</button>
         <button type="button" data-page="prepare" data-step="06"><svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg>准备状态</button>
+        <button type="button" data-page="events" data-step="07"><svg class="icon" aria-hidden="true"><use href="#i-log"></use></svg>运行日志</button>
       </nav>
       <article>
         <section id="pool">
