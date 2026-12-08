@@ -10,6 +10,12 @@ import json, mmap, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, t
 
 ROOT = pathlib.Path(__file__).resolve().parent if '__file__' in globals() else (pathlib.Path('addons') / ADDON_ARG['AddonName']).resolve()
 MANAGER = ADDON_ARG['AddonManager']; NAME = ADDON_ARG['AddonName']
+# warphook 的路径平时由 WarpHook 插件自己的 scr.py 塞进 sys.path；单独重载本
+# 插件时启动器会清掉旧条目，之后 `import warphook` 直接失效。这里按依赖目录
+# 兜一次底，保证原生宿主 Worker 不会因为 import 失败而整个中止。
+_WARPHOOK_DIR = ROOT.parent / 'WarpHook'
+if _WARPHOOK_DIR.joinpath('warphook').is_dir() and str(_WARPHOOK_DIR) not in sys.path:
+    sys.path.insert(0, str(_WARPHOOK_DIR))
 # 本插件的 Workbench 子模块一律用扁平名导入；把自有目录放到最前，
 # 避免与别的插件的 core/scan 等通用包名互相覆盖。
 for _folder in ('core', 'pool', 'scan', 'fx', 'tools'):

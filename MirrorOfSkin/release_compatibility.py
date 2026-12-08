@@ -120,9 +120,11 @@ def validate(root, game_dir, modules, dll_name, pointer_size=None, allow_existin
             raise CompatibilityError('兼容性清单与插件版本不一致')
         if any(name.lower().startswith('sinnersnative') and name.lower().endswith('.dll') for name in modules) and not allow_existing:
             raise CompatibilityError('游戏内已有随机人格Native模块，请退出游戏后重新启动，禁止叠加加载')
-        addon = json.loads((root / 'addon_info.json').read_text(encoding='utf-8-sig'))
-        if addon.get('version') != manifest['version']:
-            raise CompatibilityError('插件版本与兼容性清单不一致')
+        # addon_info.json 同时承载用户设置，启动器与工作台保存设置/教程时会
+        # 用旧快照重写它（版本号可能落后于 compatibility.json）。版本一致性
+        # 只认清单本身，代码/DLL 的完整性由下面 package_files 的哈希保证，
+        # 不能因为一个可被用户改写的字段把整个插件拦死。
+        json.loads((root / 'addon_info.json').read_text(encoding='utf-8-sig'))
         stable_files = {name: digest for name, digest in manifest['package_files'].items() if name not in ('addon_info.json','Workbench/editor_integration.py') and not name.startswith('技能演示/')}
         verify_files(root, stable_files, '插件')
         for path in (root / dll_name, pathlib.Path(game_dir) / 'GameAssembly.dll'):

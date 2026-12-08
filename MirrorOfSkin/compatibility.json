@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "version": "1.5.7",
+ "version": "1.5.8",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
  "cpu": "x86-64 baseline",
  "tested_launcher": "0.8.9-release.fix.4",
  "package_files": {
-  "addon_info.json": "3e8d092b05bc593d40bf65adad3ffded9b9053dd8d36d80b9a198a2733ee9b23",
+  "addon_info.json": "5bf1a25cd2a8b723a7f2eaf87195e9a16d06efcda691d98ae15494d6419d68a5",
   "Assets/Migrations/roland-v1.json": "0ec88a1318fcb540e56c32fde77fccee2efdd45658cec2226169c48793c9e675",
   "Assets/Roland/appearance.json": "601769881b787a8359cc8cdf0c309503143b6935fe33db065188b280ffb5d6f5",
   "Assets/Roland/author-notice.txt": "c6db59fbd9018f2034cd9450803064f152f1b6c8381cb95df9b798e56d80c9c8",
@@ -48,8 +48,8 @@
   "hot_pool.py": "b407535f974e4d6eaa744ef9daba8c90edfda505322e34fe5d18c9811fd7d3e3",
   "icon.png": "8cad80e3ab75f2e41cbe9417bcc99fafc9f47128d6f39843c8f4ff969bef1d30",
   "import-appearance.cmd": "60bc30b0d2e3d9502d62895e4dcc4495daeab553db29e5a20eef091b0e0c99e0",
-  "release_compatibility.py": "50819c738a8a819aeff7ae467f5bfc522de250fe210271d1662ba35d734670e8",
-  "scr.py": "8b515da7a814e41a1a99dcd20930140a15fbe81771bd823a5ceba1ea8ed62244",
+  "release_compatibility.py": "c58552366ec295d09a0152e564107a1914487f4725f5eb5e595f6358ecb5f995",
+  "scr.py": "b547b65109fb426c8bc971dd645e200274449798f31dff9147a9d4ab46b3f0e2",
   "settings.example.json": "22e68c371bf7588a466d9722ad631325ba8652786dcc6ae79abbdd7a13d47fde",
   "Settings.ps1": "c0b7171432f2394c729993a9cfe93110924ec993987d001633140f3d107bcf8a",
   "SinnersNative-v64.dll": "57fc48bf96073b252ccab0476240a4d57d1e6d868cad121934e4477f0abe375f",
@@ -226,6 +226,11 @@
    "GameAssembly.dll": "2b870dede96e38d95cbc9c8938fdca83ff49e7176fba8f00c522cdc75baeb45f",
    "UnityPlayer.dll": "5078f65f0a41ceba1f0a844b087dd3a4fd4c40965d95d6612f8742f1bab632a3",
    "LimbusCompany_Data/il2cpp_data/Metadata/global-metadata.dat": "474a38ac64c2cf228ef81b2846e2f67e28ad29529e091331d11548157e958af3"
+  },
+  "27030324": {
+   "GameAssembly.dll": "54e42168c3ff5b20e72c13f28ade97ccfe406a3de766e6fdbfeec87c95133504",
+   "UnityPlayer.dll": "5078f65f0a41ceba1f0a844b087dd3a4fd4c40965d95d6612f8742f1bab632a3",
+   "LimbusCompany_Data/il2cpp_data/Metadata/global-metadata.dat": "156f97df78c29f91275c6350a78969a37f2969ec2fa2340dee42f09d08e2efc1"
   }
  },
  "system_dlls": [
