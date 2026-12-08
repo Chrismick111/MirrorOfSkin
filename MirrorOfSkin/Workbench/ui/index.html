@@ -1312,11 +1312,6 @@
         opacity: 0.4;
         cursor: default;
       }
-      .ruleset-toolbar {
-        display: flex;
-        justify-content: flex-end;
-        margin-bottom: 12px;
-      }
       .rules-modal {
         width: min(600px, 100%);
         max-height: calc(100vh - 48px);
@@ -2586,6 +2581,17 @@ nav button .icon { display: none; }
             </div>
             <div class="scope-actions">
               <button
+                id="editRules"
+                class="scope-action"
+                type="button"
+                title="编辑抽取编排"
+                aria-label="编辑抽取编排"
+              >
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-pencil"></use>
+                </svg>
+              </button>
+              <button
                 id="fillDefault"
                 class="scope-action"
                 title="填入默认全随机"
@@ -2611,19 +2617,6 @@ nav button .icon { display: none; }
           <div id="poolGrid" class="pool-grid"></div>
         </section>
         <section id="rulesets" class="hidden">
-          <div class="ruleset-toolbar">
-            <button
-              id="editRules"
-              class="scope-action"
-              type="button"
-              title="编辑抽取编排"
-              aria-label="编辑抽取编排"
-            >
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-shuffle"></use>
-              </svg>
-            </button>
-          </div>
           <div class="ruleset-layout">
             <div id="rulesetList" class="ruleset-grid"></div>
           </div>
@@ -6434,8 +6427,8 @@ nav button .icon { display: none; }
         const target = activeTarget;
         const draft = ruleDrafts.get(target);
         if (!draft?.size) {
-          ruleFeedback.set(target, "没有待保存的修改。");
-          renderRulesStatus();
+          status("没有待保存的修改。");
+          hideModal("#rulesModal");
           return;
         }
         savingRulesTarget = target;
@@ -6455,7 +6448,9 @@ nav button .icon { display: none; }
           await saveDirector(config);
           if (ruleDrafts.get(target) === draft) {
             ruleDrafts.delete(target);
-            ruleFeedback.set(target, "已保存，等待核心读取。");
+            ruleFeedback.set(target, "");
+            status("抽取编排已保存。");
+            hideModal("#rulesModal");
           } else {
             ruleFeedback.set(target, "上一份设置已保存，当前还有未保存的修改。");
           }
