@@ -3669,7 +3669,14 @@ nav button .icon { display: none; }
           clearTimeout(el._hideTimer);
           el.classList.add("hidden");
           el.classList.remove("closing");
+          el.inert = false;
         });
+        // 教程切换步骤时会直接隐藏上一步的弹窗；若不把它们从 modalStack 里移除，
+        // 舞台会一直停留在「有弹窗打开」的状态，导致 <main> 永久 inert（整页点不动）。
+        for (let i = modalStack.length - 1; i >= 0; i--) {
+          if (modalStack[i].element.classList.contains("hidden")) modalStack.splice(i, 1);
+        }
+        syncModals();
       }
       function openTourModal(step) {
         closeTourModals();
@@ -3731,11 +3738,14 @@ nav button .icon { display: none; }
         if (!tutorialOpen || tutorialIndex < 0) return;
         const step = tutorialSteps[tutorialIndex];
         const layer = $("#tutorialLayer");
-        $("#tutorialKicker").textContent = "使用教程 · " + (tutorialIndex + 1);
+        $("#tutorialKicker").textContent =
+          "使用教程 · " +
+          (tutorialIndex + 1) +
+          " / " +
+          tutorialSteps.length +
+          (step.action ? " · 点高亮处继续" : " · 继续");
         $("#tutorialTourTitle").textContent = step.title;
         $("#tutorialTourBody").innerHTML = step.html;
-          `${tutorialIndex + 1} / ${tutorialSteps.length}` +
-          (step.action ? " · 点高亮处继续" : " · 继续");
         tutorialActionDone = false;
         $("#tutorialTourPrev").classList.toggle("hidden", tutorialIndex === 0);
         $("#tutorialTourNext").textContent =
