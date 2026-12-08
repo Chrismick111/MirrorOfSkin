@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "version": "1.5.8",
+ "version": "1.5.9",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
  "cpu": "x86-64 baseline",
  "tested_launcher": "0.8.9-release.fix.4",
  "package_files": {
-  "addon_info.json": "5bf1a25cd2a8b723a7f2eaf87195e9a16d06efcda691d98ae15494d6419d68a5",
+  "addon_info.json": "cfd5bbccbb4cb24cee685f8ddd1ef69fb6eaf1800337afa690b61951496774d7",
   "Assets/Migrations/roland-v1.json": "0ec88a1318fcb540e56c32fde77fccee2efdd45658cec2226169c48793c9e675",
   "Assets/Roland/appearance.json": "601769881b787a8359cc8cdf0c309503143b6935fe33db065188b280ffb5d6f5",
   "Assets/Roland/author-notice.txt": "c6db59fbd9018f2034cd9450803064f152f1b6c8381cb95df9b798e56d80c9c8",
