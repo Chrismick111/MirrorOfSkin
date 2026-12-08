@@ -117,8 +117,9 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
       node.toggleAttribute('data-has-record', !!record.stream);
       node.toggleAttribute('data-alternate', index % 2 === 1);
       const text = record.text || record.summary || '';
+      record.markup ??= color(text, controls.Search.value.trim());
       const cell = node.querySelector('[data-log-text]');
-      cell.textContent = text;
+      cell.innerHTML = record.markup;
       cell.title = text;
       markSelected(node);
       content.insertBefore(node,anchor);
