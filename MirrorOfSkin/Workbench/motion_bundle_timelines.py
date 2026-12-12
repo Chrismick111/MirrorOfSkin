@@ -44,9 +44,12 @@ def group_clips(clips):
         groups[detail][index] = (role, pid)
     result = {}
     for detail, segments in groups.items():
-        if sorted(segments) != list(range(len(segments))) or len(segments) > 128:
-            raise ValueError('作者动作的硬币片段不连续')
-        result[detail] = segments[0][0], [segments[i][1] for i in range(len(segments))]
+        indices = sorted(segments)
+        # 作者工具有时按 1 基或跳跃编号命名第二段（如 damaged + damaged_2），
+        # 编号只影响播放顺序，不参与槽位识别，因此只要求从 0 开始且不重复。
+        if indices[0] != 0 or len(segments) > 128:
+            raise ValueError('作者动作的硬币片段缺少起始段')
+        result[detail] = segments[indices[0]][0], [segments[i][1] for i in indices]
     return result
 
 
@@ -249,7 +252,12 @@ class _TimelineBuilder:
                     skills.append(ref(obj.path_id))
         if attacking:
             if not hits:
-                raise ValueError('攻击动作没有声明伤害时点：' + role)
+                # 作者没有声明 GiveDamage 阶段时（位移/辅助类攻击），若完全不生成
+                # 伤害标记，动作槽不会被识别成攻击。这里退回到最后一个命中时点，
+                # 没有命中时点则取动画中段，保证动作仍然可用。
+                moments = [duration * min(1, max(0, _number(checker.get('time', 0))))
+                           for checker in coin.get('hitCheckers') or [] if isinstance(checker, dict)]
+                hits = [max(moments) if moments else duration * 0.6]
             for n, t in enumerate(sorted(hits)):
                 obj = self.clone('damage', m_Time=t, ratios=1 / len(hits))
                 tree = obj.read_typetree()
