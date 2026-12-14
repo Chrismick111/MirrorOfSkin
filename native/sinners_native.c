@@ -1197,9 +1197,18 @@ static void play_imported_defense_state(Skin *skin,int detail){
    body, not of a borrowed appearance. Play the authored state on the shown
    clone so the hit frame actually reaches its renderer. */
 static int play_stock_hit_state(Skin *skin){
- if(!skin||skin->imported||skin->chapterActor||skin->clashCount[4]>0)return 0;
+ if(!skin)return 0;
+ if(skin->imported||skin->chapterActor||skin->clashCount[4]>0){
+  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 导入=%d 章节=%d 时间轴=%d",
+    skin->look,skin->imported?1:0,skin->chapterActor?1:0,(int)skin->clashCount[4]);bootlog(line);
+  return 0;
+ }
  int index=animator_hit_index(skin);
- if(index<0)return 0;
+ if(index<0){
+  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 状态缺失 动画器=%p 哈希=%d 检测=%d",
+    skin->look,rfield(skin->app,"_anim"),m_animatorHash?1:0,m_animatorHasState?1:0);bootlog(line);
+  return 0;
+ }
  int played=play_authored_animator_state(skin,animator_hit_names[index]);
  char line[176];snprintf(line,sizeof(line),"原生受击动画 外观=%.63s 状态=%.24s 已播放=%d",
    skin->look,animator_hit_names[index],played);bootlog(line);
@@ -3300,6 +3309,16 @@ static int chapter_default_defense(Unit *u,int detail){
  return chapter_defense_skin(u,slot)?slot:0;
 }
 static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_t a3,void *callback,uint8_t a5,void *mi){
+  if(detail==4&&enabled_now()&&!g_motionDepth){
+   Unit *hu=unit_for_app(self);Skin *hs=hu?visible_hit_skin(hu):NULL;
+   char line[300];
+   snprintf(line,sizeof(line),"受击入口 罪人=%lu 参数=%p 可见=%p 外观=%.40s 交由本体=%d 槽=%d 时间轴=%d 导入=%d 章节=%d 状态=%d",
+     (unsigned long)(hu?hu->sinner:0),self,hs?hs->app:NULL,
+     hs?hs->look:"-",hs&&hit_receiver(hu,hs,self)==hs->app,hs?hs->chapterRole[4]:-9,
+     hs?(int)hs->clashCount[4]:-9,hs&&hs->imported?1:0,hs&&hs->chapterActor?1:0,
+     hs?animator_hit_index(hs):-9);
+   bootlog(line);
+  }
   if(detail==4&&clash_raw(self,detail)){
    Unit *unit=unit_for_app(self);
    Skin *skin=visible_hit_skin(unit);
