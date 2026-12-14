@@ -1194,17 +1194,19 @@ static void play_imported_defense_state(Skin *skin,int detail){
     !skin->imported->animator[detail]||skin->chapterRole[detail]<=0||skin->clashCount[detail])return;
  play_authored_animator_state(skin,names[detail-2]);
 }
-/* A stock appearance carries its reaction as an Animator state only: detail 4
-   owns no timeline, and the game drives the state machine of the unit's own
-   body, not of a borrowed appearance. Play the authored state on the shown
-   clone so the hit frame actually reaches its renderer. */
+/* Every appearance reacts through its own Animator unless the reaction is
+   already carried by a complete authored timeline or by Matthias' phased
+   pipeline. Nothing is skipped merely because the skin is stock, imported or a
+   chapter actor: all of them own a Damaged state. */
 static int play_stock_hit_state(Skin *skin){
  if(!skin)return 0;
- /* Matthias owns its own phased hit pipeline; every other appearance - stock,
-   imported chapter actor or private pack - reacts through this state. */
- if(skin->imported||sr_matthias_rank(skin->look,skin->internalStage)>=0||skin->clashCount[4]>0){
-  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 导入=%d 章节=%d 时间轴=%d",
-    skin->look,skin->imported?1:0,skin->chapterActor?1:0,(int)skin->clashCount[4]);bootlog(line);
+ if(sr_matthias_rank(skin->look,skin->internalStage)>=0){
+  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 马蒂亚斯阶段管线接管",skin->look);bootlog(line);
+  return 0;
+ }
+ if(skin->clashCount[4]>0&&!skin->clashSparse[4]){
+  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 时间轴接管 片段=%d",
+    skin->look,(int)skin->clashCount[4]);bootlog(line);
   return 0;
  }
  int index=animator_hit_index(skin);
@@ -3019,10 +3021,11 @@ static int has_visual_hit(const Skin *skin){
  if(sr_matthias_state(skin->look,skin->internalStage,1)&&rfield(skin->app,"_anim"))return 1;
  if(skin->chapterActor&&chapter_has_native_hit(skin))return 1;
  const ImportedConfig *policy=skin_local_policy(skin);
+ if(skin->clashCount[4]>0&&!skin->clashSparse[4])return 1;
  /* The clone is inactive while the cache is built, so an Animator state query
     can fail there and leave chapterRole[4] negative. Decide the Animator-owned
     reaction here, on the live object, before trusting that cache. */
- if(!policy&&rfield(skin->app,"_anim")&&animator_hit_slot(skin))return 1;
+ if(rfield(skin->app,"_anim")&&animator_hit_slot(skin))return 1;
  if(skin->chapterRole[4]<=0)return 0;
  return skin->clashCount[4]>0||
         (policy&&policy->animator[4]&&rfield(skin->app,"_anim"));

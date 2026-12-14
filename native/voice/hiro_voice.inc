@@ -273,6 +273,26 @@ typedef struct {
 } PrivateVoiceEvent;
 static PrivateVoiceEvent privateVoiceEvents[32];
 static void private_playing_caption(PrivateVoiceEvent *e);
+/* The game applies the player's voice volume to the stock instance, and that
+   value is forced to zero while a private replacement owns the line. Remember
+   the value the game asked for so the replacement can honour it instead of
+   reading back the silenced instance group. */
+static void *privateGainInstance[16];
+static float privateGainValue[16];
+static void private_voice_record_gain(void *instance,float gain){
+ if(!instance||!isfinite(gain)||gain<0||gain>4)return;
+ for(int i=0;i<16;i++)if(privateGainInstance[i]==instance){privateGainValue[i]=gain;return;}
+ for(int i=0;i<16;i++)if(!privateGainInstance[i]){privateGainInstance[i]=instance;privateGainValue[i]=gain;return;}
+ privateGainInstance[0]=instance;privateGainValue[0]=gain;
+}
+static float private_voice_game_gain(void *instance){
+ if(!instance)return -1;
+ for(int i=0;i<16;i++)if(privateGainInstance[i]==instance)return privateGainValue[i];
+ return -1;
+}
+static void private_voice_forget_gain(void *instance){
+ for(int i=0;i<16;i++)if(privateGainInstance[i]==instance){privateGainInstance[i]=NULL;privateGainValue[i]=0;}
+}
 /* The game can route audio to a non-default Windows device. Mirror its endpoint
    before suppressing the game's original instance. Null-output tests have no drivers. */
 static int private_voice_device(void *system,void *group){
@@ -302,6 +322,7 @@ static void private_voice_end(PrivateVoiceEvent *e){
   if(!hStudio_EventInstance_GetChannelGroup(e->original,&group)&&group==e->group)hChannelGroup_SetMute(group,0);
  }
  if(e->replacement){hStudio_EventInstance_Stop(e->replacement,1);hStudio_EventInstance_Release(e->replacement);}
+ private_voice_forget_gain(e->original);
  memset(e,0,sizeof(*e));
 }
 static PrivateVoiceEvent *private_voice_track_impl(Unit *u,Skin *skin,void *original,int *mappedEvent){
@@ -394,7 +415,12 @@ static void private_voice_step(PrivateVoiceEvent *e){
  if(e->muted&&group!=e->group){private_voice_end(e);return;}
  for(void *g=group;g;){
   float volume=1;int mute=0,paused=0;void *parent=NULL;
-  if(!hChannelGroup_GetVolume(g,&volume))gain*=volume;
+  /* The first group belongs to this instance and holds the game's own voice
+     volume, already zeroed by the suppression hook. Reuse the value the game
+     asked for; parent groups still contribute the master and voice faders. */
+  float recorded=g==group?private_voice_game_gain(e->original):-1;
+  if(recorded>=0)gain*=recorded;
+  else if(!hChannelGroup_GetVolume(g,&volume))gain*=volume;
   if(g!=group&&!hChannelGroup_GetMute(g,&mute)&&mute)gain=0;
   if(!hChannelGroup_GetPaused(g,&paused)&&paused)pause=1;
   if(hChannelGroup_GetParentGroup(g,&parent)||parent==g)break;

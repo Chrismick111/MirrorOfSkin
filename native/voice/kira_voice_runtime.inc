@@ -123,7 +123,10 @@ static int kira_voice_snapshot(void *instance,KiraVoiceEvent *copy){
 }
 static int kira_audio_volume(void *instance,float gain){
  KiraVoiceEvent event;
- if(kira_voice_snapshot(instance,&event)&&event.suppress)gain=0;
+ if(kira_voice_snapshot(instance,&event)&&event.suppress){
+  private_voice_record_gain(instance,gain);
+  gain=0;
+ }
  return orig_kiraVolume(instance,gain);
 }
 static int kira_audio_start(void *instance){
@@ -133,13 +136,14 @@ static int kira_audio_start(void *instance){
  int mute=event.suppress?orig_kiraVolume(instance,0):0;
  float gain=-1;
  if(kiraGain)kiraGain(instance,&gain,NULL);
+ float recorded=private_voice_game_gain(instance);
  int result=orig_kiraStart(instance);
  AcquireSRWLockExclusive(&kiraVoiceLock);
  KiraVoiceEvent *slot=kira_voice_find(instance);
  if(slot&&slot->description==event.description){slot->started=!result;slot->suppress|=event.suppress;slot->at=GetTickCount();}
  ReleaseSRWLockExclusive(&kiraVoiceLock);
- char line[240];snprintf(line,sizeof(line),"%s voice start event=%s instance=%p suppress=%d pre_gain=%.5f mute_result=%d result=%d",
-  paired_voice_actor(event.kind),event.key,instance,event.suppress,gain,mute,result);bootlog(line);
+ char line[264];snprintf(line,sizeof(line),"%s voice start event=%s instance=%p suppress=%d pre_gain=%.5f mute_result=%d result=%d restore_gain=%.5f",
+  paired_voice_actor(event.kind),event.key,instance,event.suppress,gain,mute,result,recorded);bootlog(line);
  return result;
 }
 static void kira_voice_tick(void){
