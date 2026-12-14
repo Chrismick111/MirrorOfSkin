@@ -611,7 +611,9 @@ static void *voice_add_hook(uintptr_t instance,int id,int type,float volume,uint
  Unit *speaker=voiceSegment.instance==instance&&voiceSegment.unit?voiceSegment.unit:requester;
  Skin *paired=voice_worn_skin(speaker);
  if(paired||(!speaker&&instance)){
-  if(kira_voice_track(speaker,paired,(void *)instance,"add"))volume=0;
+  /* Only zero the stock volume when this line is actually taken over. A plain
+     appearance with nothing to replace keeps the game's own recording. */
+  if(kira_voice_track(speaker,paired,(void *)instance,"add")&&kira_voice_will_mute((void *)instance))volume=0;
  }
  PrivateVoiceEvent *previousEvent=registeringVoice;
  ImportedWavEvent *previousWav=registeringWav;

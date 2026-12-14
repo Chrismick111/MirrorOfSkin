@@ -131,6 +131,11 @@ static int kira_voice_should_mute(const KiraVoiceEvent *e,void *instance){
  return private_voice_replacement(instance);
 }
 
+static int kira_voice_will_mute(void *instance){
+ KiraVoiceEvent event;
+ return kira_voice_snapshot(instance,&event)&&kira_voice_should_mute(&event,instance);
+}
+
 static int kira_audio_volume(void *instance,float gain){
  KiraVoiceEvent event;
  if(kira_voice_snapshot(instance,&event)&&kira_voice_should_mute(&event,instance)){
