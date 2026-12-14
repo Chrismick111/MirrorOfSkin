@@ -3016,11 +3016,14 @@ static int has_visual_hit(const Skin *skin){
  if(!skin)return 0;
  if(sr_matthias_state(skin->look,skin->internalStage,1)&&rfield(skin->app,"_anim"))return 1;
  if(skin->chapterActor&&chapter_has_native_hit(skin))return 1;
- if(skin->chapterRole[4]<=0)return 0;
  const ImportedConfig *policy=skin_local_policy(skin);
+ /* The clone is inactive while the cache is built, so an Animator state query
+    can fail there and leave chapterRole[4] negative. Decide the Animator-owned
+    reaction here, on the live object, before trusting that cache. */
+ if(!policy&&rfield(skin->app,"_anim")&&animator_hit_slot(skin))return 1;
+ if(skin->chapterRole[4]<=0)return 0;
  return skin->clashCount[4]>0||
-        (policy&&policy->animator[4]&&rfield(skin->app,"_anim"))||
-        (!policy&&rfield(skin->app,"_anim")&&animator_hit_slot(skin));
+        (policy&&policy->animator[4]&&rfield(skin->app,"_anim"));
 }
 static void *hit_receiver(Unit *u,Skin *skin,void *source){
  if(has_visual_hit(skin))return skin->app;
