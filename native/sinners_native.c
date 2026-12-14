@@ -1053,28 +1053,29 @@ static int chapter_animator_slot(const Skin *skin,int detail){
 /* Story and ordinary appearances may own an Animator Damaged state without a
    timeline or an imported policy. Keep the hit on the displayed body instead
    of forwarding it to the hidden base body, which shows no hit sprite. */
-static int animator_hit_slot(const Skin *skin){
+static const char *const animator_hit_names[2]={"Damaged","Base Layer.Damaged"};
+static int animator_hit_index(const Skin *skin){
  static int hashes[2],ready;
  if(!ready){
-  if(!m_animatorHash)return 0;
-  const char *const names[2]={"Base Layer.Damaged","Damaged"};
+  if(!m_animatorHash)return -1;
   for(int i=0;i<2;i++){
-   void *name=make_string(names[i]);uintptr_t root=ui_root(name);
-   if(!root)return 0;
+   void *name=make_string(animator_hit_names[i]);uintptr_t root=ui_root(name);
+   if(!root)return -1;
    void *args[]={name};int hash=call_int(m_animatorHash,NULL,args);ui_unroot(root);
-   if(!hash||hash==-1)return 0;
+   if(!hash||hash==-1)return -1;
    hashes[i]=hash;
   }
   ready=1;
  }
  void *animator=rfield(skin->app,"_anim");
- if(!animator||!m_animatorHasState)return 0;
+ if(!animator||!m_animatorHasState)return -1;
  for(int i=0;i<2;i++){
   int layer=0,hash=hashes[i];void *args[]={&layer,&hash};
-  if(call_bool(m_animatorHasState,animator,args)==1)return 1;
+  if(call_bool(m_animatorHasState,animator,args)==1)return i;
  }
- return 0;
+ return -1;
 }
+static int animator_hit_slot(const Skin *skin){return animator_hit_index(skin)>=0;}
 /* Attack-like duel slots do not have attack timing contracts. Query the native
    motion itself once at prewarm/switch, including timeline-less Spine defenses. */
 static void cache_clash_roles(Skin *skin){
@@ -1190,6 +1191,19 @@ static void play_imported_defense_state(Skin *skin,int detail){
  if(!importedAnimatorPlay||!skin||!skin->imported||detail<2||detail>4||
     !skin->imported->animator[detail]||skin->chapterRole[detail]<=0||skin->clashCount[detail])return;
  play_authored_animator_state(skin,names[detail-2]);
+}
+/* A stock appearance carries its reaction as an Animator state only: detail 4
+   owns no timeline, and the game drives the state machine of the unit's own
+   body, not of a borrowed appearance. Play the authored state on the shown
+   clone so the hit frame actually reaches its renderer. */
+static int play_stock_hit_state(Skin *skin){
+ if(!skin||skin->imported||skin->chapterActor||skin->clashCount[4]>0)return 0;
+ int index=animator_hit_index(skin);
+ if(index<0)return 0;
+ int played=play_authored_animator_state(skin,animator_hit_names[index]);
+ char line[176];snprintf(line,sizeof(line),"原生受击动画 外观=%.63s 状态=%.24s 已播放=%d",
+   skin->look,animator_hit_names[index],played);bootlog(line);
+ return played;
 }
 /* Locally imported appearances own private timing metadata even when their
    pool row is intentionally not marked as native story content. */
@@ -3262,6 +3276,7 @@ static int route_visible_hit(void *source,uint8_t a1,int index,uint8_t a3,void *
  g_clashPlayback=prior;
  if(donor&&u->view==view&&visible_hit_skin(u)==skin){
   if(generation&&u->playbackGeneration==generation)play_matthias_hit(u,skin,nativeSelected);
+  play_stock_hit_state(skin);
   sync_donor_body(skin);
  }
  return 1;
