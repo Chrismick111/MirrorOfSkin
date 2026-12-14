@@ -1200,7 +1200,9 @@ static void play_imported_defense_state(Skin *skin,int detail){
    clone so the hit frame actually reaches its renderer. */
 static int play_stock_hit_state(Skin *skin){
  if(!skin)return 0;
- if(skin->imported||skin->chapterActor||skin->clashCount[4]>0){
+ /* Matthias owns its own phased hit pipeline; every other appearance - stock,
+   imported chapter actor or private pack - reacts through this state. */
+ if(skin->imported||sr_matthias_rank(skin->look,skin->internalStage)>=0||skin->clashCount[4]>0){
   char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 导入=%d 章节=%d 时间轴=%d",
     skin->look,skin->imported?1:0,skin->chapterActor?1:0,(int)skin->clashCount[4]);bootlog(line);
   return 0;
@@ -3500,6 +3502,13 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
     if(donorCount>0&&targetIndex>=donorCount)targetIndex=donorCount-1;
   }
   MotionDelivery sent=forward_projected_motion(target,targetDetail,a1,targetIndex,a3,callback,a5,mi,detail,index,current_attack_coin(current_unit),current_unit&&current_unit->coinKnown,current_unit?current_unit->observedAction:NULL,current_unit&&current_unit->coinKnown?current_unit->coinIndex:-1);
+  if(enabled_now()&&current_skin&&sent.detail>=0&&sent.detail<SR_MOTION_CACHE){
+   int clips=current_skin->motionCounts[sent.detail];
+   if(clips<=0||sent.index>=clips){
+    char line[208];snprintf(line,sizeof(line),"攻击无片段 外观=%.63s 组=%d->%d 片段=%d 计数=%d 币=%d",
+      current_skin->look,detail,sent.detail,sent.index,clips,current_unit?current_unit->coinIndex:-1);bootlog(line);
+   }
+  }
   if(enabled_now()&&current_unit&&!g_motionDepth&&detail!=0&&detail!=18&&detail!=5){
    char line[320];snprintf(line,sizeof(line),"动作已转发 罪人=%lu 来源=%p 接收=%p 可见=%p 组=%d->%d 片段=%d->%d 币=%d 观察者=%d 事件深度=%d 镜头=%d",(unsigned long)current_unit->sinner,self,sent.app,rfield(current_unit->view,"_curAppearance"),detail,sent.detail,index,sent.index,current_unit->coinIndex,current_unit->viewerActive,g_visualEventDepth,g_presentationGate);bootlog(line);
   }
