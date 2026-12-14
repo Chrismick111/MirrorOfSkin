@@ -293,6 +293,15 @@ static float private_voice_game_gain(void *instance){
 static void private_voice_forget_gain(void *instance){
  for(int i=0;i<16;i++)if(privateGainInstance[i]==instance){privateGainInstance[i]=NULL;privateGainValue[i]=0;}
 }
+/* A suppressed stock instance is only safe to mute when something else will
+   actually speak: a private bank replacement, or a route with its own audio
+   (the lotus mirror/story cues). Otherwise muting just deletes the line. */
+static int private_voice_replacement(void *instance){
+ if(!instance)return 0;
+ for(unsigned i=0;i<sizeof(privateVoiceEvents)/sizeof(*privateVoiceEvents);i++)
+  if(privateVoiceEvents[i].original==instance&&privateVoiceEvents[i].replacement)return 1;
+ return 0;
+}
 /* The game can route audio to a non-default Windows device. Mirror its endpoint
    before suppressing the game's original instance. Null-output tests have no drivers. */
 static int private_voice_device(void *system,void *group){
@@ -397,6 +406,9 @@ static void private_voice_step(PrivateVoiceEvent *e){
  }
  if(hStudio_EventInstance_GetChannelGroup(e->original,&group)||!group)return;
  if(e->suppress){
+  /* Nothing of ours will speak this line, so leave the stock event audible
+     instead of muting a voice that has no replacement. */
+  if(!e->replacement){private_voice_end(e);return;}
   int muted=0;
   if(e->muted&&e->group!=group){private_voice_end(e);return;}
   if(!e->muted&&!hChannelGroup_GetMute(group,&muted)&&!muted&&private_voice_device(e->binding->library->system,group)&&

@@ -5,7 +5,7 @@ enum {KiraSource=1,KiraDonor,LotusSource,LotusDonor,AppearanceSource,AppearanceD
 typedef struct {
  void *instance,*description,*view,*battle,*action,*app,*meter;
  uint64_t generation;
- int skill,coin,detail,part,kind,suppress,started,active,peak;
+ int skill,coin,detail,part,kind,suppress,started,active,peak,lotus;
  DWORD at;
  char key[120];
 } KiraVoiceEvent;
@@ -99,7 +99,7 @@ static int kira_voice_track(Unit *u,Skin *skin,void *instance,const char *route)
  if(!slot)slot=kira_voice_find(NULL);
  if(!slot){ReleaseSRWLockExclusive(&kiraVoiceLock);return 0;}
  next.instance=instance;next.view=u->view;next.battle=u->chapterBattleModel;next.app=skin->app;next.at=GetTickCount();
- next.suppress=donor_voice_kind(next.kind)?
+ next.lotus=lotus;next.suppress=donor_voice_kind(next.kind)?
                 !voice_takeover_enabled()||(lotus==LotusMirror):voice_takeover_enabled();
  const PlaybackContext *p=&u->playback;
  if(p->unit==u->view&&p->generation==u->playbackGeneration&&p->receiver==skin->app&&p->action){
@@ -121,9 +121,19 @@ static int kira_voice_snapshot(void *instance,KiraVoiceEvent *copy){
  void *description=NULL;
  return !kiraDescription(instance,&description)&&description==copy->description;
 }
+/* Kira/Lotus banks and lotus cues carry their own audio, so their stock line
+   must stay muted. A plain appearance only mutes when a private replacement
+   will actually speak; otherwise the player hears nothing at all. */
+static int kira_voice_should_mute(const KiraVoiceEvent *e,void *instance){
+ if(!e->suppress)return 0;
+ if(e->kind<AppearanceSource)return 1;
+ if(e->lotus)return 1;
+ return private_voice_replacement(instance);
+}
+
 static int kira_audio_volume(void *instance,float gain){
  KiraVoiceEvent event;
- if(kira_voice_snapshot(instance,&event)&&event.suppress){
+ if(kira_voice_snapshot(instance,&event)&&kira_voice_should_mute(&event,instance)){
   private_voice_record_gain(instance,gain);
   gain=0;
  }
@@ -133,9 +143,11 @@ static int kira_audio_start(void *instance){
  KiraVoiceEvent event;
  if(!kira_voice_snapshot(instance,&event))return orig_kiraStart(instance);
  if(!event.started&&donor_voice_kind(event.kind)&&!voice_takeover_enabled())event.suppress=1;
- int mute=event.suppress?orig_kiraVolume(instance,0):0;
  float gain=-1;
  if(kiraGain)kiraGain(instance,&gain,NULL);
+ int mute=kira_voice_should_mute(&event,instance)?orig_kiraVolume(instance,0):0;
+ if(event.suppress&&gain>0&&private_voice_game_gain(instance)<0)private_voice_record_gain(instance,gain);
+ if(mute&&private_voice_game_gain(instance)<0)private_voice_record_gain(instance,gain);
  float recorded=private_voice_game_gain(instance);
  int result=orig_kiraStart(instance);
  AcquireSRWLockExclusive(&kiraVoiceLock);
@@ -146,6 +158,7 @@ static int kira_audio_start(void *instance){
   paired_voice_actor(event.kind),event.key,instance,event.suppress,gain,mute,result,recorded);bootlog(line);
  return result;
 }
+
 static void kira_voice_tick(void){
  if(!orig_kiraStart||!kiraState)return;
  for(unsigned i=0;i<sizeof(kiraVoice)/sizeof(kiraVoice[0]);i++){
