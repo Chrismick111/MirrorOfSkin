@@ -1050,6 +1050,31 @@ static int chapter_animator_slot(const Skin *skin,int detail){
  int layer=0;void *stateArgs[]={&layer,&hash};
  return hash&&hash!=-1&&call_bool(m_animatorHasState,animator,stateArgs)==1;
 }
+/* Story and ordinary appearances may own an Animator Damaged state without a
+   timeline or an imported policy. Keep the hit on the displayed body instead
+   of forwarding it to the hidden base body, which shows no hit sprite. */
+static int animator_hit_slot(const Skin *skin){
+ static int hashes[2],ready;
+ if(!ready){
+  if(!m_animatorHash)return 0;
+  const char *const names[2]={"Base Layer.Damaged","Damaged"};
+  for(int i=0;i<2;i++){
+   void *name=make_string(names[i]);uintptr_t root=ui_root(name);
+   if(!root)return 0;
+   void *args[]={name};int hash=call_int(m_animatorHash,NULL,args);ui_unroot(root);
+   if(!hash||hash==-1)return 0;
+   hashes[i]=hash;
+  }
+  ready=1;
+ }
+ void *animator=rfield(skin->app,"_anim");
+ if(!animator||!m_animatorHasState)return 0;
+ for(int i=0;i<2;i++){
+  int layer=0,hash=hashes[i];void *args[]={&layer,&hash};
+  if(call_bool(m_animatorHasState,animator,args)==1)return 1;
+ }
+ return 0;
+}
 /* Attack-like duel slots do not have attack timing contracts. Query the native
    motion itself once at prewarm/switch, including timeline-less Spine defenses. */
 static void cache_clash_roles(Skin *skin){
@@ -1076,6 +1101,7 @@ static void cache_clash_roles(Skin *skin){
     if(f&&*(uint8_t *)((char*)motion+((size_t (*)(void*))api[API_FIELD_OFFSET])(f)))available=1;
     if(count==0&&policy&&policy->animator[d]&&rfield(skin->app,"_anim"))available=1;
     if(count==0&&chapter&&chapter_animator_slot(skin,d))available=1;
+    if(count==0&&d==4&&animator_hit_slot(skin))available=1;
    }
   }
   skin->chapterRole[d]=available?1:-1;
@@ -2968,7 +2994,8 @@ static int has_visual_hit(const Skin *skin){
  if(skin->chapterRole[4]<=0)return 0;
  const ImportedConfig *policy=skin_local_policy(skin);
  return skin->clashCount[4]>0||
-        (policy&&policy->animator[4]&&rfield(skin->app,"_anim"));
+        (policy&&policy->animator[4]&&rfield(skin->app,"_anim"))||
+        (!policy&&rfield(skin->app,"_anim")&&animator_hit_slot(skin));
 }
 static void *hit_receiver(Unit *u,Skin *skin,void *source){
  if(has_visual_hit(skin))return skin->app;
