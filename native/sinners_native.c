@@ -1102,9 +1102,11 @@ static void cache_clash_roles(Skin *skin){
     if(f&&*(uint8_t *)((char*)motion+((size_t (*)(void*))api[API_FIELD_OFFSET])(f)))available=1;
     if(count==0&&policy&&policy->animator[d]&&rfield(skin->app,"_anim"))available=1;
     if(count==0&&chapter&&chapter_animator_slot(skin,d))available=1;
-    if(count==0&&d==4&&animator_hit_slot(skin))available=1;
    }
   }
+  /* A reaction may live in the Animator alone, even when the game returns no
+     usable motion for that detail. Never depend on the motion query for it. */
+  if(!available&&d==4&&animator_hit_slot(skin))available=1;
   skin->chapterRole[d]=available?1:-1;
  }
 }
