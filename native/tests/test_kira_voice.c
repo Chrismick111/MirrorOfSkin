@@ -9,9 +9,13 @@ static float preStartGain=1;
 static int starts;
 static int stock_desc(void *handle,void **desc){*desc=handle;return !handle;}
 static int stock_path(void *desc,char *path,int size,int *used){
- const char *key=(uintptr_t)desc==101?"event:/Voice/battle_s3_10814_1_1":
-                 (uintptr_t)desc==102?"event:/Voice/9SV-BAT13-BR2-1-01":
-                 (uintptr_t)desc>=104?"event:/Voice/battle_s3_10814_1_2":"event:/SFX/Battle/10814_slash";
+ uintptr_t handle=(uintptr_t)desc;
+ const char *key=handle==201?"event:/Voice/battle_select_11115_1":
+                 handle==202?"event:/Voice/battle_select_10101_1":
+                 handle==203?"event:/Voice/battle_start_11115_1":
+                 handle==101?"event:/Voice/battle_s3_10814_1_1":
+                 handle==102?"event:/Voice/9SV-BAT13-BR2-1-01":
+                 handle>=104?"event:/Voice/battle_s3_10814_1_2":"event:/SFX/Battle/10814_slash";
  *used=snprintf(path,size,"%s",key)+1;return *used>size;
 }
 static int stock_volume(void *handle,float gain){preStartGain=gain;return 0;}
@@ -73,6 +77,13 @@ static void stock_view_instance(void *receiving,uintptr_t handle,void *mi){
  voice_add_hook(handle,10814,1,0.8f,0,1.5f,NULL,0,NULL,1,0,NULL);
 }
 static uintptr_t stock_create(void *path,uint8_t variant,void *mi){return 107u+variant;}
+static char donorCreatePath[256];
+static void *capture_donor_path(const char *text){
+ snprintf(donorCreatePath,sizeof(donorCreatePath),"%s",text);return donorCreatePath;
+}
+static uintptr_t donor_create(void *path,uint8_t variant,void *mi){
+ assert(path==(void *)donorCreatePath);return 202;
+}
 #endif
 
 int main(int argc,char **argv){
@@ -134,6 +145,25 @@ int main(int argc,char **argv){
  Unit *foreignUnit=&g_units[1];foreignUnit->view=&foreign;
  assert(!kira_voice_track(foreignUnit,skin,(void *)109,"duplicate owner"));
  assert(kira_voice_find((void *)109)->view==&view);
+ /* Combat triggers created through CreateVoiceInstance resolve through the
+    wearer's own personality, so they must be re-pointed at the appearance. */
+ {
+  static Unit voiceSource;static Skin voiceDonor;
+  strcpy(voiceSource.baseName,"11115_Sinclair_BaseAppearance");voiceSource.view=&view;
+  voiceDonor.row=0;voiceDonor.app=&app;
+  strcpy(voiceDonor.look,"10101_YiSang_BaseAppearance");
+  KiraVoiceEvent sourceEvent={0};sourceEvent.kind=AppearanceSource;sourceEvent.suppress=1;
+  assert(kira_voice_should_mute(&sourceEvent,(void *)1));
+  api[API_STRING_NEW]=capture_donor_path;api[API_ROOT]=fake_root;api[API_UNROOT]=fake_unroot;
+ orig_kiraCreate=donor_create;donorCreatePath[0]=0;
+  uintptr_t mapped=kira_voice_donor_instance(&voiceSource,&voiceDonor,0,NULL,201);
+  assert(mapped==202&&!strcmp(donorCreatePath,"event:/Voice/battle_select_10101_1"));
+  KiraVoiceEvent *donorSlot=kira_voice_find((void *)202);
+  assert(donorSlot&&donorSlot->kind==AppearanceDonor&&!donorSlot->suppress&&!kira_voice_should_mute(donorSlot,(void *)202));
+  assert(kira_voice_donor_instance(&voiceSource,&voiceDonor,0,NULL,203)==0);
+  api[API_STRING_NEW]=fake_string;
+  puts("PASS combat triggers are re-pointed at the appearance and stay silent without a donor line");
+ }
  puts("PASS production Add and native Start keep the source silent before start, preserve stock callback, donor gain, SFX, and the player's off setting");
  #endif
  return 0;

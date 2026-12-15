@@ -122,11 +122,13 @@ static int kira_voice_snapshot(void *instance,KiraVoiceEvent *copy){
  return !kiraDescription(instance,&description)&&description==copy->description;
 }
 /* Kira/Lotus banks and lotus cues carry their own audio, so their stock line
-   must stay muted. A plain appearance only mutes when a private replacement
-   will actually speak; otherwise the player hears nothing at all. */
+   must stay muted. An appearance-owned combat line is only audible after the
+   create hook swapped it for the appearance's own event; when that swap was not
+   possible the stock wearer recording is muted so it can never leak. */
 static int kira_voice_should_mute(const KiraVoiceEvent *e,void *instance){
  if(!e->suppress)return 0;
  if(e->kind<AppearanceSource)return 1;
+ if(e->kind==AppearanceSource)return 1;
  if(e->lotus)return 1;
  return private_voice_replacement(instance);
 }

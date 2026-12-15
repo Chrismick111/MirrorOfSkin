@@ -276,10 +276,42 @@ typedef struct {Unit *unit;Skin *skin;uintptr_t instance;const SrChapterCue *aut
 static _Thread_local VoiceSegment voiceSegment;
 typedef struct {Unit *unit;void *app;const char *key;int shown;} LotusDialogueDispatch;
 static _Thread_local LotusDialogueDispatch lotusDialogue;
+static uintptr_t kira_voice_donor_instance(Unit *u,Skin *skin,uint8_t variant,void *mi,uintptr_t original){
+ if(!u||!skin||skin->imported||!voice_takeover_enabled()||!original||!kiraDescription||!kiraPath)return 0;
+ /* Kira and lotus appearances own dedicated voice banks and cues. */
+ if(kira_voice_skin(u)||lotus_voice_variant(u,skin)!=LotusNone)return 0;
+ void *desc=NULL;char full[192];int used=0;
+ if(kiraDescription((void *)original,&desc)||!desc||kiraPath(desc,full,sizeof(full),&used)||
+    strncmp(full,"event:/Voice/",13))return 0;
+ const char *key=full+13;
+ unsigned source=voice_source_id(u),donor=voice_skin_owner(skin);
+ if(!source||!donor||donor==source||!battle_voice_speaker(key,source)||battle_voice_speaker(key,donor))return 0;
+ /* Combat triggers such as select, break, kill and endcommand are resolved by
+    the engine through the wearer's own personality, so the instance points at
+    the wearer's recording. Recreate the appearance's own event so the skin
+    speaks instead of the original sinner; without a matching event nothing is
+    played (the old takeover policy). */
+ const char *mapped=sr_voice_catalog_event_key(source,donor,key);
+ if(!mapped||!sr_voice_catalog_audio(donor,mapped))return 0;
+ char mappedPath[256];
+ if(snprintf(mappedPath,sizeof(mappedPath),"event:/Voice/%s",mapped)>=(int)sizeof(mappedPath))return 0;
+ void *str=make_string(mappedPath);uintptr_t root=str?ui_root(str):0;
+ uintptr_t instance=root?((uintptr_t (*)(void *,uint8_t,void *))orig_kiraCreate)(str,variant,mi):0;
+ if(root)ui_unroot(root);
+ if(!instance){
+  char line[384];snprintf(line,sizeof(line),"Appearance voice remap failed source=%u donor=%u event=%s -> %s",source,donor,key,mapped);bootlog(line);
+  return 0;
+ }
+ kira_voice_track(u,skin,(void *)instance,"create-donor");
+ char line[384];snprintf(line,sizeof(line),"Appearance voice remap source=%u donor=%u event=%s -> %s instance=%p",source,donor,key,mapped,(void *)instance);bootlog(line);
+ return instance;
+}
 static uintptr_t kira_voice_create_hook(void *path,uint8_t variant,void *mi){
- uintptr_t instance=((uintptr_t (*)(void *,uint8_t,void *))orig_kiraCreate)(path,variant,mi);
  Unit *u=multiHasView?multiRequestView:(voiceHasView||voiceView)?voiceView:voiceSegment.unit;
  Skin *skin=voice_worn_skin(u);
+ uintptr_t instance=((uintptr_t (*)(void *,uint8_t,void *))orig_kiraCreate)(path,variant,mi);
+ uintptr_t donor=kira_voice_donor_instance(u,skin,variant,mi,instance);
+ if(donor)return donor;
  if(skin)kira_voice_track(u,skin,(void *)instance,"create");
  return instance;
 }
