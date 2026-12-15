@@ -2487,7 +2487,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    * group_for_coin 完成原组 -> 目标组的映射。
    */
   if (skin_has_coin_groups(skin) && enabled_now() && !cleanup_pending &&
-      !g_motionDepth && introApp != app && !u->coinDefense &&
+      !g_motionDepth && introApp != app &&
       is_skill_detail(sourceDetail)) {
     int passthrough = group_source_passthrough(u, skin);
     detail = group_for_coin(u, skin, weaponAction, weaponCoin, sourceDetail,
@@ -2552,7 +2552,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    *   - 没有已验证的成对攻击，也不是需要特殊处理的 Salvador S3。
    */
   if (enabled_now() && !cleanup_pending && !g_motionDepth && skin &&
-      introApp != app && validAction && !u->preserveSpecial && !u->coinDefense &&
+      introApp != app && validAction && !u->preserveSpecial &&
       u->coinKnown && is_skill_detail(sourceDetail) &&
       !(skin->imported && skin->imported->routeCount) &&
       ((!skin_has_coin_groups(skin) && !skin->imported) ||
@@ -2589,7 +2589,8 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
      */
     if (coin == 0) {
       int cachedSource = 0;
-      int cached = !skin_has_coin_groups(skin) && !skin->imported
+      int cached = !u->coinDefense && !skin_has_coin_groups(skin) &&
+                           !skin->imported
                        ? sr_anchor_get(u->anchorLook, u->anchorByTier,
                                        u->anchorSourceByTier, skin->look,
                                        u->coinTier, &cachedSource)
@@ -2651,9 +2652,9 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
     }
 
     /* 第一次施放把锚点与规范源组记入缓存，供同外观同档位后续施放复用。 */
-    if (coin == 0 && !anchorCacheHit && !skin_has_coin_groups(skin) &&
-        !skin->imported && l->anchor > 0 && u->coinTier >= 1 &&
-        u->coinTier < SR_ANCHOR_TIERS) {
+    if (coin == 0 && !anchorCacheHit && !u->coinDefense &&
+        !skin_has_coin_groups(skin) && !skin->imported && l->anchor > 0 &&
+        u->coinTier >= 1 && u->coinTier < SR_ANCHOR_TIERS) {
       int oldSource = 0;
       int old = sr_anchor_get(u->anchorLook, u->anchorByTier,
                               u->anchorSourceByTier, skin->look, u->coinTier,
@@ -2712,7 +2713,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    * 则退到组内最后一个普通片段，避免把 `_Link` 交给引擎。
    */
   if (chosen < 0 && skin && detail >= 0 && detail < SR_MOTION_CACHE &&
-      skin->motionCounts[detail] > 0 && !u->coinDefense &&
+      skin->motionCounts[detail] > 0 &&
       is_skill_detail(sourceDetail)) {
     chosen = detail;
     int fallbackCount = skin->motionCounts[detail];
@@ -2772,6 +2773,18 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
              segmentPlan, segmentPos, sr_segment_why_cn(segmentWhy),
              u->coinKnown && u->coinLast);
     bootlog(msg);
+  }
+  /* 守备/反击技能与普通技能走同一条补位路径；单独记录一次最终映射，
+     便于确认源动作组已被换装外观的可用组替代。 */
+  if (u && skin && u->coinDefense && validAction &&
+      is_skill_detail(sourceDetail)) {
+    char line[256];
+    snprintf(line, sizeof(line),
+             "守备投影 外观=%.63s 源=%d:%d 币=%d 目标=%d:%d "
+             "已规划=%d 原因=%s",
+             skin->look, sourceDetail, sourceIndex, coin, detail, index,
+             segmentPlan, sr_segment_why_cn(segmentWhy));
+    bootlog(line);
   }
  if(u&&skin&&(importedAttack||is_skill_detail(sourceDetail)))g_projection=(ProjectionContext){app,sourceDetail,sourceIndex,chosen};
  if(u)fx_plan_close_app(app,0);
@@ -3394,8 +3407,8 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
   }
   if(target==self&&enabled_now()&&!cleanup_pending&&!g_creating&&!g_motionDepth){
    Unit *owner=unit_for_app(self);
-   if(owner&&self==owner->baseApp&&!owner->switching&&!owner->coinDefense&&!owner->preserveSpecial&&introUnit!=owner&&
-      sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,0,0)){
+   if(owner&&self==owner->baseApp&&!owner->switching&&!owner->preserveSpecial&&introUnit!=owner&&
+      sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,owner->coinDefense,0)){
     void *current=rfield(owner->view,"_curAppearance");
     Skin *shown=skin_for_app(owner,current);
     if(!shown&&current==owner->baseApp&&owner->staticHidden)shown=held_appearance(owner);
@@ -3468,7 +3481,7 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
                   current_unit->coinKnown&&current_unit->coinLast,a1,a3,callback,a5,mi);
    return;
   }
-  if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&current_skin&&!current_unit->coinDefense&&
+  if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&current_skin&&
      sr_attack_detail(targetDetail,current_unit->coinKnown,current_unit->coinMotion,current_unit->coinDefense,introApp==target)){
     int requested=targetDetail;
     if(current_skin->imported){
@@ -3807,8 +3820,8 @@ static void *get_motion_hook(void *self,int detail,uint8_t flag,void *mi){
   }
   if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&!g_creating){
    Unit *owner=unit_for_app(self);
-   if(owner&&self!=hiddenTimingApp&&self==owner->baseApp&&owner->view&&!owner->switching&&!owner->coinDefense&&
-      !owner->preserveSpecial&&introUnit!=owner&&sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,0,0)){
+   if(owner&&self!=hiddenTimingApp&&self==owner->baseApp&&owner->view&&!owner->switching&&
+      !owner->preserveSpecial&&introUnit!=owner&&sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,owner->coinDefense,0)){
     void *current=rfield(owner->view,"_curAppearance");Skin *shown=skin_for_app(owner,current);
     if(!shown&&current==self&&owner->staticHidden)shown=held_appearance(owner);
     if(shown&&!(g_rows[shown->row].excluded&(SR_STATIC_APPEARANCE_FLAG|2)))self=shown->app;
@@ -3865,7 +3878,7 @@ static void *get_motion_hook(void *self,int detail,uint8_t flag,void *mi){
      if(g_projection.app==self&&sr_verified_paired_attack(skin->motionCounts,paired_source(u,skin),motion_identity(skin),g_projection.sourceDetail,-1)>=0)
       return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,detail,flag,mi);
      int requested=detail;
-     int attack=!u->coinDefense&&sr_attack_detail(detail,u->coinKnown,u->coinMotion,0,introApp==self);
+     int attack=sr_attack_detail(detail,u->coinKnown,u->coinMotion,u->coinDefense,introApp==self);
      if(!attack)return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,detail,flag,mi);
      if(skin->imported)return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,imported_attack_detail(u,skin,detail,u->coinKnown?u->coinTier:0),flag,mi);
      detail=sr_resolve_attack(skin->motionCounts,detail,u->coinKnown,u->coinTier,u->coinMotion,u->coinDefense,introApp==self);

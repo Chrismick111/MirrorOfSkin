@@ -439,6 +439,37 @@ static void test_local_repeated_coin(Unit *u,Skin *skin){
  skin->bundledPolicy=NULL;
  puts("PASS repeated coin clips advance to unused clips and duplicate callbacks stay latched");
 }
+/* Guard/counter skills (coinDefense=1) must use the same group mapping and
+   per-coin planning as normal attacks. Otherwise an appearance that lacks the
+   source group either repeats one authored clip or plays nothing. */
+static void test_defense_motion(Unit *u,Skin *skin){
+ strcpy(u->baseName,"10101_YiSang_BaseAppearance");
+ strcpy(skin->look,"fixture_defense");
+ skin->imported=NULL;skin->chapterActor=NULL;
+ u->coinDefense=1;u->coinKnown=1;u->coinTier=1;u->coinLast=0;u->coinIndex=0;
+ u->observedAction=&view;u->observedViewer=&stock;u->viewerActive=1;
+ u->ordinarySourceClips[10]=(1u<<1);
+ memset(skin->motionCounts,0,sizeof(skin->motionCounts));
+ memset(skin->ordinaryClips,0,sizeof(skin->ordinaryClips));
+ skin->motionCounts[8]=3;skin->ordinaryClips[8]=7;
+ g_rows[skin->row].excluded=0;
+ u->anchorLook[0]=0;
+ sr_segment_clear(&u->segmentLatch);
+ orig_changeMotion=change;
+ /* Source group 10 (counter) is absent from the target appearance; the
+    planner must borrow group 8 instead of passing 10 through. */
+ forward_projected_motion(&donor,10,0,0,0,NULL,0,NULL,10,0,0,1,NULL,-1);
+ assert(lastDetail==8&&lastPart==0&&u->segmentLatch.planLength>0);
+ forward_projected_motion(&donor,10,0,1,0,NULL,0,NULL,10,1,1,1,NULL,-1);
+ assert(lastDetail==8&&lastPart==1);
+ /* Defense planning must not seed the tier anchor shared with normal skills. */
+ int source=0;
+ assert(sr_anchor_get(u->anchorLook,u->anchorByTier,u->anchorSourceByTier,
+                       skin->look,1,&source)<=0);
+ u->coinDefense=0;u->observedAction=NULL;u->observedViewer=NULL;
+ u->viewerActive=0;skin->bundledPolicy=NULL;
+ puts("PASS defense skills plan clips like normal attacks without polluting tier anchors");
+}
 int main(void){
  open_test_profile();
  static void *table[40];api=table;table[API_OBJECT_CLASS]=fake_class;table[API_PARENT]=fake_parent;
@@ -577,6 +608,7 @@ int main(void){
  test_imported_clash(u,skin);
  test_imported_attacks(u,skin);
  test_local_repeated_coin(u,skin);
+ test_defense_motion(u,skin);
  test_imported_metadata_routing();
  test_roland_build();
  test_bundled_generic_build();
