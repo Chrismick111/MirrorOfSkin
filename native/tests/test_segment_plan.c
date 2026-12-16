@@ -283,6 +283,44 @@ int main(void)
   assert(pick(&latch, 1, 3, 0, donor, counts, ordinary, 0, &detail, &index));
   assert(detail == 9 && index != firstIndex);
 
+  /* 15b. 尾币不跨组借用：锚点组播完后，最后一枚 coin 在本组内复读，
+   *      不能跳到邻近组（否则看起来像换成了别的角色）。
+   *      组 8 只有 0/1/2 三段，第 4 枚 coin 请求 8:3 时越界。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[8] = 3;
+  ordinary[8] = 0x7;
+  counts[7] = 2;
+  ordinary[7] = 0x3;
+  donor[8][0] = 2.500;
+  donor[8][1] = 1.300;
+  donor[8][2] = 0.800;
+  detail = 8;
+  index = 0;
+  for (int coin = 0; coin < 3; coin++) {
+    assert(pick_fit(&latch, coin, 0.900, coin, 0, donor, counts, ordinary,
+                    &detail, &index));
+    assert(detail == 8);
+  }
+  /* 源时长 1.300：组 8 内最接近的是 1.300，而不是邻近组的 7:x。 */
+  assert(pick_fit(&latch, 3, 1.300, 3, 1, donor, counts, ordinary, &detail,
+                  &index));
+  assert(detail == 8 && index == 1);
+  assert(!strcmp(latch.why, "repeat"));
+  /* 非尾币仍按清单借用邻近组，尾币规则不能扩散到普通 coin。 */
+  setup(counts, ordinary, donor);
+  sr_segment_clear(&latch);
+  counts[8] = 1;
+  ordinary[8] = 0x1;
+  counts[7] = 1;
+  ordinary[7] = 0x1;
+  detail = 8;
+  index = 0;
+  assert(pick(&latch, 0, 0, 0, donor, counts, ordinary, 0, &detail, &index));
+  assert(detail == 8 && index == 0);
+  assert(pick(&latch, 1, 1, 0, donor, counts, ordinary, 0, &detail, &index));
+  assert(detail == 7 && index == 0 && !strcmp(latch.why, "donor"));
+
   /* 16. 规范源组仍随技能首币缓存，但片段选择按序号顺序推进。 */
   setup(counts, ordinary, donor);
   sr_segment_clear(&latch);
