@@ -203,12 +203,16 @@ static int bundled_skin_config_parse(char *buffer,size_t length,ImportedConfig *
  return 1;
 }
 static int addon_file_path(wchar_t *path,size_t cap,const wchar_t *relative){
- const wchar_t *dirs[]={L"Assets\\ImportedSkins",L"Assets\\ImportedVoices",L"Assets\\CarraBases"};
+ const wchar_t *dirs[]={L"Assets\\ImportedSkins",L"Assets\\ImportedVoices",L"Assets\\CarraBases",L"Assets\\runtime\\story_native"};
  for(size_t i=0;i<sizeof(dirs)/sizeof(*dirs);i++){
   size_t len=wcslen(dirs[i]);
   if(!wcsncmp(relative,dirs[i],len)&&(relative[len]==0||relative[len]==L'\\')){
+   /* Generated story timing contracts live in MOS_data; the bundled copies
+      stay in the addon directory. Prefer user data when present, otherwise
+      fall back to the module directory below. */
    sr_data_path(g_self,path,cap,relative);
-   return path[0]!=0;
+   if(path[0]&&GetFileAttributesW(path)!=INVALID_FILE_ATTRIBUTES)return 1;
+   break;
   }
  }
  DWORD n=GetModuleFileNameW(g_self,path,(DWORD)cap);

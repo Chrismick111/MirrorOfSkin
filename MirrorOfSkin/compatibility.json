@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "version": "1.5.23",
+ "version": "1.5.24",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
  "cpu": "x86-64 baseline",
  "tested_launcher": "0.8.9-release.fix.4",
  "package_files": {
-  "addon_info.json": "2f004c5b278a80d733ea69f7f873a325c9bb35cb380d01df91ad3c18922283db",
+  "addon_info.json": "28eb13bcb82a9703bb37c905e2873f3e90e20ea5119eeedb6eabd7300672f9d8",
   "Assets/Migrations/roland-v1.json": "0ec88a1318fcb540e56c32fde77fccee2efdd45658cec2226169c48793c9e675",
   "Assets/Roland/appearance.json": "601769881b787a8359cc8cdf0c309503143b6935fe33db065188b280ffb5d6f5",
   "Assets/Roland/author-notice.txt": "c6db59fbd9018f2034cd9450803064f152f1b6c8381cb95df9b798e56d80c9c8",
@@ -52,7 +52,7 @@
   "scr.py": "b547b65109fb426c8bc971dd645e200274449798f31dff9147a9d4ab46b3f0e2",
   "settings.example.json": "22e68c371bf7588a466d9722ad631325ba8652786dcc6ae79abbdd7a13d47fde",
   "Settings.ps1": "c0b7171432f2394c729993a9cfe93110924ec993987d001633140f3d107bcf8a",
-  "SinnersNative-v64.dll": "2b1e70df1f564c0bb1dd34335057a69fc1bdb59d2864868c3d4ac60ea64452a3",
+  "SinnersNative-v64.dll": "ed83e844e1f6fc1bdfce50f3b958237b79cd26fa6b0b5688c7646d9ccf5797ad",
   "view-local-pools.cmd": "f38e1ee03641cf6d39501a6d2d6ff9611dfded3cb0b08b54ab00eeb2bd0e7f9c",
   "weekly_discovery.py": "bbe430a779274f2d568abf7538b89d17b30993409add33be360c73c82dea4fad",
   "Workbench/_module_paths.py": "448260ad097302e5575444233a7997705a5ebaada165faa53f553a09da08e4fe",
@@ -231,6 +231,11 @@
    "GameAssembly.dll": "54e42168c3ff5b20e72c13f28ade97ccfe406a3de766e6fdbfeec87c95133504",
    "UnityPlayer.dll": "5078f65f0a41ceba1f0a844b087dd3a4fd4c40965d95d6612f8742f1bab632a3",
    "LimbusCompany_Data/il2cpp_data/Metadata/global-metadata.dat": "156f97df78c29f91275c6350a78969a37f2969ec2fa2340dee42f09d08e2efc1"
+  },
+  "27565855": {
+   "GameAssembly.dll": "b3ceb74b9b349d691272f5b8456aac02eaea2859c9dd50c7720bac4905ea59a1",
+   "UnityPlayer.dll": "ea4e1333e9e6bcdad9f3f1d0d1ef23ab23f395daaedde17b0f9b9442f4616080",
+   "LimbusCompany_Data/il2cpp_data/Metadata/global-metadata.dat": "420e61676386eee6abdb8be37cf9b14859c28757c1cf43161426c89e01aa4595"
   }
  },
  "system_dlls": [
@@ -241,9 +246,10 @@
   "api-ms-win-crt-string-l1-1-0.dll",
   "KERNEL32.dll",
   "api-ms-win-crt-stdio-l1-1-0.dll",
-  "api-ms-win-crt-heap-l1-1-0.dll"
+  "api-ms-win-crt-heap-l1-1-0.dll",
+  "api-ms-win-crt-math-l1-1-0.dll"
  ],
- "validation_note": "R48 前端双外观候选（v3.1·纸本工坊 / 经典 v2）。基于 R48 Python 生命周期修复双包，工作台与两个编辑台内置纸本工坊与经典 v2 两套可切换外观：默认纸本，切换即时生效并记忆于 localStorage['mos-skin']，三个页面共用同一选择；原生核心、数据、接口与 DOM 钩子不变。",
+ "validation_note": "1.5.24 修复自动发现的剧情外观动作元数据在 MOS_data 中无法被原生核心读取的问题。",
  "local_skin_import": 1,
  "import_package_folders": 1,
  "framepack_dialogue": 1
