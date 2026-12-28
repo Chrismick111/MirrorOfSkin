@@ -1,0 +1,18 @@
+{
+ "8374_Septempeccata_Iron2Appearance": {
+  "identity": "story_8374_Septempeccata_Iron2Appearance",
+  "asset": "SD_Enemy/8374_Septempeccata_Iron2Appearance.prefab",
+  "address": "SD_Abnormality/8374_Septempeccata_IronAppearance.prefab",
+  "binary": "be798fb2c76453694ada2ed58adb416b94b5b9a848606a12bdc97af29a520fc7",
+  "model_revision": "5113de09e3e6e725b78d6c319d9e84dd",
+  "bundle": "64e572ab211049e7bd407669c62fa3ad29d346bbf89b46c85801096bfcc8e1bd"
+ },
+ "8375B_barber_vamp_RoseAppearance": {
+  "identity": "story_8375B_barber_vamp_RoseAppearance",
+  "asset": "SD_Enemy/8375B_barber_vamp_RoseAppearance.prefab",
+  "address": "SD_Enemy/8375B_Barber_Vamp_RoseAppearance.prefab",
+  "binary": "a663c9050f08180bf08543fd3a2200f0f50072b965af04340de029714d13df99",
+  "model_revision": "5113de09e3e6e725b78d6c319d9e84dd",
+  "bundle": "64e572ab211049e7bd407669c62fa3ad29d346bbf89b46c85801096bfcc8e1bd"
+ }
+}

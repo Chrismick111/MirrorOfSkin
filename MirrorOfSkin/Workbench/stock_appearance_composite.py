@@ -36,7 +36,7 @@ def _open(appearance_assets, source, unity, prefab_type):
         raise ValueError('预制体没有受支持的战斗模型或资源流：' + source) from error
 
 
-def _selected(prefab, source, keys):
+def _selected(prefab, source, keys, *, bound=False):
     by_detail = defaultdict(list)
     for motion in prefab.app['motionList']:
         by_detail[motion['_motiondetail']].append(motion)
@@ -47,7 +47,7 @@ def _selected(prefab, source, keys):
         if len(variants) != 1:
             raise ValueError(f'供体没有唯一的攻击动作：{source} {detail}')
         motion = variants[0]
-        if motion['motionObjects'] or motion['damageObj'] or motion['isSpineAnim']:
+        if (motion['motionObjects'] and not bound) or motion['damageObj'] or motion['isSpineAnim']:
             raise ValueError(f'供体动作包含不支持的非时间轴动画：{source} {detail}')
         if part >= len(motion['timelineAssets']):
             raise ValueError(f'供体没有指定的时间轴段：{source} {detail}:{part}')
@@ -61,7 +61,7 @@ def _selected(prefab, source, keys):
     return template
 
 
-def build(appearance_assets, base, groups, look, unity, *, progress=None):
+def build(appearance_assets, base, groups, look, unity, *, progress=None, inspect_selection=None, bound=False):
     """Combine ordered (source appearance, motion detail, zero-based part) references."""
     _validate_groups(groups, appearance_assets)
     from roland_merge import Prefab, bind_attack_bodies, merge
@@ -71,6 +71,10 @@ def build(appearance_assets, base, groups, look, unity, *, progress=None):
 
     report = progress_range(progress)
     target = _open(appearance_assets, base, unity, Prefab)
+    templates = {}
+    if bound:
+        from phase_bindings import validate
+        templates = validate(base,target.app,target.objects,groups)
     layout = look
     address = appearance_assets[base][1]
     if groups.keys() & {m['_motiondetail'] for m in target.app['motionList']}:
@@ -89,7 +93,9 @@ def build(appearance_assets, base, groups, look, unity, *, progress=None):
     for i, (source, keys) in enumerate(by_source.items()):
         report(i * 75 // len(by_source), f'正在合并逐币动作（{i + 1}/{len(by_source)}）：{source}')
         donor = target if source == base else _open(appearance_assets, source, unity, Prefab)
-        selection = _selected(donor, source, keys)
+        selection = _selected(donor, source, keys, bound=bound)
+        if inspect_selection is not None:
+            inspect_selection(source, donor, keys, selection)
         if source == base:
             body = body_rig(target)[0]
             for timeline in selection['timelineAssets']:
@@ -104,7 +110,7 @@ def build(appearance_assets, base, groups, look, unity, *, progress=None):
 
     report(75, '正在绑定攻击动作与身体图像')
     for detail, segments in groups.items():
-        motion = deepcopy(template)
+        motion = deepcopy(templates[detail] if bound else template)
         motion.update(_motiondetail=detail, timelineAssets=[deepcopy(timelines[key]) for key in segments])
         target.app['motionList'].append(motion)
     target.objects[target.app_id].save_typetree(target.app)

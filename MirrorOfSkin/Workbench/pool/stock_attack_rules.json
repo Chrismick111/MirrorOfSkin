@@ -1,0 +1,292 @@
+{
+ "9566_ButterflyofEntangledLives_FutureAppearance": {
+  "identity": "story_9566_ButterflyofEntangledLives_FutureAppearance",
+  "asset": "SD_Abnormality/9566_ButterflyofEntangledLives_FutureAppearance.prefab",
+  "slots": {
+   "7": [
+    "ButterflyofEntangledLives_Future_S3_Timeline"
+   ]
+  },
+  "add": [],
+  "binary": "d57203ee17a4efae51ed0a00aacb9801dc6da835062b95cd5fb43182c8e15e51",
+  "existing_flags": [
+   1
+  ],
+  "model_revision": "09933178b0a87f56563ef47a5b7cb532",
+  "bundle": "0bbcf5d7b6fe5a22afc1302f185387d10eed09fb736c641e4379889e5b8ec49e"
+ },
+ "8564_RoseSign_RoseAppearance": {
+  "identity": "story_8564_RoseSign_RoseAppearance",
+  "asset": "SD_Abnormality/8564_RoseSign_RoseAppearance.prefab",
+  "slots": {
+   "7": [
+    "RoseSign_Rose_S1_Timeline"
+   ],
+   "8": [
+    "RoseSign_Rose_S2_Timeline"
+   ]
+  },
+  "add": [
+   7,
+   8
+  ],
+  "binary": "a05a1eefc7f38e9eb1f9717cb5eac337e6ce12d2e8569f0c4cc44092f5f17333",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "45f8b7af92df0cb2598bda8838b43e64",
+  "bundle": "1c1c03c9500e348513869d583e996b6f1e468247600d830eecb7cfb087ac8326"
+ },
+ "8002_Aztec_CircleAppearance": {
+  "identity": "story_8002_Aztec_CircleAppearance",
+  "asset": "SD_Abnormality/8002_Aztec_CircleAppearance.prefab",
+  "slots": {
+   "11": [
+    "Aztec_Circle_S5_Timeline"
+   ]
+  },
+  "add": [
+   11
+  ],
+  "binary": "455378352602fc60264109a195fa7ebfc7b23f38eddbb918adb57ea6362043ed",
+  "existing_flags": [
+   0
+  ],
+  "model_revision": "371af224f2b845a3b03abd9bb99e2f2c",
+  "bundle": "527e3133f374888e90cffabef6cbcc68fd1e84a4a47e63eb766e46c5eb667b78"
+ },
+ "8505_RedBuddhaAppearance": {
+  "identity": "story_8505_RedBuddhaAppearance",
+  "asset": "SD_Abnormality/8505_RedBuddhaAppearance.prefab",
+  "slots": {
+   "7": [
+    "8505_RedBuddha_S1_Timeline"
+   ],
+   "8": [
+    "8505_RedBuddha_S2_Timeline_1",
+    "8505_RedBuddha_S2_Timeline_2"
+   ],
+   "9": [
+    "8505_RedBuddha_S3_Timeline_1"
+   ],
+   "10": [
+    "8505_RedBuddha_S4_Timeline"
+   ],
+   "11": [
+    "8505_RedBuddha_S5_Timeline 1"
+   ]
+  },
+  "add": [],
+  "binary": "6e67bd420d9d6a5ef0693ed017843d04ca967414eb9940057d01cb68ea8ac24e",
+  "existing_flags": [
+   0
+  ],
+  "model_revision": "371af224f2b845a3b03abd9bb99e2f2c",
+  "bundle": "527e3133f374888e90cffabef6cbcc68fd1e84a4a47e63eb766e46c5eb667b78"
+ },
+ "8377_RoseHunter_VineAppearance": {
+  "borrow_motion_trial": true,
+  "identity": "story_8377_RoseHunter_VineAppearance",
+  "asset": "SD_Abnormality/8377_RoseHunter_VineAppearance.prefab",
+  "slots": {
+   "7": [
+    "RoseHunter_Vine_S1_Timeline"
+   ]
+  },
+  "add": [
+   7
+  ],
+  "binary": "d867923b46fc27089405f436446cc742cc48d2b0bdf336a9ccc4b92cd502b64e",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "5113de09e3e6e725b78d6c319d9e84dd",
+  "bundle": "64e572ab211049e7bd407669c62fa3ad29d346bbf89b46c85801096bfcc8e1bd"
+ },
+ "8390_RealDon_1pAppearance": {
+  "identity": "story_8390_RealDon_1pAppearance",
+  "asset": "SD_Abnormality/8390_RealDon_1pAppearance.prefab",
+  "slots": {
+   "7": [
+    "RealDon_1pAppearance_S1_Timeline"
+   ],
+   "8": [
+    "RealDon_1pAppearance_S2_Timeline_1",
+    "RealDon_1pAppearance_S2_Timeline_2",
+    "RealDon_1pAppearance_S2_Timeline_3",
+    "RealDon_1pAppearance_S2_Timeline_4"
+   ]
+  },
+  "add": [],
+  "binary": "e8ab72607fd8434d8832caa909d502618386f4a79af7e1a5169e1a79b5620fdb",
+  "existing_flags": [
+   1
+  ],
+  "model_revision": "5113de09e3e6e725b78d6c319d9e84dd",
+  "bundle": "64e572ab211049e7bd407669c62fa3ad29d346bbf89b46c85801096bfcc8e1bd"
+ },
+ "9572_Yinglong2pAppearance": {
+  "identity": "story_9572_Yinglong2pAppearance",
+  "asset": "SD_Abnormality/9572_Yinglong2pAppearance.prefab",
+  "slots": {
+   "7": [
+    "Yinglong2p_Timeline_1",
+    "Yinglong2p_Timeline_2_1",
+    "Yinglong2p_Timeline_3_1",
+    "Yinglong2p_Timeline_4_1"
+   ]
+  },
+  "add": [
+   7
+  ],
+  "binary": "ad47ac26e17c9ce4669494d59c7ab1fdf78c91ae594120e1b38299e9397ffccb",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "09933178b0a87f56563ef47a5b7cb532",
+  "bundle": "0bbcf5d7b6fe5a22afc1302f185387d10eed09fb736c641e4379889e5b8ec49e"
+ },
+ "8053_Camellia_RainbowAppearance": {
+  "identity": "story_8053_Camellia_RainbowAppearance",
+  "asset": "SD_Abnormality/8053_Camellia_RainbowAppearance.prefab",
+  "slots": {
+   "7": [
+    "8054_Camellia_Rainbow_S1"
+   ]
+  },
+  "add": [
+   7
+  ],
+  "binary": "33ab440ea3a49bd42168e7c89a65f649cc7d2444386c9e528090d521270082ab",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "4405f691ceb6499a3a1034cfd6923444",
+  "bundle": "9b165a9b276cb7355a6ec96de1611adfc634cc9a1679ebe20a84b1f6643b6c02"
+ },
+ "8054_Camellia_FlowerAppearance": {
+  "identity": "story_8054_Camellia_FlowerAppearance",
+  "asset": "SD_Abnormality/8054_Camellia_FlowerAppearance.prefab",
+  "slots": {
+   "7": [
+    "8054_Camellia_Flower_S1"
+   ]
+  },
+  "add": [
+   7
+  ],
+  "binary": "157aa368024e6a08eb111acbb615bea076cf39003ccda93060bd2c01dbaa1868",
+  "existing_flags": [
+   1
+  ],
+  "model_revision": "4405f691ceb6499a3a1034cfd6923444",
+  "bundle": "9b165a9b276cb7355a6ec96de1611adfc634cc9a1679ebe20a84b1f6643b6c02"
+ },
+ "1153_GamoAppearance": {
+  "identity": "story_1153_GamoAppearance",
+  "asset": "SD_Abnormality/1153_GamoAppearance.prefab",
+  "slots": {
+   "7": [
+    "1153_Gamo_S1"
+   ],
+   "8": [
+    "1153_Gamo_S2"
+   ]
+  },
+  "add": [
+   7,
+   8
+  ],
+  "binary": "761704ca26f77c699177191a132e8f7bd955b7471ff51443c0c27d46270ef5df",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "65f838e806daef4da6d0f657a1cc9161",
+  "bundle": "60b16f3f8dce62b9350149c1b0fd1da7dbb06882adb2a0fad7597b38d2f7ca63"
+ },
+ "1154_GamoAppearance": {
+  "identity": "story_1154_GamoAppearance",
+  "asset": "SD_Abnormality/1154_GamoAppearance.prefab",
+  "slots": {
+   "7": [
+    "1154_Gamo_S1",
+    "1154_Gamo_S1_1"
+   ],
+   "8": [
+    "1154_Gamo_S2"
+   ],
+   "9": [
+    "1154_Gamo_S3"
+   ]
+  },
+  "add": [
+   7,
+   8,
+   9
+  ],
+  "binary": "78abe6d1f1976fcdf1caec1ffacccab736429c7a79b3ae39d5445d06241c7ea3",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "65f838e806daef4da6d0f657a1cc9161",
+  "bundle": "60b16f3f8dce62b9350149c1b0fd1da7dbb06882adb2a0fad7597b38d2f7ca63"
+ },
+ "8628_SheepGeneratorAppearance": {
+  "borrow_motion_trial": true,
+  "identity": "story_8628_SheepGeneratorAppearance",
+  "asset": "SD_Abnormality/8628_SheepGeneratorAppearance.prefab",
+  "slots": {
+   "7": [
+    "SheepGenerator_S1"
+   ]
+  },
+  "add": [
+   7
+  ],
+  "binary": "a1a053e4a5dd4f3b8248f4c199334286ccd38be734af6d123c18aa82cca6ea93",
+  "existing_flags": [
+   9
+  ],
+  "model_revision": "4aeca61708d41c7fcf7365939a570aa1",
+  "bundle": "53da0e474fb5e5e8d830620fa9aa96025a0ad89312e8180b8f5b7a031665d036"
+ },
+ "1524_Jeanne3pAppearance": {
+  "identity": "story_1524_Jeanne3pAppearance",
+  "asset": "SD_Abnormality/1524_Jeanne3pAppearance.prefab",
+  "slots": {
+   "7": [
+    "1524_S1_Bind",
+    "1524_S1_Tighten"
+   ],
+   "8": [
+    "Jeanne3p_S1_Timeline_1_02",
+    "Jeanne3p_S1_Timeline_1_02 1"
+   ]
+  },
+  "add": [],
+  "binary": "83cc924cef18a771fde32a3a7609b1648cb69899069764a3b6b7693c0de16eb3",
+  "existing_flags": [
+   1
+  ],
+  "model_revision": "3dc6d19a20c0f56e4ce0f26a15ed1fc7",
+  "bundle": "b55c54a68a239f65b5d55e6e3cb83573623bcf3fc711bc88cc6170768b8196b6"
+ },
+ "8056_DongLang_TreeAppearance": {
+  "identity": "story_8056_DongLang_TreeAppearance",
+  "asset": "SD_Abnormality/8056_DongLang_TreeAppearance.prefab",
+  "slots": {
+   "7": [
+    "8056_DongLang_Tree_1p_S1"
+   ]
+  },
+  "add": [
+   7
+  ],
+  "binary": "d1ec6084bbfa17c49d5f136e5abe4466d9bc1110b184ad634944622666ea4252",
+  "existing_flags": [
+   1
+  ],
+  "model_revision": "3aaf32c877815ab7ec70c750d3400ad7",
+  "bundle": "0208ab66fa35f0f360807c0d83ee1c825c549487ce5a4a6aaec3a34bb39424e0"
+ }
+}

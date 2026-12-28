@@ -27,7 +27,18 @@ def normalize_entry(raw):
         identity = raw.get('identity_id')
         if not isinstance(identity, str) or not identity:
             raise ValueError('missing appearance identity')
-        return {'entry_kind': kind, 'identity_id': identity, 'weight': weight}
+        entry = {'entry_kind': kind, 'identity_id': identity, 'weight': weight}
+        if 'attack_playback' in raw:
+            mode = raw['attack_playback']
+            if mode not in ('whole_skill', 'per_coin_random'):
+                raise ValueError('无效外观攻击播放方式')
+            entry['attack_playback'] = mode
+        if 'borrow_motion' in raw:
+            if type(raw['borrow_motion']) is not bool:
+                raise ValueError('借用动作设置必须是开关')
+            if raw['borrow_motion']:
+                entry['borrow_motion'] = True
+        return entry
     if kind == 'group':
         gid = raw.get('group_id')
         if not valid_group_id(gid):

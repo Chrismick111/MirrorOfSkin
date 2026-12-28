@@ -8,6 +8,8 @@ from pathlib import Path
 
 MATTHIAS = 'story_1327_MiddleFinger_fatherAppearance'
 MATTHIAS_FOURTH = 'story_1327_MiddleFinger_father_Phase4Appearance'
+WOLF = 'story_1422_RingFinger_FauvismeDocent_WolfAppearance'
+WOLF_MASK = 'story_1423_RingFinger_FauvismeDocent_Wolf2pAppearance'
 MIRROR_VARIANTS = {'10314', '10215', '11015'}
 
 
@@ -30,6 +32,13 @@ def families(root):
             result[canonical] = dict(parent_id=profile['identity'], name=profile['enemy'], variant=variant,
                                      role=profile['role'], stages=stages,
                                      condition=profile['condition'])
+    registry = _read(path.with_name('appearance_pairs.json'))
+    for form in registry.get('native_forms', []):
+        if form.get('identity') == 10915 and form.get('appearances') == [WOLF, WOLF_MASK]:
+            result[WOLF] = dict(parent_id='10915', name='卢佛', role='环指野兽派讲解员',
+                                variant='', stages=[{'identity_id': look} for look in form['appearances']],
+                                condition='跟随罗佳本体的形态，普通时使用卢佛，戴面具后使用狼形态。')
+            break
     return result
 
 
@@ -122,12 +131,14 @@ def _convert_entries(profile, definitions, aliases):
                 continue
             row = dict(row, entry_kind='appearance', identity_id=identity)
             row.pop('group_id', None)
+            row.pop('borrow_motion', None)
             if not enabled:
                 row['weight'] = 0
         original = row.get('identity_id')
         identity = pool_identity(original, aliases)
         if identity != original:
             row = dict(row, identity_id=identity)
+            row.pop("borrow_motion", None)
         else:
             row = dict(row)
         if identity and identity in by_identity:
@@ -137,7 +148,7 @@ def _convert_entries(profile, definitions, aliases):
                 # an explicit zero. Otherwise retain the first saved variant.
                 if not from_group and original == identity and identity not in explicit:
                     combined = dict(first, **row)
-                    for key in ('weight', 'enabled'):
+                    for key in ('weight', 'enabled', 'attack_playback'):
                         if key not in row:
                             combined.pop(key, None)
                     first.clear()
@@ -145,7 +156,7 @@ def _convert_entries(profile, definitions, aliases):
                     explicit.add(identity)
                 else:
                     for key, value in row.items():
-                        if key not in ('weight', 'enabled'):
+                        if key not in ('weight', 'enabled', 'attack_playback'):
                             first.setdefault(key, value)
             elif has_groups:
                 first['weight'] = first.get('weight', 1) + row.get('weight', 1)

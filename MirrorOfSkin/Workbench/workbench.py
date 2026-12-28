@@ -48,7 +48,8 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 _STARTUP_VERSION=''
 try:
- _STARTUP_VERSION=json.loads((pathlib.Path(__file__).resolve().parent.parent/'addon_info.json').read_text(encoding='utf-8-sig')).get('version','')
+ from github_update import _current
+ _STARTUP_VERSION=_current(_HERE.parent)
 except Exception:
  pass
 _BUILD_FILE='Workbench/server_build.json'
@@ -186,8 +187,21 @@ def _first_portrait_start(root):
   if path.is_dir() and any(p.is_file() and p.suffix.lower()=='.png' for p in path.iterdir()):return False
  return _portrait_start(root)
 
-def _ruleset_payload(store):
+def _ruleset_payload(store, editing=None):
  state, items, selected, entries, revision = store.ruleset_snapshot()
+ if editing is not None:
+  selected = next((item for item in items if item['id']==editing.get('id')),None)
+  if selected is not None:
+   if selected['kind']!=editing.get('kind'):
+    raise ValueError('规则集类型不匹配')
+   if selected['kind']=='global':
+    sinner=str(editing.get('sinner') or '101')
+    if sinner not in {str(i) for i in range(101,113)}:raise ValueError('无效角色')
+    selected=dict(selected,sinner=sinner)
+   elif any(str(selected.get(k))!=str(editing.get(k)) for k in ('sinner','identity')):
+    raise ValueError('规则集与编辑对象不匹配')
+  entries=rulesets.entries(store.root,selected) if selected else []
+  revision=rulesets.revision(store.root,selected)
  return {'state': state, 'rulesets': items, 'activeRule': selected, 'entries': entries, 'revision': revision}
 
 def read(path,default):
@@ -370,7 +384,7 @@ class Store:
    if 'forms' in config and config['forms']!=forms:raise ValueError('形态设置入口已关闭')
    return director.save(self.root,dict(config,forms=forms),revision,known)
  def runtime_status(self,pool=None,tail=None):
-  compat=read(self.root/'compatibility.json',{});status={'protocol':compat.get('protocol'),'draw':'尚未保存','forms':'尚未保存'}
+  compat=read(self.addon_root/'compatibility.json',{});status={'protocol':compat.get('protocol'),'draw':'尚未保存','forms':'尚未保存'}
   if pool is None:pool=read(self.root/'pool_update_status.json',{})
   if tail is None:
    pid=pool.get('pid')
@@ -378,7 +392,10 @@ class Store:
   path=self.root/'workbench_rules.bin'
   if path.exists():
    tick=path.stat().st_mtime_ns//100+116444736000000000;key=f"{tick>>32}:{tick&0xffffffff}"
-   status['draw']='核心已读取' if ('workbench draw rules applied revision='+key) in tail else '已保存，等待核心读取'
+   # SessionEvidence retains only the current worker's latest draw receipt.
+   # Both legacy and translated protocol 75 logs print a FILETIME high:low pair.
+   receipt=re.search(r'(?:^|\] )workbench draw rules applied revision=[ \t]*(?:工作台绘制规则已应用[ \t]+版本=)?([0-9]+:[0-9]+)(?=[ \t；;\r\n]|$)',tail,re.MULTILINE)
+   status['draw']='核心已读取' if receipt and receipt[1]==key else '已保存，等待核心读取'
   formPath=self.root/'workbench_forms.bin'
   if formPath.exists():
    raw=formPath.read_bytes();revision=struct.unpack_from('<I',raw,8)[0] if len(raw)>=16 else None
@@ -488,6 +505,14 @@ class Store:
                     for mapping in skill_bindings.get(appearance,[])],
     condition=family['condition'])
    catalog[identity]['phase_aliases']=[alias for alias,canonical in phase_aliases.items() if canonical==identity]
+  from faust_dialogue import annotate_stories
+  story_links=dict(phase_aliases)
+  for pair in stage_files._paired_form_groups(read(self.root/'Workbench/data/appearance_pairs.json',{})):
+   base,alternate=pair['stages']
+   story_links.setdefault(alternate['identity_id'],base['identity_id'])
+  annotate_stories(catalog,story_links,self.root)
+  import stock_attack_policy
+  stock_attack_policy.annotate(catalog,self.root,story_links,addon=getattr(self,'addon_root',None))
   for identity in phase_aliases:
    catalog.pop(identity,None)
   translations=name_translations.load(self.root)
@@ -507,6 +532,8 @@ class Store:
   imported_catalog.apply(catalog,self.root,getattr(self,'addon_root',self.root))
   if chapter_nine.MATTHIAS in catalog:
    catalog[chapter_nine.MATTHIAS]['name']='中指父辈·马蒂亚斯（全阶段）'
+  if chapter_nine.WOLF in families and chapter_nine.WOLF in catalog:
+   catalog[chapter_nine.WOLF]['name']='卢佛（普通／狼形态）'
   aliases=read(self.root/'Workbench/appearance_names.json',{})
   if isinstance(aliases,dict):
    for identity,e in catalog.items():
@@ -537,13 +564,15 @@ class Store:
    rule_state, rule_items, active_rule, rule_entries, rule_revision = self.ruleset_snapshot(pools,portrait_ok)
    settings=self.settings_snapshot()
   catalog,chapter_art,chapter_revision=self.catalog_snapshot(pools,portrait_ok)
+  from mod_skill_names import annotate
+  annotate(self,catalog)
   native_forms=read(self.root/'native_forms.json',{})
   pool_status=read(self.root/'pool_update_status.json',{});pid=pool_status.get('pid');alive=prepare_view.process_alive(pid)
   evidence=self.evidence.read(pid) if alive else ''
   preparation=prepare_view.summarize(evidence,pid,alive,list(catalog.values()))
   addon_info=read(self.addon_root/'addon_info.json',{})
   tutorial=bool((addon_info.get('settings') or {}).get('是否展示教程',True))
-  return dict(self.snapshot(),blood_visible_ids=self.blood_visible_ids(),preparation=preparation,rulesetState=rule_state,rulesets=rule_items,activeRule=active_rule,ruleEntries=rule_entries,ruleRevision=rule_revision,settings=settings,featureSettings=self.feature_settings_snapshot(),runtime=self.runtime_status(pool_status,evidence),director=self.director_snapshot(),formAnnotations=self.form_annotations(),catalog=list(catalog.values()),chapterArt=chapter_art,chapterRevision=chapter_revision,pools=pools,forms=native_forms,warmup=read(self.root/'warmup_status.json',{}),version=addon_info.get('version','未知'),tutorial=tutorial,launcherBackground=self.launcher_background())
+  return dict(self.snapshot(),blood_visible_ids=self.blood_visible_ids(),preparation=preparation,rulesetState=rule_state,rulesets=rule_items,activeRule=active_rule,ruleEntries=rule_entries,ruleRevision=rule_revision,settings=settings,featureSettings=self.feature_settings_snapshot(),runtime=self.runtime_status(pool_status,evidence),director=self.director_snapshot(),formAnnotations=self.form_annotations(),catalog=list(catalog.values()),chapterArt=chapter_art,chapterRevision=chapter_revision,pools=pools,forms=native_forms,warmup=read(self.root/'warmup_status.json',{}),version=_STARTUP_VERSION or '未知',tutorial=tutorial,launcherBackground=self.launcher_background())
  def known_appearances(self):
   """pool 里的外观名集合，按文件 mtime 缓存：扫描期间页面每 5 秒轮询，1.5 MB 的池文件不该重复解析。"""
   path=self.root/'Assets/runtime/all_sinners_pools.json'
@@ -768,6 +797,16 @@ def main():
      self.send_response(303);self.send_header('Location','/'+token+'/');self.end_headers();return
     path=self.path.removeprefix('/'+token+'/') if self.path.startswith('/'+token+'/') else ''
     if editor is None and (path=='skill-editor' or (route and route.startswith('performance/'))):return self.send({'error':editor_error},503)
+    if path.startswith('assets/'):
+     try:
+      asset=(pathlib.Path(__file__).parent/'ui/assets').resolve()
+      rel=unquote(urlsplit(self.path).path).removeprefix('/'+token+'/')[len('assets/'):]
+      target=(asset/rel).resolve() if rel and ':' not in rel else None
+      ctype={'.png':'image/png','.woff2':'font/woff2','.css':'text/css; charset=utf-8'}.get(target.suffix.lower()) if target else None
+      if ctype and asset in target.parents and target.is_file():return self.send(target.read_bytes(),ctype=ctype)
+     except OSError:
+      pass
+     return self.send({'error':'未找到'},404)
     static=editor.static_file(path) if editor else None
     if static:return self.send(static[0],ctype=static[1])
     if route and route.startswith('performance/'):
@@ -790,6 +829,10 @@ def main():
      return self.send({'error':'未找到'},404)
     if route=='rulesets':
      with store.lock:return self.send(_ruleset_payload(store))
+    if route=='game-version':
+     from build_observer import disk_summary
+     from scan_units import find_game_dir
+     return self.send(disk_summary(store.addon_root,find_game_dir()))
     if route=='compatibility-status':
      from build_observer import load, RECORD
      return self.send(load(store.root/RECORD/'检查状态.json',{}))
@@ -854,14 +897,60 @@ def main():
    route=self.route()
    if route and route.startswith("performance/") and editor is None:return self.send({"error":editor_error},503)
    if editor and route in editor_integration.POST_LIMIT:return editor.post(self,route,token)
-   if route not in ('process-rescan','appearance-blood','appearance-name','chapter-save','chapter-move','package-folders','save','import','local-skin-import','local-skin-import-start','local-skin-import-review','run-log-save-start','feedback-save-start','local-skin-delete','mod-package-import','director','bundle','boss-preview','update-check','update-install','portrait-save','portrait-reset','portrait-download','images-delete','ruleset-activate','ruleset-select','ruleset-save','ruleset-create','ruleset-only','ruleset-deactivate','ruleset-delete','ruleset-fill','ruleset-clear','scan','scheme-save','scheme-load','scheme-delete','scheme-import','scheme-get','feature-settings-save','effect-scheme-save','effect-scheme-get','effect-scheme-delete','effect-timelines','effect-live-start','effect-live-status','effect-plan-preview','effect-selection','effect-sprites','effect-sprites-start','effect-sprites-status','effect-sprites-cancel','effect-sprite-export','tutorial-complete','instance-shutdown','instance-attach','instance-release','instance-browser-open','instance-browser-heartbeat'):return self.send({'error':'未找到'},404)
+   if route not in ('battle-preview','mod-materials','coin-actions','stock-audition','skill-borrow','voice-clips','skill-icons','text-backup','skill-name-sync','skill-name-edit','dialogue-sync','dialogue-edit','model-backup','ruleset-read','pool-query','title-preview','stock-motion-files','process-rescan','appearance-blood','appearance-name','chapter-save','chapter-move','package-folders','save','import','local-skin-import','local-skin-import-start','local-skin-import-review','run-log-save-start','feedback-save-start','local-skin-delete','mod-package-import','director','bundle','boss-preview','update-check','update-install','portrait-save','portrait-reset','portrait-download','images-delete','ruleset-activate','ruleset-select','ruleset-save','ruleset-create','ruleset-only','ruleset-deactivate','ruleset-delete','ruleset-fill','ruleset-clear','scan','scheme-save','scheme-load','scheme-delete','scheme-import','scheme-get','feature-settings-save','effect-scheme-save','effect-scheme-get','effect-scheme-delete','effect-timelines','effect-live-start','effect-live-status','effect-plan-preview','effect-selection','effect-sprites','effect-sprites-start','effect-sprites-status','effect-sprites-cancel','effect-sprite-export','tutorial-complete','instance-shutdown','instance-attach','instance-release','instance-browser-open','instance-browser-heartbeat'):return self.send({'error':'未找到'},404)
    if self.headers.get('X-Workbench')!=token:return self.send({'error':'请求无效'},403)
    try:
     n=int(self.headers.get('Content-Length',0))
-    limit={'chapter-save':3*1024*1024,'portrait-save':2*1024*1024,
+    limit={'stock-motion-files':96,'battle-preview':2048,'mod-materials':2048,'coin-actions':128*1024,'stock-audition':2048,'skill-borrow':32768,'voice-clips':23*1024*1024,'skill-icons':32768,'text-backup':18*1024*1024,'skill-name-sync':256,'skill-name-edit':512,'dialogue-sync':256,'dialogue-edit':512,'model-backup':256,'ruleset-read':8192,'pool-query':2048,'title-preview':6144,'chapter-save':3*1024*1024,'portrait-save':2*1024*1024,
            'run-log-save-start':2048,'feedback-save-start':2048}.get(route,1024*1024)
     if not 0<n<=limit:raise ValueError('请求过大或为空')
     body=json.loads(self.rfile.read(n))
+    if route=='battle-preview':
+     # Keep existing package maintenance and enemy name recovery.
+     if not isinstance(body,dict) or not (
+       (body.get('backgroundPackage') in ('list','archive','restore') and set(body)<= {'backgroundPackage','token'})
+       or (body.get('enemySync') in ('recovery','restore','merge') and set(body)<= {'enemySync','token'})):
+      return self.send({'error':'精简版仅提供已有后景包管理和译名撤回'},404)
+     from battle_studio import handle
+     return self.send(handle(store,body))
+    if route=='mod-materials':
+     from mod_materials import handle
+     return self.send(handle(store,body))
+    if route=='coin-actions':
+     if isinstance(body,dict) and body.get('op')=='demo':
+      if editor is None:raise ValueError(editor_error)
+      from coin_demo import handle
+      return self.send(handle(store,body))
+     from coin_actions import handle
+     return self.send(handle(store,body))
+    if route=='stock-audition':
+     from stock_audition import handle
+     return self.send(handle(store,body,_CHILDREN))
+    if route=='skill-borrow':
+     from skill_names import borrow
+     return self.send(borrow(store,body))
+    if route=='voice-clips':
+     from voice_clips import handle
+     return self.send(handle(store,body))
+    if route=='skill-icons':
+     from mod_skill_names import handle_icons
+     return self.send(handle_icons(store,body))
+    if route=='text-backup':
+     from text_backup import handle
+     return self.send(handle(store,body))
+    if route in ('dialogue-sync','skill-name-sync'):
+     from dialogue_sync import handle
+     return self.send(handle(store,body,skills=route=='skill-name-sync'))
+    if route in ('dialogue-edit','skill-name-edit'):
+     if not isinstance(body,dict) or set(body)!={'identity_id'}:raise ValueError('请选择一个外观')
+     from faust_dialogue import edit
+     return self.send(edit(store,body['identity_id'],_spawn_child,_forget_child,skills=route=='skill-name-edit'))
+    if route=='title-preview':
+     import title_preview
+     return self.send(title_preview.handle(store,body))
+    if route=='pool-query':
+     import pool_query
+     return self.send(pool_query.query(store.root,body))
     if route=='run-log-save-start':
      if not isinstance(body,dict):raise ValueError('日志导出请求无效')
      return self.send(export_jobs.start('log',body.get('source',run_log.MAIN),body.get('stream','')))
@@ -870,6 +959,13 @@ def main():
     if route=='appearance-name':return self.send(store.save_appearance_name(body.get('identity_id'),body.get('name')))
     if route=='chapter-save':return self.send(store.save_chapter(body))
     if route=='chapter-move':return self.send(store.move_chapter(body))
+    if route=='stock-motion-files':
+     if not isinstance(body,dict) or set(body)!={'repair'} or type(body['repair']) is not bool:
+      raise ValueError('动作核对请求无效')
+     import story_defaults
+     with store.lock:
+      report=story_defaults.check_stock(store.addon_root,body['repair'])
+     return self.send(report)
     if route=='process-rescan':
      from build_observer import inspect
      from game_process_list import processes
@@ -877,6 +973,10 @@ def main():
      found=processes()
      result=inspect(store.addon_root,store.root,find_game_dir(),found['pids'],manual=True)
      return self.send({**found,'compatibility':result})
+    if route=='model-backup':
+     if not isinstance(body,dict) or set(body)!={'operation'}:raise ValueError('无效的备份请求')
+     from package_lifecycle import model_backup
+     return self.send(model_backup(store.root,store.addon_root,body['operation'],store.lock))
     if route=='package-folders':
      from package_lifecycle import synchronize
      return self.send(synchronize(store.root,store.addon_root))
@@ -952,9 +1052,20 @@ def main():
      return self.send(github_update.check(store.addon_root) if route=='update-check' else github_update.install(store.addon_root))
     if route=='boss-preview':return self.send(add_boss_members(body['profile'],store.data()['catalog'],body.get('chapter')))
     if route.startswith('ruleset-'):
+     if not isinstance(body,dict) or not isinstance(body.get('rule',{}),dict):raise ValueError('规则集请求无效')
      rule=body.get('rule') or body
      if rule.get('kind')=='chapter':raise ValueError('父辈与子辈演出已改为按人格和覆盖外观自动匹配')
      with store.lock:
+      if route=='ruleset-read' or (route=='ruleset-save' and 'editingId' in body):
+       key=body.get('editingId')
+       if not isinstance(key,str) or not key or key!=rule.get('id'):raise ValueError('规则集编号不匹配')
+       view=_ruleset_payload(store,rule)
+       if route=='ruleset-read':return self.send(view)
+       target=view['activeRule']
+       if not target:raise ValueError('规则集已不存在')
+       rulesets.save_entries(store.root,target,body.get('entries',[]),body.get('revision',''),
+                             set(rulesets.catalog(store.root)),store.validate,lock=store.lock)
+       return self.send(_ruleset_payload(store,target))
       if route=='ruleset-save':
        rulesets.save_entries(store.root, body['rule'], body.get('entries', []), body.get('revision', ''),
                              set(rulesets.catalog(store.root)), store.validate, lock=store.lock)
@@ -1055,4 +1166,3 @@ def main():
     lifetime.close()
     instance.close()
 if __name__=='__main__':main()
-

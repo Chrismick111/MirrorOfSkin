@@ -148,6 +148,18 @@ static int g_ownedActiveDepth;
 static void *m_formRound,*orig_formRound;
 static void *m_formHit,*orig_formHit,*m_formHp,*m_formMaxHp;
 static void (*orig_canvas)(void *);
+/* Player-hosted AbnormalityAppearance compatibility. Enemy abnormality
+   models keep the original game callbacks; player views fall back to the
+   base CharacterAppearance callbacks so enemy-only body-part logic is never
+   entered without an abnormality model. */
+static void *c_abnormalityAppearance,*c_abnormalityModel,*c_appearance8166;
+static void *m_viewAfterChoice,*orig_viewAfterChoice,*m_viewRefreshState,*m_viewRefreshEffects;
+static void *m_baseBeforeChoice,*m_baseAnimEvent,*m_baseDamagedAfter,*m_abDeadEvent;
+static void *m_8166AfterChoice,*orig_8166AfterChoice,*m_8166AnimEvent,*orig_8166AnimEvent;
+static void *m_8166DamagedAfter,*orig_8166DamagedAfter,*m_8166DeadEvent,*orig_8166DeadEvent;
+static void *m_8166CorpseSack,*orig_8166CorpseSack;
+static size_t g_appViewOffset,g_viewModelOffset,g_viewAppearanceOffset;
+static int g_playerAppearanceCompat;
 
 static uintptr_t ui_root(void *o){return o?((uintptr_t (*)(void *,int))api[API_ROOT])(o,0):0;}
 static void ui_unroot(uintptr_t h){if(h)((void (*)(uintptr_t))api[API_UNROOT])(h);}
@@ -364,6 +376,7 @@ typedef struct {
   void *storyTarget;
   const SrChapterActor *chapterActor;
   signed char chapterRole[SR_MOTION_CACHE];
+  unsigned char stockHitSlot,stockHitReported;
   WireEffect wireEffects[SR_WIRE_EFFECTS];
   unsigned wireEffectCount;
   int wireEffectsScanned;
@@ -452,7 +465,7 @@ typedef struct {
   PlaybackContext playback;
   void *observedViewer,*observedAction;uintptr_t observedViewerRoot;
   size_t observedCoinOffset;int observedCoinField;
-  void *attackDrawAction,*attackDrawViewer;int attackDrawValid,attackDrawIndex,attackDrawRow,attackDrawWhole;
+  void *attackDrawAction,*attackDrawViewer;int attackDrawValid,attackDrawIndex,attackDrawRow,attackDrawWhole,attackDrawModeSet;
   uint16_t attackDrawRows[SR_VARIETY_COINS]; /* 0 unseen; otherwise row + 2 */
   int wantedSourceCoin;
   void *deliveredAction,*deliveredApp;int deliveredCoin,deliveredValid;
@@ -730,9 +743,17 @@ static int attack_draw_row(const Unit *u,int coin){
 static void remember_attack_draw(Unit *u,void *action,void *viewer,int coin,int row){
  if(!action||!viewer||coin<0)return;
  if(!same_attack_draw(u,action,viewer)){
-  u->attackDrawWhole=u->sinner>=101&&u->sinner<=112&&
-                     (wholeAttackMask&(1u<<(u->sinner-101)))!=0;
+  u->attackDrawWhole=0;
+  u->attackDrawModeSet=0;
   memset(u->attackDrawRows,0,sizeof(u->attackDrawRows));
+ }
+ /* Resolve once per wearer, action and viewer. A missed draw is cached
+    for its coin, but must not pin an empty choice for the whole skill. */
+ if(!u->attackDrawModeSet&&row>=0&&(uint32_t)row<g_rowCount){
+  unsigned mode=g_rows[row].excluded&SR_PLAYBACK_MASK;
+  int byRole=u->sinner>=101&&u->sinner<=112&&(wholeAttackMask&(1u<<(u->sinner-101)))!=0;
+  u->attackDrawWhole=mode==SR_PLAYBACK_WHOLE?1:mode==SR_PLAYBACK_PER_COIN?0:byRole;
+  u->attackDrawModeSet=1;
  }
  u->attackDrawValid=1;u->attackDrawAction=action;u->attackDrawViewer=viewer;
  u->attackDrawIndex=coin;u->attackDrawRow=row;
@@ -1050,36 +1071,11 @@ static int chapter_animator_slot(const Skin *skin,int detail){
  int layer=0;void *stateArgs[]={&layer,&hash};
  return hash&&hash!=-1&&call_bool(m_animatorHasState,animator,stateArgs)==1;
 }
-/* Story and ordinary appearances may own an Animator Damaged state without a
-   timeline or an imported policy. Keep the hit on the displayed body instead
-   of forwarding it to the hidden base body, which shows no hit sprite. */
-static const char *const animator_hit_names[2]={"Damaged","Base Layer.Damaged"};
-static int animator_hit_index(const Skin *skin){
- static int hashes[2],ready;
- if(!ready){
-  if(!m_animatorHash)return -1;
-  for(int i=0;i<2;i++){
-   void *name=make_string(animator_hit_names[i]);uintptr_t root=ui_root(name);
-   if(!root)return -1;
-   void *args[]={name};int hash=call_int(m_animatorHash,NULL,args);ui_unroot(root);
-   if(!hash||hash==-1)return -1;
-   hashes[i]=hash;
-  }
-  ready=1;
- }
- void *animator=rfield(skin->app,"_anim");
- if(!animator||!m_animatorHasState)return -1;
- for(int i=0;i<2;i++){
-  int layer=0,hash=hashes[i];void *args[]={&layer,&hash};
-  if(call_bool(m_animatorHasState,animator,args)==1)return i;
- }
- return -1;
-}
-static int animator_hit_slot(const Skin *skin){return animator_hit_index(skin)>=0;}
 /* Attack-like duel slots do not have attack timing contracts. Query the native
    motion itself once at prewarm/switch, including timeline-less Spine defenses. */
 static void cache_clash_roles(Skin *skin){
  const ImportedConfig *policy=skin_local_policy(skin);
+ skin->stockHitSlot=0;
  Unit *u=unit_for_app(skin->app);
  int chapter=u&&!policy&&g_rows[skin->row].story&&sr_chapter_actor(u->baseName,skin->look)!=NULL;
  for(int d=0;d<SR_MOTION_CACHE;d++){
@@ -1102,11 +1098,11 @@ static void cache_clash_roles(Skin *skin){
     if(f&&*(uint8_t *)((char*)motion+((size_t (*)(void*))api[API_FIELD_OFFSET])(f)))available=1;
     if(count==0&&policy&&policy->animator[d]&&rfield(skin->app,"_anim"))available=1;
     if(count==0&&chapter&&chapter_animator_slot(skin,d))available=1;
+    /* A stock sprite can have a real Damaged slot with no Timeline.
+       Remember only the slot. Check the current controller at hit time. */
+    if(d==4&&count==0&&!policy&&!chapter&&!available)skin->stockHitSlot=1;
    }
   }
-  /* A reaction may live in the Animator alone, even when the game returns no
-     usable motion for that detail. Never depend on the motion query for it. */
-  if(!available&&d==4&&animator_hit_slot(skin))available=1;
   skin->chapterRole[d]=available?1:-1;
  }
 }
@@ -1193,32 +1189,6 @@ static void play_imported_defense_state(Skin *skin,int detail){
  if(!importedAnimatorPlay||!skin||!skin->imported||detail<2||detail>4||
     !skin->imported->animator[detail]||skin->chapterRole[detail]<=0||skin->clashCount[detail])return;
  play_authored_animator_state(skin,names[detail-2]);
-}
-/* Every appearance reacts through its own Animator unless the reaction is
-   already carried by a complete authored timeline or by Matthias' phased
-   pipeline. Nothing is skipped merely because the skin is stock, imported or a
-   chapter actor: all of them own a Damaged state. */
-static int play_stock_hit_state(Skin *skin){
- if(!skin)return 0;
- if(sr_matthias_rank(skin->look,skin->internalStage)>=0){
-  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 马蒂亚斯阶段管线接管",skin->look);bootlog(line);
-  return 0;
- }
- if(skin->clashCount[4]>0&&!skin->clashSparse[4]){
-  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 时间轴接管 片段=%d",
-    skin->look,(int)skin->clashCount[4]);bootlog(line);
-  return 0;
- }
- int index=animator_hit_index(skin);
- if(index<0){
-  char line[176];snprintf(line,sizeof(line),"原生受击跳过 外观=%.63s 状态缺失 动画器=%p 哈希=%d 检测=%d",
-    skin->look,rfield(skin->app,"_anim"),m_animatorHash?1:0,m_animatorHasState?1:0);bootlog(line);
-  return 0;
- }
- int played=play_authored_animator_state(skin,animator_hit_names[index]);
- char line[176];snprintf(line,sizeof(line),"原生受击动画 外观=%.63s 状态=%.24s 已播放=%d",
-   skin->look,animator_hit_names[index],played);bootlog(line);
- return played;
 }
 /* Locally imported appearances own private timing metadata even when their
    pool row is intentionally not marked as native story content. */
@@ -1832,6 +1802,8 @@ static int build_skin(Unit *u,int row){
   if(!local&&prepare_stock_donor_body(slot,prefab)){
     char line[150];snprintf(line,sizeof(line),"donor body: %.63s authored body poses and parts ready",slot->look);
     bootlog(line);
+  }else if(!local){
+    initialize_abnormality_parts(slot);
   }
   wsprintfA(slot->rid,"%.40s_SRN_%lu_%d",entry->identity,(unsigned long)g_frame,row);
   void *info=rfield(app,"charInfo");
@@ -2487,7 +2459,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    * group_for_coin 完成原组 -> 目标组的映射。
    */
   if (skin_has_coin_groups(skin) && enabled_now() && !cleanup_pending &&
-      !g_motionDepth && introApp != app &&
+      !g_motionDepth && introApp != app && !u->coinDefense &&
       is_skill_detail(sourceDetail)) {
     int passthrough = group_source_passthrough(u, skin);
     detail = group_for_coin(u, skin, weaponAction, weaponCoin, sourceDetail,
@@ -2552,7 +2524,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    *   - 没有已验证的成对攻击，也不是需要特殊处理的 Salvador S3。
    */
   if (enabled_now() && !cleanup_pending && !g_motionDepth && skin &&
-      introApp != app && validAction && !u->preserveSpecial &&
+      introApp != app && validAction && !u->preserveSpecial && !u->coinDefense &&
       u->coinKnown && is_skill_detail(sourceDetail) &&
       !(skin->imported && skin->imported->routeCount) &&
       ((!skin_has_coin_groups(skin) && !skin->imported) ||
@@ -2589,8 +2561,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
      */
     if (coin == 0) {
       int cachedSource = 0;
-      int cached = !u->coinDefense && !skin_has_coin_groups(skin) &&
-                           !skin->imported
+      int cached = !skin_has_coin_groups(skin) && !skin->imported
                        ? sr_anchor_get(u->anchorLook, u->anchorByTier,
                                        u->anchorSourceByTier, skin->look,
                                        u->coinTier, &cachedSource)
@@ -2652,9 +2623,9 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
     }
 
     /* 第一次施放把锚点与规范源组记入缓存，供同外观同档位后续施放复用。 */
-    if (coin == 0 && !anchorCacheHit && !u->coinDefense &&
-        !skin_has_coin_groups(skin) && !skin->imported && l->anchor > 0 &&
-        u->coinTier >= 1 && u->coinTier < SR_ANCHOR_TIERS) {
+    if (coin == 0 && !anchorCacheHit && !skin_has_coin_groups(skin) &&
+        !skin->imported && l->anchor > 0 && u->coinTier >= 1 &&
+        u->coinTier < SR_ANCHOR_TIERS) {
       int oldSource = 0;
       int old = sr_anchor_get(u->anchorLook, u->anchorByTier,
                               u->anchorSourceByTier, skin->look, u->coinTier,
@@ -2713,7 +2684,7 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
    * 则退到组内最后一个普通片段，避免把 `_Link` 交给引擎。
    */
   if (chosen < 0 && skin && detail >= 0 && detail < SR_MOTION_CACHE &&
-      skin->motionCounts[detail] > 0 &&
+      skin->motionCounts[detail] > 0 && !u->coinDefense &&
       is_skill_detail(sourceDetail)) {
     chosen = detail;
     int fallbackCount = skin->motionCounts[detail];
@@ -2773,18 +2744,6 @@ static MotionDelivery forward_projected_motion(void *app, int detail, uint8_t a1
              segmentPlan, segmentPos, sr_segment_why_cn(segmentWhy),
              u->coinKnown && u->coinLast);
     bootlog(msg);
-  }
-  /* 守备/反击技能与普通技能走同一条补位路径；单独记录一次最终映射，
-     便于确认源动作组已被换装外观的可用组替代。 */
-  if (u && skin && u->coinDefense && validAction &&
-      is_skill_detail(sourceDetail)) {
-    char line[256];
-    snprintf(line, sizeof(line),
-             "守备投影 外观=%.63s 源=%d:%d 币=%d 目标=%d:%d "
-             "已规划=%d 原因=%s",
-             skin->look, sourceDetail, sourceIndex, coin, detail, index,
-             segmentPlan, sr_segment_why_cn(segmentWhy));
-    bootlog(line);
   }
  if(u&&skin&&(importedAttack||is_skill_detail(sourceDetail)))g_projection=(ProjectionContext){app,sourceDetail,sourceIndex,chosen};
  if(u)fx_plan_close_app(app,0);
@@ -3026,20 +2985,17 @@ static Skin *visible_hit_skin(Unit *u){
  if(!skin&&visible==u->baseApp&&u->staticHidden)skin=held_appearance(u);
  return skin&&rfield(skin->app,"m_CachedPtr")?skin:NULL;
 }
-static int chapter_has_native_hit(const Skin *skin);
+static int animator_has_damaged(const Skin *skin);
 static int has_visual_hit(const Skin *skin){
  /* The existing cache also accepts an isSpineAnim flag by itself. Require
     either a populated timeline or an explicitly declared Animator hit. */
  if(!skin)return 0;
  if(sr_matthias_state(skin->look,skin->internalStage,1)&&rfield(skin->app,"_anim"))return 1;
- if(skin->chapterActor&&chapter_has_native_hit(skin))return 1;
- const ImportedConfig *policy=skin_local_policy(skin);
- if(skin->clashCount[4]>0&&!skin->clashSparse[4])return 1;
- /* The clone is inactive while the cache is built, so an Animator state query
-    can fail there and leave chapterRole[4] negative. Decide the Animator-owned
-    reaction here, on the live object, before trusting that cache. */
- if(rfield(skin->app,"_anim")&&animator_hit_slot(skin))return 1;
+ if(skin->chapterActor&&animator_has_damaged(skin))return 1;
+ if(skin->stockHitSlot&&!skin->chapterActor&&!skin_local_policy(skin)&&
+    !skin->clashCount[4]&&animator_has_damaged(skin))return 1;
  if(skin->chapterRole[4]<=0)return 0;
+ const ImportedConfig *policy=skin_local_policy(skin);
  return skin->clashCount[4]>0||
         (policy&&policy->animator[4]&&rfield(skin->app,"_anim"));
 }
@@ -3187,7 +3143,7 @@ static int matthias_cache_hit_hashes(void){
  }
  return matthiasHashesReady=1;
 }
-static int chapter_has_native_hit(const Skin *skin){
+static int animator_has_damaged(const Skin *skin){
  void *animator=rfield(skin->app,"_anim");
  if(!animator||!m_animatorHasState||!matthias_cache_hit_hashes())return 0;
  int layer=0,hash=matthiasHitHashes[0][1];
@@ -3290,6 +3246,14 @@ static int route_visible_hit(void *source,uint8_t a1,int index,uint8_t a3,void *
  if(sr_chapter_actor(u->baseName,skin->look))chapter_matthias_boundary(u,skin);
  void *receiver=hit_receiver(u,skin,source);
  int donor=receiver==skin->app;
+ if(skin->stockHitSlot&&!skin->chapterActor&&!skin_local_policy(skin)&&
+    !(skin->stockHitReported&(donor?1:2))){
+  char line[192];
+  snprintf(line,sizeof(line),"stock hit route sinner=%d look=%.63s detail=4 receiver=%s",
+           u->sinner,skin->look,donor?"visible":"fallback");
+  skin->stockHitReported|=donor?1:2;
+  bootlog(line);
+ }
  void *view=u->view;
  if(donor&&skin->clashCount[4]>0&&index>=skin->clashCount[4])index=skin->clashCount[4]-1;
  visible_watch_clear(u);
@@ -3308,7 +3272,6 @@ static int route_visible_hit(void *source,uint8_t a1,int index,uint8_t a3,void *
  g_clashPlayback=prior;
  if(donor&&u->view==view&&visible_hit_skin(u)==skin){
   if(generation&&u->playbackGeneration==generation)play_matthias_hit(u,skin,nativeSelected);
-  play_stock_hit_state(skin);
   sync_donor_body(skin);
  }
  return 1;
@@ -3332,16 +3295,6 @@ static int chapter_default_defense(Unit *u,int detail){
  return chapter_defense_skin(u,slot)?slot:0;
 }
 static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_t a3,void *callback,uint8_t a5,void *mi){
-  if(detail==4&&enabled_now()&&!g_motionDepth){
-   Unit *hu=unit_for_app(self);Skin *hs=hu?visible_hit_skin(hu):NULL;
-   char line[300];
-   snprintf(line,sizeof(line),"受击入口 罪人=%lu 参数=%p 可见=%p 外观=%.40s 交由本体=%d 槽=%d 时间轴=%d 导入=%d 章节=%d 状态=%d",
-     (unsigned long)(hu?hu->sinner:0),self,hs?hs->app:NULL,
-     hs?hs->look:"-",hs&&hit_receiver(hu,hs,self)==hs->app,hs?hs->chapterRole[4]:-9,
-     hs?(int)hs->clashCount[4]:-9,hs&&hs->imported?1:0,hs&&hs->chapterActor?1:0,
-     hs?animator_hit_index(hs):-9);
-   bootlog(line);
-  }
   if(detail==4&&clash_raw(self,detail)){
    Unit *unit=unit_for_app(self);
    Skin *skin=visible_hit_skin(unit);
@@ -3407,8 +3360,8 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
   }
   if(target==self&&enabled_now()&&!cleanup_pending&&!g_creating&&!g_motionDepth){
    Unit *owner=unit_for_app(self);
-   if(owner&&self==owner->baseApp&&!owner->switching&&!owner->preserveSpecial&&introUnit!=owner&&
-      sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,owner->coinDefense,0)){
+   if(owner&&self==owner->baseApp&&!owner->switching&&!owner->coinDefense&&!owner->preserveSpecial&&introUnit!=owner&&
+      sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,0,0)){
     void *current=rfield(owner->view,"_curAppearance");
     Skin *shown=skin_for_app(owner,current);
     if(!shown&&current==owner->baseApp&&owner->staticHidden)shown=held_appearance(owner);
@@ -3472,7 +3425,7 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
   Unit *current_unit=unit_for_app(target);Skin *current_skin=current_unit?skin_for_app(current_unit,target):NULL;
   if(enabled_now()&&!g_motionDepth&&current_skin&&(g_rows[current_skin->row].excluded&SR_STATIC_APPEARANCE_FLAG)&&
      sr_attack_detail(detail,current_unit->coinKnown,current_unit->coinMotion,current_unit->coinDefense,0)){
-    visible_attack_begin(current_unit,current_skin,detail,current_unit->coinIndex);
+    static_strike_visual(current_unit,current_skin,detail,current_unit->coinIndex,0);
     forward_projected_motion(current_unit->baseApp,detail,a1,index,a3,callback,a5,mi,detail,index,-1,0,NULL,-1);
     return;
   }
@@ -3481,7 +3434,7 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
                   current_unit->coinKnown&&current_unit->coinLast,a1,a3,callback,a5,mi);
    return;
   }
-  if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&current_skin&&
+  if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&current_skin&&!current_unit->coinDefense&&
      sr_attack_detail(targetDetail,current_unit->coinKnown,current_unit->coinMotion,current_unit->coinDefense,introApp==target)){
     int requested=targetDetail;
     if(current_skin->imported){
@@ -3510,6 +3463,28 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
       snprintf(line,sizeof(line),"攻击播放%s 外观=%.63s 组=%d->%d 片段=%d->%d 已识别=%d 档位=%d",targetDetail!=requested?"回退":"不可用",current_skin->look,requested,targetDetail,index,targetIndex,current_unit->coinKnown,current_unit->coinTier);bootlog(line);
     }
   }
+  /* A counter keeps the defense draw policy. If its paired donor is already
+     visible, resolve its own attack clips BEFORE clamping the source index.
+     No extra draw, switch, or replay. Guards and evades have no such pair. */
+  if(current_skin&&current_unit->coinDefense&&current_unit->coinKnown&&
+     !current_skin->imported&&!current_skin->chapterActor&&
+     enabled_now()&&!cleanup_pending&&!g_creating&&!g_motionDepth&&
+     !current_unit->switching&&!current_unit->dead&&!current_unit->preserveSpecial&&
+     introUnit!=current_unit&&introApp!=target&&target==self&&
+     detail==current_unit->coinMotion&&targetDetail==detail&&index>=0&&
+     current_unit->coinIndex==index&&current_attack_coin(current_unit)==index&&
+     rfield(current_unit->view,"_curAppearance")==target&&
+     !(g_rows[current_skin->row].excluded&(SR_STATIC_APPEARANCE_FLAG|2))){
+    int paired=sr_verified_paired_attack(current_skin->motionCounts,
+                  paired_source(current_unit,current_skin),motion_identity(current_skin),detail,-1);
+    if(paired>=0&&paired<SR_MOTION_CACHE&&index<current_skin->motionCounts[paired]&&
+       sr_paired_counter_clips(chapter_skill_id(current_unit,current_unit->observedAction),
+                               detail,paired,current_skin->motionCounts[paired],
+                               current_skin->ordinaryClips[paired])){
+      targetDetail=paired;
+      targetIndex=index;
+    }
+  }
   /* The game rejects a motion index past the donor's own hitdata ("character
      viewer exceeded the current hitdata's motion count"). Different forms of
      the source identity can expose more motions than this appearance has. */
@@ -3518,13 +3493,6 @@ static void change_motion_hook(void *self,int detail,uint8_t a1,int index,uint8_
     if(donorCount>0&&targetIndex>=donorCount)targetIndex=donorCount-1;
   }
   MotionDelivery sent=forward_projected_motion(target,targetDetail,a1,targetIndex,a3,callback,a5,mi,detail,index,current_attack_coin(current_unit),current_unit&&current_unit->coinKnown,current_unit?current_unit->observedAction:NULL,current_unit&&current_unit->coinKnown?current_unit->coinIndex:-1);
-  if(enabled_now()&&current_skin&&sent.detail>=0&&sent.detail<SR_MOTION_CACHE){
-   int clips=current_skin->motionCounts[sent.detail];
-   if(clips<=0||sent.index>=clips){
-    char line[208];snprintf(line,sizeof(line),"攻击无片段 外观=%.63s 组=%d->%d 片段=%d 计数=%d 币=%d",
-      current_skin->look,detail,sent.detail,sent.index,clips,current_unit?current_unit->coinIndex:-1);bootlog(line);
-   }
-  }
   if(enabled_now()&&current_unit&&!g_motionDepth&&detail!=0&&detail!=18&&detail!=5){
    char line[320];snprintf(line,sizeof(line),"动作已转发 罪人=%lu 来源=%p 接收=%p 可见=%p 组=%d->%d 片段=%d->%d 币=%d 观察者=%d 事件深度=%d 镜头=%d",(unsigned long)current_unit->sinner,self,sent.app,rfield(current_unit->view,"_curAppearance"),detail,sent.detail,index,sent.index,current_unit->coinIndex,current_unit->viewerActive,g_visualEventDepth,g_presentationGate);bootlog(line);
   }
@@ -3820,8 +3788,8 @@ static void *get_motion_hook(void *self,int detail,uint8_t flag,void *mi){
   }
   if(enabled_now()&&!cleanup_pending&&!g_motionDepth&&!g_creating){
    Unit *owner=unit_for_app(self);
-   if(owner&&self!=hiddenTimingApp&&self==owner->baseApp&&owner->view&&!owner->switching&&
-      !owner->preserveSpecial&&introUnit!=owner&&sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,owner->coinDefense,0)){
+   if(owner&&self!=hiddenTimingApp&&self==owner->baseApp&&owner->view&&!owner->switching&&!owner->coinDefense&&
+      !owner->preserveSpecial&&introUnit!=owner&&sr_attack_detail(detail,owner->coinKnown,owner->coinMotion,0,0)){
     void *current=rfield(owner->view,"_curAppearance");Skin *shown=skin_for_app(owner,current);
     if(!shown&&current==self&&owner->staticHidden)shown=held_appearance(owner);
     if(shown&&!(g_rows[shown->row].excluded&(SR_STATIC_APPEARANCE_FLAG|2)))self=shown->app;
@@ -3878,7 +3846,7 @@ static void *get_motion_hook(void *self,int detail,uint8_t flag,void *mi){
      if(g_projection.app==self&&sr_verified_paired_attack(skin->motionCounts,paired_source(u,skin),motion_identity(skin),g_projection.sourceDetail,-1)>=0)
       return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,detail,flag,mi);
      int requested=detail;
-     int attack=sr_attack_detail(detail,u->coinKnown,u->coinMotion,u->coinDefense,introApp==self);
+     int attack=!u->coinDefense&&sr_attack_detail(detail,u->coinKnown,u->coinMotion,0,introApp==self);
      if(!attack)return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,detail,flag,mi);
      if(skin->imported)return ((void *(*)(void *,int,uint8_t,void *))orig_getMotion)(self,imported_attack_detail(u,skin,detail,u->coinKnown?u->coinTier:0),flag,mi);
      detail=sr_resolve_attack(skin->motionCounts,detail,u->coinKnown,u->coinTier,u->coinMotion,u->coinDefense,introApp==self);
@@ -4554,7 +4522,9 @@ static uint32_t reload_seen;
 static int incoming_for_old[SR_ROW_MAX];
 static int hot_imported_binding(const PoolRow *row){
  if(row->sinner<101||row->sinner>112||row->enabled>1||row->story||row->kind||row->group_id[0]||
-    (row->excluded&~(31u|SR_STATIC_APPEARANCE_FLAG))||
+    (row->excluded&~(31u|SR_STATIC_APPEARANCE_FLAG|SR_PLAYBACK_MASK))||
+    (row->excluded&SR_PLAYBACK_MASK)==SR_PLAYBACK_MASK||
+    ((row->excluded&SR_PLAYBACK_MASK)&&row->base_identity[0]&&!sr_pool_scope_matches(row))||
     (row->base_identity[0]&&!sr_pool_v5_id(row->base_identity))||!imported_look(row->appearance_name))return 0;
  char identity[64],asset[128];
  snprintf(identity,sizeof(identity),"story_%s",row->appearance_name);
@@ -4592,13 +4562,32 @@ static int hot_pool_compatible(const PoolRow *rows,uint32_t count){
 }
 static unsigned reload_changed_sinners(const PoolRow *rows,uint32_t count){
  unsigned changed=0;
+ /* The wire order interleaves sinners. Compare each sinner's active
+    subsequence to the order rebuild_candidates actually saw last time,
+    including on the first reload (before candidateOrder is populated). */
+ uint32_t cursor[12]={0},prior=candidateOrderCount?candidateOrderCount:g_rowCount;
  for(uint32_t i=0;i<count;i++){
   const PoolRow *r=&rows[i];
+  if(r->sinner<101||r->sinner>112)continue;
+  unsigned who=r->sinner-101,bit=1u<<who;
+  if(changed&bit)continue;
   int old=sr_pool_find_key(g_rows,g_rowCount,r);
   if(old<0||g_rows[old].enabled!=r->enabled||g_rows[old].excluded!=r->excluded||
-     g_rows[old].weight!=r->weight||strcmp(g_rows[old].rule_id,r->rule_id)||
-     (i<candidateOrderCount&&candidateOrder[i]!=old))
-   changed|=1u<<(r->sinner-101);
+     g_rows[old].weight!=r->weight||strcmp(g_rows[old].rule_id,r->rule_id)){
+   changed|=bit;
+   continue;
+  }
+  if(!r->enabled||r->weight<=0)continue;
+  int previous=-1;
+  while(cursor[who]<prior){
+   uint32_t j=cursor[who]++;
+   int k=candidateOrderCount?candidateOrder[j]:(int)j;
+   if(g_rows[k].sinner==r->sinner&&g_rows[k].enabled&&g_rows[k].weight>0){
+    previous=k;
+    break;
+   }
+  }
+  if(previous!=old)changed|=bit;
  }
  return changed;
 }
@@ -4671,6 +4660,7 @@ static int resume_pending_cleanup(void){
 #include "voice_dispatch.h"
 #include "cosmetic_ui_data.inc"
 #include "cosmetic_ui_display.inc"
+#include "coin_live.inc"
 
 static void tick(void){
   if(g_quitting)return;
@@ -4683,6 +4673,7 @@ static void tick(void){
   sync_appearance_blood(enabled_now(),bloodConfigChanged||frame%15==0);
   collect_retire();
   for(int k=0;k<SR_UNIT_MAX;k++){
+   if(hotPaint[k].renderer&&(!g_units[k].used||g_units[k].dead||!g_units[k].view||!rfield(g_units[k].view,"m_CachedPtr")||!enabled_now()||cleanup_pending))hot_end(hotPaint+k);
    if(visibleWatches[k].app)visible_watch_tick(&g_units[k],GetTickCount());
    if(visibleAttacks[k].root)visible_attack_tick(&g_units[k],GetTickCount());
   }
@@ -4692,6 +4683,7 @@ static void tick(void){
   private_voice_tick(enabled_now()&&!cleanup_pending);
   imported_wav_tick(enabled_now()&&!cleanup_pending);
   draw_rules_tick();
+  if(g_ready&&enabled_now()&&!cleanup_pending)hot_poll();
   sr_wf_poll(g_self);
   sr_sg_poll(g_self);
   discovery_tick();
@@ -4810,6 +4802,7 @@ static void tick(void){
      if((actual==held->app||(actual==u->baseApp&&u->staticHidden))&&!sr_visibility_suspended(u->hiddenAppearance,actual))
       sync_donor_body(held);
     }
+    hot_paint(u);
     update_sanity(u);
     if(g_frame%15==0)poll_paired_native(u);
     update_stage_group(u);
@@ -4851,6 +4844,7 @@ static void tick(void){
   }
 }
 static void cleanup_all(void){
+  hot_cleanup();
   if(cosmetic_ui_reset(1))cosmetic_ui_data_clear();
   private_voice_close();
   imported_wav_tick(0);
@@ -4888,7 +4882,7 @@ static void canvas_tick(void *mi){
 }
 
 /* ---------------- hook installation ---------------- */
-#define HOOK_MAX 64
+#define HOOK_MAX 96
 static void *g_targets[HOOK_MAX];
 static void *g_detours[HOOK_MAX];
 static void **g_originals[HOOK_MAX];
@@ -4903,6 +4897,69 @@ static int add_hook(void *method,void *detour,void **original){
   g_originals[g_hookCount]=original;
   g_hookCount++;
   return 1;
+}
+static int appearance_class_derives(void *klass,void *base){
+  if(!klass||!base)return 0;
+  for(void *c=klass;c;c=ui_parent(c))if(c==base)return 1;
+  return 0;
+}
+static int appearance_player_hosted(void *app){
+  if(!g_playerAppearanceCompat||!app)return 0;
+  void *view=*(void **)((char *)app+g_appViewOffset);
+  if(!view)return 0;
+  void *model=*(void **)((char *)view+g_viewModelOffset);
+  return model&&!appearance_class_derives(ui_class(model),c_abnormalityModel);
+}
+static int view_player_hosted_abnormality(void *view){
+  if(!g_playerAppearanceCompat||!view)return 0;
+  void *app=*(void **)((char *)view+g_viewAppearanceOffset);
+  if(!app||!appearance_class_derives(ui_class(app),c_abnormalityAppearance))return 0;
+  void *model=*(void **)((char *)view+g_viewModelOffset);
+  return model&&!appearance_class_derives(ui_class(model),c_abnormalityModel);
+}
+static void call_base_before_choice(void *self){
+  if(m_baseBeforeChoice&&*(void **)m_baseBeforeChoice)
+    ((void (*)(void *,void *))(*(void **)m_baseBeforeChoice))(self,m_baseBeforeChoice);
+}
+static void guarded_view_after_choice(void *view,void *mi){
+  if(!view_player_hosted_abnormality(view)){
+    ((void (*)(void *,void *))orig_viewAfterChoice)(view,mi);
+    return;
+  }
+  void *app=*(void **)((char *)view+g_viewAppearanceOffset);
+  void *model=*(void **)((char *)view+g_viewModelOffset);
+  uint8_t zero=0,one=1;
+  void *stateArgs[]={model,&zero,&one};
+  if(m_viewRefreshState)call_exc(m_viewRefreshState,view,stateArgs);
+  if(m_viewRefreshEffects)call_exc(m_viewRefreshEffects,view,NULL);
+  call_base_before_choice(app);
+}
+static void guarded_8166_after_choice(void *self,void *mi){
+  if(appearance_player_hosted(self)){call_base_before_choice(self);return;}
+  ((void (*)(void *,void *))orig_8166AfterChoice)(self,mi);
+}
+static void guarded_8166_anim_event(void *self,int i,void *mi){
+  if(appearance_player_hosted(self)&&m_baseAnimEvent&&*(void **)m_baseAnimEvent){
+    ((void (*)(void *,int,void *))(*(void **)m_baseAnimEvent))(self,i,m_baseAnimEvent);
+    return;
+  }
+  ((void (*)(void *,int,void *))orig_8166AnimEvent)(self,i,mi);
+}
+static void guarded_8166_damaged_after(void *self,void *takeSkill,void *target,void *mi){
+  if(appearance_player_hosted(self)&&m_baseDamagedAfter&&*(void **)m_baseDamagedAfter){
+    ((void (*)(void *,void *,void *,void *))(*(void **)m_baseDamagedAfter))(self,takeSkill,target,m_baseDamagedAfter);
+    return;
+  }
+  ((void (*)(void *,void *,void *,void *))orig_8166DamagedAfter)(self,takeSkill,target,mi);
+}
+static float guarded_8166_dead_event(void *self,void *mi){
+  if(appearance_player_hosted(self)&&m_abDeadEvent&&*(void **)m_abDeadEvent)
+    return ((float (*)(void *,void *))(*(void **)m_abDeadEvent))(self,m_abDeadEvent);
+  return ((float (*)(void *,void *))orig_8166DeadEvent)(self,mi);
+}
+static void guarded_8166_corpse_sack(void *self,void *mi){
+  if(appearance_player_hosted(self))return;
+  ((void (*)(void *,void *))orig_8166CorpseSack)(self,mi);
 }
 static void install_kira_voice_hooks(void){
  HMODULE fmod=GetModuleHandleW(L"fmodstudio.dll");
@@ -5078,6 +5135,16 @@ static int install_hooks(void){
   }
 
   if(g_fxExperiment&&m_fxStart&&m_fxEvaluate){int unique=*(void**)m_fxStart&&*(void**)m_fxEvaluate&&*(void**)m_fxStart!=*(void**)m_fxEvaluate;for(int i=0;i<g_hookCount&&unique;i++)if(g_targets[i]==*(void**)m_fxStart||g_targets[i]==*(void**)m_fxEvaluate)unique=0;if(unique&&add_hook(m_fxStart,fx_start_hook,&orig_fxStart)&&add_hook(m_fxEvaluate,fx_evaluate_hook,&orig_fxEvaluate))bootlog("fx plan hooks registered");else{g_fxExperiment=0;bootlog("fx plan hooks unavailable");}}
+  if(g_playerAppearanceCompat){
+    int viewHook=0,choiceHook=0,animHook=0,damageHook=0,deadHook=0,sackHook=0;
+    if(m_viewAfterChoice&&m_viewRefreshState&&m_viewRefreshEffects&&add_hook(m_viewAfterChoice,guarded_view_after_choice,&orig_viewAfterChoice))viewHook=!!orig_viewAfterChoice;
+    if(m_8166AfterChoice&&add_hook(m_8166AfterChoice,guarded_8166_after_choice,&orig_8166AfterChoice))choiceHook=!!orig_8166AfterChoice;
+    if(m_8166AnimEvent&&add_hook(m_8166AnimEvent,guarded_8166_anim_event,&orig_8166AnimEvent))animHook=!!orig_8166AnimEvent;
+    if(m_8166DamagedAfter&&add_hook(m_8166DamagedAfter,guarded_8166_damaged_after,&orig_8166DamagedAfter))damageHook=!!orig_8166DamagedAfter;
+    if(m_8166DeadEvent&&add_hook(m_8166DeadEvent,guarded_8166_dead_event,&orig_8166DeadEvent))deadHook=!!orig_8166DeadEvent;
+    if(m_8166CorpseSack&&add_hook(m_8166CorpseSack,guarded_8166_corpse_sack,&orig_8166CorpseSack))sackHook=!!orig_8166CorpseSack;
+    char line[200];snprintf(line,sizeof(line),"player AbnormalityAppearance guards view=%d 8166=%d/%d/%d/%d/%d",viewHook,choiceHook,animHook,damageHook,deadHook,sackHook);bootlog(line);
+  }else bootlog("player AbnormalityAppearance guards unavailable");
   if(g_hookCount<4)return 0;
   int created=0;
   for(int i=0;i<g_hookCount;i++){
@@ -5244,6 +5311,40 @@ static int resolve_all(void){
   c_typeClass=klass(g_corlib,"System","Type");
   if(!c_appearance||!c_view||!c_metadataClass||!c_containerClass||!c_objectClass||!c_goClass||!c_transform||!c_typeClass){
     bootlog("resolve: core classes missing");return 0;
+  }
+  c_abnormalityAppearance=klass(g_game,"","AbnormalityAppearance");
+  c_abnormalityModel=klass(g_game,"","BattleUnitModel_Abnormality");
+  c_appearance8166=klass(g_game,"SD","AbnormalityAppearance_8166");
+  {
+    void *viewField=((void *(*)(void *,const char *))api[API_FIELD])(c_appearance,"_battleUnitView");
+    void *modelField=((void *(*)(void *,const char *))api[API_FIELD])(c_view,"_unitModel");
+    void *appField=((void *(*)(void *,const char *))api[API_FIELD])(c_view,"_curAppearance");
+    if(c_abnormalityAppearance&&c_abnormalityModel&&viewField&&modelField&&appField){
+      g_appViewOffset=((size_t (*)(void *))api[API_FIELD_OFFSET])(viewField);
+      g_viewModelOffset=((size_t (*)(void *))api[API_FIELD_OFFSET])(modelField);
+      g_viewAppearanceOffset=((size_t (*)(void *))api[API_FIELD_OFFSET])(appField);
+      g_playerAppearanceCompat=g_appViewOffset&&g_viewModelOffset&&g_viewAppearanceOffset;
+    }
+    m_baseBeforeChoice=find_method(c_appearance,"OnRoundStart_AfterChoice",0);
+    m_baseAnimEvent=find_method(c_appearance,"OnAnimEvent",1);
+    m_baseDamagedAfter=find_method(c_appearance,"OnDamaged_After",2);
+    m_abDeadEvent=c_abnormalityAppearance?find_method(c_abnormalityAppearance,"OnDeadEvent",0):NULL;
+    m_viewAfterChoice=find_method(c_view,"OnRoundStart_AfterChoice",0);
+    const char *refreshTypes[]={"BattleUnitModel","System.Boolean","System.Boolean"};
+    m_viewRefreshState=pick_method(c_view,"RefreshState",refreshTypes,3);
+    m_viewRefreshEffects=find_method(c_view,"RefreshEffects",0);
+    if(c_appearance8166){
+      m_8166AfterChoice=find_method(c_appearance8166,"OnRoundStart_AfterChoice",0);
+      m_8166AnimEvent=find_method(c_appearance8166,"OnAnimEvent",1);
+      m_8166DamagedAfter=find_method(c_appearance8166,"OnDamaged_After",2);
+      m_8166DeadEvent=find_method(c_appearance8166,"OnDeadEvent",0);
+      m_8166CorpseSack=find_method(c_appearance8166,"TriggerCorpseSack",0);
+    }
+    if(m_8166AfterChoice&&m_baseBeforeChoice&&*(void **)m_8166AfterChoice==*(void **)m_baseBeforeChoice)m_8166AfterChoice=NULL;
+    if(m_8166AnimEvent&&m_baseAnimEvent&&*(void **)m_8166AnimEvent==*(void **)m_baseAnimEvent)m_8166AnimEvent=NULL;
+    if(m_8166DamagedAfter&&m_baseDamagedAfter&&*(void **)m_8166DamagedAfter==*(void **)m_baseDamagedAfter)m_8166DamagedAfter=NULL;
+    if(m_8166DeadEvent&&m_abDeadEvent&&*(void **)m_8166DeadEvent==*(void **)m_abDeadEvent)m_8166DeadEvent=NULL;
+    char guardLog[256];snprintf(guardLog,sizeof(guardLog),"AbnormalityAppearance guard resolve=%d fields=%u/%u/%u base=%d/%d/%d/%d view=%d/%d/%d 8166=%d/%d/%d/%d/%d",g_playerAppearanceCompat,(unsigned)g_appViewOffset,(unsigned)g_viewModelOffset,(unsigned)g_viewAppearanceOffset,!!m_baseBeforeChoice,!!m_baseAnimEvent,!!m_baseDamagedAfter,!!m_abDeadEvent,!!m_viewAfterChoice,!!m_viewRefreshState,!!m_viewRefreshEffects,!!m_8166AfterChoice,!!m_8166AnimEvent,!!m_8166DamagedAfter,!!m_8166DeadEvent,!!m_8166CorpseSack);bootlog(guardLog);
   }
   {
     void *blood=klass(g_game,"","CharacterAppearanceBlood");

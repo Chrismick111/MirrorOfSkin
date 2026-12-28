@@ -5,7 +5,7 @@ enum {KiraSource=1,KiraDonor,LotusSource,LotusDonor,AppearanceSource,AppearanceD
 typedef struct {
  void *instance,*description,*view,*battle,*action,*app,*meter;
  uint64_t generation;
- int skill,coin,detail,part,kind,suppress,started,active,peak,lotus;
+ int skill,coin,detail,part,kind,suppress,started,active,peak;
  DWORD at;
  char key[120];
 } KiraVoiceEvent;
@@ -70,6 +70,33 @@ static KiraVoiceEvent *kira_voice_find(void *instance){
   if(kiraVoice[i].instance==instance)return &kiraVoice[i];
  return NULL;
 }
+/* Script events are not authored attack timeline clips. Keep the source
+   channel whenever the original request reaches us without a replacement.
+   The source key is chosen by the game, never by a hit or an animation tick. */
+static const char *chapter_script_reply(Unit *u,Skin *skin,const char *key){
+ if(!u||!skin||!key||strncmp(key,"battle_special_",15)||skin->imported||!skin->chapterActor||
+    skin->chapterActor!=sr_chapter_actor(u->baseName,skin->look))return NULL;
+ static const struct {
+  unsigned source,owner;
+  const char *look,*incoming,*reply;
+ } lines[]={
+  /* The generic successful evade. The other enemy variants require an
+     opponent condition that a personality script does not establish. */
+  {10916,1314,"1314_Thumb_FatherAppearance","battle_special_10916_1","9SV-BAT8-08"},
+  {10916,1314,"1314_Thumb_FatherAppearance","battle_special_10916_1_2","9SV-BAT8-08"},
+  {10916,1314,"1314_Thumb_FatherAppearance","battle_special_10916_1_3","9SV-BAT8-08"},
+  {10916,1314,"1314_Thumb_FatherAppearance","battle_special_10916_1_4","9SV-BAT8-08"},
+  {10916,1314,"1314_Thumb_FatherAppearance","battle_special_10916_1_5","9SV-BAT8-08"},
+  /* PlayAdditionalAttackVoice has no verified donor equivalent. */
+  {10916,1314,"1314_Thumb_FatherAppearance","battle_special_10916_9",""},
+  {10716,1306,"1306_Thumb_DiscipleAppearance","battle_special_10716_4",""}
+ };
+ for(size_t i=0;i<sizeof(lines)/sizeof(lines[0]);i++)
+  if(!strcmp(key,lines[i].incoming)&&!strcmp(skin->look,lines[i].look)&&
+     voice_source_id(u)==lines[i].source&&voice_skin_owner(skin)==lines[i].owner)
+   return lines[i].reply;
+ return NULL;
+}
 /* Registration is the ownership boundary. Add and Start may arrive later. */
 static int kira_voice_track(Unit *u,Skin *skin,void *instance,const char *route){
  if(!instance||!orig_kiraStart||!orig_kiraVolume||!kiraDescription)return 0;
@@ -92,6 +119,9 @@ static int kira_voice_track(Unit *u,Skin *skin,void *instance,const char *route)
   unsigned source=voice_source_id(u),donor=voice_skin_owner(skin);
   if(battle_voice_speaker(path+13,source))next.kind=AppearanceSource;
   else if(donor!=source&&battle_voice_speaker(path+13,donor))next.kind=AppearanceDonor;
+  else if(voiceRegistration.reply&&voiceRegistration.unit==u&&voiceRegistration.app==skin->app&&
+          voiceRegistration.owner==(int)donor&&voiceRegistration.source==(int)source&&
+          !strcmp(voiceRegistration.reply,path+13))next.kind=AppearanceDonor;
   else if(!strcmp(route,"source-timeline"))next.kind=AppearanceSource;
   else if(!strcmp(route,"timeline"))next.kind=AppearanceDonor;
   else {ReleaseSRWLockExclusive(&kiraVoiceLock);return 0;}
@@ -99,8 +129,10 @@ static int kira_voice_track(Unit *u,Skin *skin,void *instance,const char *route)
  if(!slot)slot=kira_voice_find(NULL);
  if(!slot){ReleaseSRWLockExclusive(&kiraVoiceLock);return 0;}
  next.instance=instance;next.view=u->view;next.battle=u->chapterBattleModel;next.app=skin->app;next.at=GetTickCount();
- next.lotus=lotus;next.suppress=donor_voice_kind(next.kind)?
+ next.suppress=donor_voice_kind(next.kind)?
                 !voice_takeover_enabled()||(lotus==LotusMirror):voice_takeover_enabled();
+ if(next.kind==AppearanceSource&&path[13]=='b'&&chapter_script_reply(u,skin,path+13))
+  next.suppress=0;
  const PlaybackContext *p=&u->playback;
  if(p->unit==u->view&&p->generation==u->playbackGeneration&&p->receiver==skin->app&&p->action){
   next.action=p->action;next.generation=p->generation;next.skill=p->skill;next.coin=p->coin;next.detail=p->detail;next.part=p->part;
@@ -121,51 +153,27 @@ static int kira_voice_snapshot(void *instance,KiraVoiceEvent *copy){
  void *description=NULL;
  return !kiraDescription(instance,&description)&&description==copy->description;
 }
-/* Kira/Lotus banks and lotus cues carry their own audio, so their stock line
-   must stay muted. An appearance-owned combat line is only audible after the
-   create hook swapped it for the appearance's own event; when that swap was not
-   possible the stock wearer recording is muted so it can never leak. */
-static int kira_voice_should_mute(const KiraVoiceEvent *e,void *instance){
- if(!e->suppress)return 0;
- if(e->kind<AppearanceSource)return 1;
- if(e->kind==AppearanceSource)return 1;
- if(e->lotus)return 1;
- return private_voice_replacement(instance);
-}
-
-static int kira_voice_will_mute(void *instance){
- KiraVoiceEvent event;
- return kira_voice_snapshot(instance,&event)&&kira_voice_should_mute(&event,instance);
-}
-
 static int kira_audio_volume(void *instance,float gain){
  KiraVoiceEvent event;
- if(kira_voice_snapshot(instance,&event)&&kira_voice_should_mute(&event,instance)){
-  private_voice_record_gain(instance,gain);
-  gain=0;
- }
+ if(kira_voice_snapshot(instance,&event)&&event.suppress)gain=0;
  return orig_kiraVolume(instance,gain);
 }
 static int kira_audio_start(void *instance){
  KiraVoiceEvent event;
  if(!kira_voice_snapshot(instance,&event))return orig_kiraStart(instance);
  if(!event.started&&donor_voice_kind(event.kind)&&!voice_takeover_enabled())event.suppress=1;
+ int mute=event.suppress?orig_kiraVolume(instance,0):0;
  float gain=-1;
  if(kiraGain)kiraGain(instance,&gain,NULL);
- int mute=kira_voice_should_mute(&event,instance)?orig_kiraVolume(instance,0):0;
- if(event.suppress&&gain>0&&private_voice_game_gain(instance)<0)private_voice_record_gain(instance,gain);
- if(mute&&private_voice_game_gain(instance)<0)private_voice_record_gain(instance,gain);
- float recorded=private_voice_game_gain(instance);
  int result=orig_kiraStart(instance);
  AcquireSRWLockExclusive(&kiraVoiceLock);
  KiraVoiceEvent *slot=kira_voice_find(instance);
  if(slot&&slot->description==event.description){slot->started=!result;slot->suppress|=event.suppress;slot->at=GetTickCount();}
  ReleaseSRWLockExclusive(&kiraVoiceLock);
- char line[264];snprintf(line,sizeof(line),"%s voice start event=%s instance=%p suppress=%d pre_gain=%.5f mute_result=%d result=%d restore_gain=%.5f",
-  paired_voice_actor(event.kind),event.key,instance,event.suppress,gain,mute,result,recorded);bootlog(line);
+ char line[240];snprintf(line,sizeof(line),"%s voice start event=%s instance=%p suppress=%d pre_gain=%.5f mute_result=%d result=%d",
+  paired_voice_actor(event.kind),event.key,instance,event.suppress,gain,mute,result);bootlog(line);
  return result;
 }
-
 static void kira_voice_tick(void){
  if(!orig_kiraStart||!kiraState)return;
  for(unsigned i=0;i<sizeof(kiraVoice)/sizeof(kiraVoice[0]);i++){

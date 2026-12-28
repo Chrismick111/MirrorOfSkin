@@ -308,6 +308,11 @@ def read_stock_coin_recipes(archive, *, declarations=None):
         if personality is None:
             continue
         recipe = build_stock_coin_recipe(personality, skills[root])
+        if 'mosCoinCopy' in personality:
+            marker = personality['mosCoinCopy']
+            if type(marker) is not int or marker != 1:
+                raise ValueError('不支持的逐币副本版本')
+            recipe['exactSkillOnly'] = True
         if any(change['kind'] == 'appearance' and change['appearance']
                for skill in recipe['skills'] for level in skill['levels']
                for owner in [level, *level['coins']] for change in owner['changes']):

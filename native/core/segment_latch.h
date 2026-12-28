@@ -44,9 +44,6 @@ static const char *sr_segment_why_cn(const char *why)
   if (!strcmp(why, "donor")) {
     return "借用邻组";
   }
-  if (!strcmp(why, "repeat")) {
-    return "尾币复读";
-  }
   if (!strcmp(why, "cycle")) {
     return "循环播放";
   }
@@ -188,7 +185,9 @@ static int sr_attack_timeline(const char *name)
   while (*part) {
     const char *end = strchr(part, '_');
     size_t length = end ? (size_t)(end - part) : strlen(part);
-    if (sr_attack_name_token(part, length, "Reload") ||
+    if (sr_attack_name_token(part, length, "Idle") ||
+        sr_attack_name_token(part, length, "Standby") ||
+        sr_attack_name_token(part, length, "Reload") ||
         sr_attack_name_token(part, length, "Buff") ||
         sr_attack_name_token(part, length, "Special")) {
       return 0;
@@ -288,7 +287,35 @@ static int sr_segment_group_usable(int group, const int counts[128],
     return 0;
   }
   int count = counts[group];
-  return count >= 1 && count <= 32 && ordinary[group] != 0;
+  if (count < 1 || count > 32) return 0;
+  return count == 32 ? ordinary[group] != 0 :
+         (ordinary[group] & ((UINT32_C(1) << count) - 1)) != 0;
+}
+
+/* A phase may change the clip table in place without replacing the model.
+   Compare the playable slots, including sparse indices, before reusing a coin.
+   This is bounded by the existing plan. No allocation or structure change. */
+static int sr_segment_plan_current(const SrSegmentLatch *s, const int counts[128],
+                                   const uint32_t ordinary[128])
+{
+  if (s->planLength <= 0 || s->planLength > SR_SEGMENT_PLAN_MAX ||
+      s->anchor < 0 || s->anchor >= 128) return 0;
+  uint32_t remaining[128] = {0};
+  for (int slot = 0; slot <= SR_ATTACK_GROUP_COUNT; ++slot) {
+    int d = slot == SR_ATTACK_GROUP_COUNT ? s->anchor : sr_attack_group_detail(slot);
+    int n = counts[d];
+    if (n > 0 && n <= 32)
+      remaining[d] = n == 32 ? ordinary[d] : ordinary[d] & ((UINT32_C(1) << n) - 1);
+  }
+  for (int i = 0; i < s->planLength; ++i) {
+    int d = sr_segment_entry_group(s->plan[i]);
+    uint32_t bit = UINT32_C(1) << sr_segment_entry_clip(s->plan[i]);
+    if (d >= 128 || !(remaining[d] & bit)) return 0;
+    remaining[d] &= ~bit;
+  }
+  for (int slot = 0; slot < SR_ATTACK_GROUP_COUNT; ++slot)
+    if (remaining[sr_attack_group_detail(slot)]) return 0;
+  return !remaining[s->anchor];
 }
 
 /* 把一个组的普通片段按授权顺序追加到播放清单。 */
@@ -575,56 +602,6 @@ static int sr_segment_pick_in_group(const SrSegmentLatch *s, int group, int from
 }
 
 /*
- * 尾币复读：在本组内选一个可以再次播放的普通片段。
- *
- * 为什么需要它：尾币借用邻近组时，画面会突然从本技能的动作跳到另一个
- * 技能的动作（例如 S2 的末币播 S1），看起来就像角色被换成了别人。
- * 本组已经播完时，尾币宁可复读本组，也不跨组借用。
- *
- * 顺序：
- *   1. 本币请求的片段仍是普通片段时直接沿用它；
- *   2. 否则按时长挑与源片段最接近的一段（有源时长和时长表时）；
- *   3. 都没有时退回组内最后一个普通片段。
- *
- * 与 sr_segment_pick_in_group 不同：这里刻意忽略“已播放”位图，
- * 因为目的就是复读本组。
- */
-static int sr_segment_repeat_in_group(int group, int from, double source,
-                                      const double donor[128][32],
-                                      const int counts[128],
-                                      const uint32_t ordinary[128])
-{
-  if (!counts || !ordinary || group < 0 || group >= 128) {
-    return -1;
-  }
-  int count = counts[group];
-  if (count < 1 || count > 32) {
-    return -1;
-  }
-  if (from >= 0 && from < count && (ordinary[group] & (UINT32_C(1) << from))) {
-    return from;
-  }
-  int best = -1;
-  double bestDuration = 0;
-  if (source > 0 && donor) {
-    for (int clip = 0; clip < count; clip++) {
-      if (!(ordinary[group] & (UINT32_C(1) << clip))) {
-        continue;
-      }
-      double duration = donor[group][clip];
-      if (duration <= 0) {
-        continue;
-      }
-      if (best < 0 || sr_segment_fit_better(duration, bestDuration, source)) {
-        best = clip;
-        bestDuration = duration;
-      }
-    }
-  }
-  return best >= 0 ? best : sr_segment_last_ordinary(group, counts, ordinary);
-}
-
-/*
  * 为本个 coin 选择一个可播放片段。
  *
  * 参数：
@@ -641,8 +618,6 @@ static int sr_segment_repeat_in_group(int group, int from, double source,
  *   3. 有源时长时，在第 1/2 步圈定的锚点组未播片段里改选时长最贴合的
  *      一个（why=fit）——只改变组内顺序，不改变“先播完本组”的规则；
  *   4. 锚点组用完后，按清单顺序借用距离最近的组，同样按源时长挑选；
- *      尾币（last）不借用，改为在本组内复读，避免最后一段看起来像
- *      换成了另一个角色；
  *   5. 整个外观都播完后才循环，循环起点避开刚播出的片段；
  *   6. keepGroup 模式下每个 coin 保留自己的组，只在该组内推进。
  *
@@ -658,9 +633,17 @@ static int sr_segment_pick(SrSegmentLatch *s, int coin, double source,
                            uint8_t last, int keepGroup, int *detail,
                            int *index)
 {
+  (void)last;
+
   if (coin < 0 || coin >= SR_VARIETY_COINS || !s || !detail || !index ||
       !counts || !ordinary) {
     return 0;
+  }
+
+  if (*detail < 0 || *detail >= 128) return 0;
+  if (s->planLength && !sr_segment_plan_current(s, counts, ordinary)) {
+    s->planLength = 0;
+    memset(s->seen, 0, sizeof(s->seen));
   }
 
   /* 同一个 coin 的重复回调沿用第一次的结果，保证播放一致且不重复推进。 */
@@ -716,9 +699,8 @@ static int sr_segment_pick(SrSegmentLatch *s, int coin, double source,
       s->why = clip == natural ? naturalWhy : "fit";
     }
 
-    /* 4. 锚点组已用完：借用清单里第一个还有余量的组。
-     *    尾币除外：最后一枚 coin 跳到别的组会像换成了另一个角色的动作。 */
-    if (chosenGroup < 0 && !last) {
+    /* 4. 锚点组已用完：借用清单里第一个还有余量的组。 */
+    if (chosenGroup < 0) {
       int group = sr_segment_pending_group(s);
       if (group >= 0) {
         int clip = sr_segment_pick_in_group(s, group, 0, source, donor,
@@ -732,18 +714,6 @@ static int sr_segment_pick(SrSegmentLatch *s, int coin, double source,
           s->pos = sr_segment_plan_find(s, group, clip);
           s->why = "donor";
         }
-      }
-    }
-
-    /* 4b. 尾币不跨组借用：留在锚点组内复读。 */
-    if (chosenGroup < 0 && last) {
-      int clip = sr_segment_repeat_in_group(base, want, source, donor, counts,
-                                            ordinary);
-      if (clip >= 0) {
-        chosenGroup = base;
-        chosenClip = clip;
-        s->pos = sr_segment_plan_find(s, base, clip);
-        s->why = "repeat";
       }
     }
   } else {

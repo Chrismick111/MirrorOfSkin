@@ -99,6 +99,9 @@ def config(record, checksum, *, plugin_version=None):
     if attack_policy is not None:
         values[0]='WBMOD2'
         values.append(attack_policy)
+    exact = record.get('exactSkillOnly', False)
+    if type(exact) is not bool or (exact and not record.get('coin_routes')):
+        raise ValueError('逐币副本缺少指定技能')
     if record.get('coin_routes'):
         routes = record['coin_routes']
         seen = set()
@@ -117,7 +120,7 @@ def config(record, checksum, *, plugin_version=None):
         slots = sorted({route[3] for route in routes})
         if attack_policy is not None or set(slots) - set(record['entry']['verified_attack_details']):
             raise ValueError('逐币映射与已验证的攻击槽不一致')
-        values[0] = 'WBMOD3'
+        values[0] = 'WBMOD4' if exact else 'WBMOD3'
         values.extend(['R|0|' + ','.join(map(str, slots)),
                        'S|' + ';'.join(','.join(map(str, route)) for route in routes)])
     return ('\n'.join(values)+'\n').encode('ascii')
@@ -240,7 +243,7 @@ def import_skin(archive, addon, *, name=None, unity=None, progress=None, check_c
                                    author_archive=container, expanded_members=expanded_members,
                                    default_portrait=default_portrait,
                                    package_kind=source_kind, package_name=source_name,
-                                   package_version=source_version,
+                                   package_version=source_version, incoming_bank=bool(has_banks or voice_path),
                                    framepack_dialogue=grouped and manifest.get('framepack_dialogue') == 1)
                 if has_models else [])
         included=[r['identity_id'][6:] for r in rows if r['identity_id'].startswith('story_WBImp_')]
@@ -314,10 +317,55 @@ def install_roland_bundles(archive, root, *, destination=None):
     return model_voice_evidence
 
 
+def _copy_stamp(archive):
+    # Bound work to standalone declaration-only MOS exports.
+    from zipfile import ZipFile
+    if archive.stat().st_size > 8 * 1024 * 1024:
+        return None
+    with ZipFile(archive) as z:
+        names = z.namelist()
+        if len(names) != 3:
+            return None
+        root = names[0].partition('/')[0]
+        if not re.fullmatch(r'MOS_[0-9a-f]{16}', root):
+            return None
+        expected = {root + '/' + path for path in (
+            'custom_limbus_data/Personality/copy.json', 'custom_limbus_data/Skill/actions.json',
+            'custom_limbus_locale/CN/PersonalityList/title.json')}
+        if set(names) != expected:
+            return None
+    return digest(archive)
+
+
+def _reject_copy_alias(entries, stamp, source, root=None, incoming=None):
+    if stamp:
+        for entry in entries:
+            owner = entry.get('private_declaration')
+            if not isinstance(owner, dict):
+                continue
+            previous = owner.get('source')
+            if not isinstance(previous, str) or not previous or previous.casefold() == source.casefold():
+                continue
+            prior = entry.get('mos_coin_export_sha256')
+            if prior == stamp:
+                raise ValueError('同一逐币副本已经导入，请从外观库选用，或恢复原文件名后更新：' + previous)
+            if prior is not None or not incoming:
+                continue
+            if not all(incoming.get(k) and incoming[k] == owner.get(k) for k in ('root', 'personality')):
+                continue
+            look = entry.get('appearance_name')
+            if not isinstance(look, str) or not re.fullmatch(r'WBImp_[0-9a-f]{24}', look):
+                continue
+            cfg = root / LOCAL / (look + '.cfg')
+            if cfg.is_file() and cfg.resolve() == cfg and cfg.stat().st_size <= 65536:
+                if cfg.read_bytes().splitlines()[:1] == [b'WBMOD4']:
+                    raise ValueError('旧版已登记相同人格和动作方案，无法确认文件内容。请用原文件名重新导入：' + previous)
+
+
 def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=None, package_source=None,
                        progress=None, check_cancelled=None, workflow=None, dialogue_scans=(), portraits=None,
                        framepack_dialogue=False, author_archive=None, expanded_members=None,
-                       default_portrait=None, package_kind=None, package_name=None, package_version=None):
+                       default_portrait=None, package_kind=None, package_name=None, package_version=None, incoming_bank=False):
     from contextlib import ExitStack
     from zipfile import ZipFile
     from appearance_authors import read_attribution
@@ -342,6 +390,8 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
     source_stem = Path(source_name.casefold()).stem
     registered = json.loads((root/CATALOG).read_bytes())
     registered = [entry for group in registered.values() for entry in group['entries']]
+    stamp = _copy_stamp(archive) if not incoming_bank and not portraits and default_portrait is None else None
+    _reject_copy_alias(registered, stamp, source_name)
     if package_addon is not None:
         from import_packages import read_index
 
@@ -356,9 +406,18 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                                     framepack_dialogue=framepack_dialogue))
         if not records:
             raise ValueError('压缩包内没有可加入池的战斗外观')
+        if stamp and len(records) == 1 and records[0].get('exactSkillOnly') is True:
+            records[0]['entry']['mos_coin_export_sha256'] = stamp
+        else:
+            stamp = None
         with ZipFile(author_archive or archive) as authors:
             author_credits = read_attribution(authors, records, expanded_members=expanded_members)
         from dialogue_status import detected_status
+        if framepack_dialogue and dialogue_scans:
+            from appearance_dialogue import assign_references
+            assign_references(dialogue_scans[0], records, archive, source_name,
+                              stage=Path(tmp) if package_addon is not None else None,
+                              data_root=root, companion=len(dialogue_scans)>1)
         for rec in records:
             portrait = rec.pop('portrait', None)
             if portrait is not None:
@@ -385,6 +444,9 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                 external = collect_external(skin_archive, records, model_archive=model_archive,
                                             expanded_members=expanded_members, unity=unity)
                 skill_ui = collect(skin_archive, records, portraits, external=external)
+                from mod_materials import collect as collect_materials
+                collect_materials(skin_archive, records, skill_ui, portraits,
+                                  dialogue_scans[0] if dialogue_scans else None, source_name)
         report(91, '正在校验外观与动作')
         pending = {}
         assets = {}
@@ -437,6 +499,11 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
             catalog_file = root/CATALOG
             catalog = json.loads(catalog_file.read_bytes())
             by_id = {r['identity_id']: r for group in catalog.values() for r in group['entries']}
+            if stamp:
+                if digest(archive) != stamp:
+                    raise ValueError('逐币副本在导入期间发生变化，请重新导入')
+                _reject_copy_alias(by_id.values(), stamp, source_name, root,
+                                   records[0]['entry'].get('private_declaration'))
             if package_addon is not None:
                 from import_packages import (clean_replaced_models, discard_failed_package, index_path,
                                              locator_path, prepare_package, relative_model_path)
@@ -464,6 +531,9 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                         previous_icons.update(icon_names(sidecar))
                         skill_data = skill_data or (HEADER + '\n').encode('ascii')
                     if skill_data:
+                        if identity != BUILTIN and (root/'SkillNames/Imported').exists():
+                            from mod_skill_names import reapply
+                            skill_data = reapply(root,package['id'],rec['entry'],skill_data,pending)
                         pending[sidecar] = skill_data
                         if not sidecar.exists() or sidecar.read_bytes() != skill_data:
                             skill_ui_changed.add(identity)
@@ -485,6 +555,19 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                             exists = path.exists() or path.is_symlink()
                             if exists:
                                 previous_audio.update(audio_names(path))
+                            if rec.get('_author_waves'):
+                                from appearance_dialogue import declared_publication
+                                data, audio = declared_publication(rec, data, audio, root, path, by_id.get(identity),
+                                                                   loc, pending[loc], filename)
+                            if (root/'DialogueHistory').exists():
+                                from faust_dialogue import reapply_personal
+                                data = reapply_personal(root,package['id'],rec['entry'],data,
+                                                        previous=path.read_bytes() if exists else None,pending=pending,
+                                                        voice_policy=(rec.get('policy') or {}).get('voice'))
+                            if (root/'VoiceEdits').exists():
+                                from voice_clips import reimport
+                                data, audio = reimport(root, package_addon, package, rec, filename, path,
+                                                       data, audio, pending, bank=incoming_bank)
                             if data or exists:
                                 pending[path] = data
                                 if not exists or path.read_bytes() != data:
@@ -555,6 +638,11 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                 entry['import_source']=archive.stem
                 identity = entry['identity_id']
                 old = by_id.get(identity)
+                material = root/LOCAL/(rec['look']+'.materials')
+                if '_materials' in rec or (old and old.get('mod_materials')):
+                    pending[material] = rec.pop('_materials', b'')
+                    if old and 'mod_materials' not in entry:
+                        old.pop('mod_materials', None)
                 entry['imported_actions'] = rec['actions']
                 if rec.get('presentation_warning'):
                     entry['presentation_warning'] = rec['presentation_warning']
@@ -586,6 +674,8 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                         loc = locator_path(root, identity)
                         changed = (changed or not loc.is_file() or loc.read_bytes() != pending[loc]
                                    or not (folder / pending[loc].decode('utf-8').rsplit('/', 1)[-1]).is_file())
+                    if 'dialogue_references' not in entry:
+                        old.pop('dialogue_references', None)
                     if 'imported_voice' not in entry:
                         old.pop('imported_voice',None)
                     if 'presentation_warning' not in entry:
@@ -593,6 +683,8 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                     for key in author_fields:
                         if key not in attribution:
                             old.pop(key, None)
+                    if 'mos_coin_export_sha256' not in entry:
+                        old.pop('mos_coin_export_sha256', None)
                     old.update(entry)
                     status = 'updated' if changed else 'existing'
                 else:
@@ -656,14 +748,39 @@ def _import_normalized(archive, addon, *, name=None, unity=None, package_addon=N
                         raise ValueError('导入配置文件不是普通文件')
                     prior = path.read_bytes() if path.exists() else None
                     if prior != data:
-                        write_atomic(path,data)
                         before[path] = prior
+                        write_atomic(path,data)
             except BaseException:
+                # An error may follow a successful replacement, even during
+                # rollback. Verify the bytes and continue with every earlier file.
+                def matches(path,expected):
+                    if path.is_symlink():
+                        return False
+                    try:
+                        return path.read_bytes()==expected
+                    except FileNotFoundError:
+                        return expected is None
+                    except OSError:
+                        return False
+                failed = []
                 for path,prior in reversed(list(before.items())):
-                    if prior is None:
-                        path.unlink(missing_ok=True)
-                    else:
-                        write_atomic(path,prior)
+                    if matches(path,prior):
+                        continue
+                    if matches(path,pending[path]):
+                        try:
+                            if prior is None:
+                                path.unlink(missing_ok=True)
+                            else:
+                                write_atomic(path,prior)
+                        except Exception:
+                            pass  # checked below, including errors after replacement
+                    if not matches(path,prior):
+                        failed.append(path.name)
+                if failed:
+                    # A still-published manifest may reference the staged assets.
+                    rollback.pop_all()
+                    raise ValueError('外观导入失败，以下文件未能还原，已保留相关资源，请核对备份：'
+                                     + '、'.join(failed))
                 raise
             if package is not None:
                 rollback.pop_all()

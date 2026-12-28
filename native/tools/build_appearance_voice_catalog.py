@@ -15,6 +15,13 @@ COMMON = ('battleentry', 'battle_select', 'battle_endcommand', 'battle_enemy_bre
           'battle_clear_ex', 'battle_defeat','battle_dead','battle_loseduel',
           'formation', 'choice_success_p', 'choice_fail_n')
 OWNER_KEY = re.compile(r'(?:^|_)([1-9][0-9]{3,5})(?=_|$)')
+def stage_voice_keys(app,owner,exact,available):
+    # chapter_forms.h / sr_matthias_unseal_cue. The timeline stores the
+    # outgoing rank 0 key only. Never infer ownership from a similar suffix.
+    if owner==1327 and app=='1327_MiddleFinger_fatherAppearance' and '9SV-BAT3-06_1' in exact:
+        return {'9SV-BAT3-06_2','9SV-BAT3-06_2-01','9SV-BAT3-06_3'} & available
+    return set()
+
 def read(path):
     return json.loads(path.read_text('utf-8-sig'))
 
@@ -138,9 +145,10 @@ def generate(args):
         script_ids={int(script) for _,_,script in rows if script.isdigit()} | ({owner} if owner in methods else set())
         method_rows={str(s):{m:sorted(ks) for m,ks in sorted(methods[s].items())} for s in sorted(script_ids) if methods.get(s)}
         linked={k for by_method in method_rows.values() for ks in by_method.values() for k in ks}
-        local_keys=personality_keys[owner] | numbered[owner] | (exact & (voice_paths | bubbles)) | linked
+        staged=stage_voice_keys(app,owner,exact,voice_paths | bubbles)
+        local_keys=personality_keys[owner] | numbered[owner] | (exact & (voice_paths | bubbles)) | linked | staged
         # The engine may emit any original key. Only owner-linked catalog keys qualify.
-        if owner:keys[owner].update(personality_keys[owner] | numbered[owner] | (exact & (voice_paths | bubbles)) | {k for ks in methods.get(owner,{}).values() for k in ks})
+        if owner:keys[owner].update(personality_keys[owner] | numbered[owner] | (exact & (voice_paths | bubbles)) | staged | {k for ks in methods.get(owner,{}).values() for k in ks})
         recording_keys=sorted(local_keys & voice_paths)
         track_sfx=sorted({sfx_paths[k] for k in exact if k in sfx_paths} | {c[4] for c in raw if c[4].startswith('event:/SFX/')})
         localized=sorted(local_keys & (text_by_locale['en'].keys()|text_by_locale['zh'].keys()))

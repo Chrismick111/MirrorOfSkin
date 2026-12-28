@@ -25,7 +25,13 @@ def runtime_bindings(root, addon=None):
     except (OSError, UnicodeError):
         lines = []
     from framepack_dialogue import installed_states
-    bindings = installed_states(root, addon or root)
+    from voice_binding import pending_identities, revision_files, bank_matches, bubble_lines
+    try:
+        missing = pending_identities(root)
+    except (OSError, ValueError):
+        return {}
+    bindings = {k: v for k,v in installed_states(root, addon or root).items() if k not in missing}
+    revisions = {}
     subtitles = {}
     for line in lines:
         fields = line.split('\t')
@@ -38,16 +44,23 @@ def runtime_bindings(root, addon=None):
                 and re.fullmatch(r'[A-Za-z0-9_-]+(?:\.assets)?\.bank', bank, re.I)):
             continue
         folder = library / revision
-        if not (folder / bank).is_file():
+        if 'story_' + look in missing:
+            continue
+        if revision not in revisions:
+            revisions[revision] = revision_files(folder)
+        files = revisions[revision]
+        if not bank_matches(folder / bank, files, display=True):
             continue
         if revision not in subtitles:
             owners = set()
             try:
+                allowed = bubble_lines(folder, None, files) if files is not None else None
                 with (folder / 'bubbles.tsv').open(encoding='utf8') as stream:
                     for row in stream:
                         parts = row.rstrip('\r\n').split('\t', 2)
                         if len(parts) == 3 and parts[1].startswith('battle') and parts[2].strip():
-                            owners.add(parts[0])
+                            if allowed is None or allowed.get((parts[0],parts[1])) == parts[2]:
+                                owners.add(parts[0])
             except (OSError, UnicodeError):
                 pass
             subtitles[revision] = owners

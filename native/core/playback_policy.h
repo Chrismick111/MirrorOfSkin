@@ -32,6 +32,15 @@ static int sr_verified_paired_attack(const int *counts,const char *base,const ch
  }else if(sr_pair_base(base,"10216_Faust_YunaAppearance")&&!strcmp(identity,"story_1581_YunaAppearance")){
   static const int lengths[]={3,0,5,2,5,5,2};
   if(requested>=7&&requested<=13&&lengths[requested-7]){target=requested;expected=lengths[requested-7];}
+ }else if(sr_pair_base(base,"10512_Meursault_LeiHengAppearance")&&!strcmp(identity,"story_1145_Thumb_LeiHengAppearance")){
+  /* Same verified lengths as the installed catalog. S3 stays in group 9. */
+  static const int targets[]={7,8,9,13,11};
+  static const int lengths[]={2,3,3,2,6};
+  if(requested<7||requested>11)return fallback;
+  target=targets[requested-7];expected=lengths[requested-7];
+ }else if(sr_pair_base(identity,"10512_Meursault_LeiHengAppearance")&&
+          (!strcmp(base,"story_1145_Thumb_LeiHengAppearance")||!strcmp(base,"1145_Thumb_LeiHengAppearance"))){
+  if(requested==13){target=10;expected=2;}
  }else if(sr_pair_base(base,"10715_Heathcliff_MiddleFinger_RicardoAppearance")&&(!strcmp(identity,"story_8099_MiddleFinger_RicardoAppearance")||!strcmp(identity,"story_8099_MiddleFinger_Ricardo_2Appearance"))){
   if(requested==7){target=7;expected=3;}
  }else if(sr_pair_base(base,"10614_Honglu_RingFinger_FatherAppearance")&&!strcmp(identity,"story_1331_RingFinger_FatherAppearance")){
@@ -42,6 +51,13 @@ static int sr_verified_paired_attack(const int *counts,const char *base,const ch
  }
  if(target>=0)return counts[target]==expected?target:fallback;
  return sr_counterpart_attack(counts,base,identity,requested,fallback);
+}
+
+/* Counterattacks only. Caller has verified the wearer/donor pair and the
+   current coin. Never treat every defense or every group 10 as a counter. */
+static int sr_paired_counter_clips(int skill,int source,int target,int count,unsigned ordinary){
+ /* 1051204 (COUNTER S4) and 114508 (COUNTER S7), both two-part clips. */
+ return skill==1051204&&source==10&&target==13&&count==2&&(ordinary&3u)==3u;
 }
 
 /* Candidate: concatenate Salvador S3 and S4 two-clip attack groups. */

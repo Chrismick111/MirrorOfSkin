@@ -21,8 +21,9 @@ PROTECTED_PREFIXES=('animation-times-', 'schemes/', 'rulesets/', 'fx-schemes/', 
 
 class UpdateError(ValueError):pass
 
-def _version(s):
- m=re.match(r'^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$',s or '')
+def _version(s,*,tag=False):
+ if tag and isinstance(s,str):s=s.removeprefix('v')
+ m=re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)',s) if isinstance(s,str) else None
  if not m:raise UpdateError('版本号格式无效')
  return tuple(map(int,m.groups()))
 
@@ -42,7 +43,8 @@ def _check(current):
  raw=_fetch(API,2*1024*1024)
  try: release=json.loads(raw)
  except (ValueError,TypeError) as exc:raise UpdateError('发布信息格式无效') from exc
- tag=release.get('tag_name',''); new=_version(tag); old=_version(current)
+ if not isinstance(release,dict) or release.get('draft') or release.get('prerelease'):raise UpdateError('需要正式发布的数字版本')
+ tag=release.get('tag_name',''); new=_version(tag,tag=True); old=_version(current)
  assets=[a for a in release.get('assets',[]) if a.get('name')==ASSET and a.get('state')=='uploaded']
  if len(assets)!=1:
   if new<=old:return {'available':False,'version':tag,'message':'当前已是最新版本；此版本没有安装包'}
@@ -98,8 +100,11 @@ def _running():
  except (OSError,subprocess.TimeoutExpired) as exc:raise UpdateError('无法检查游戏进程') from exc
 
 def _current(root):
- try:return json.loads((pathlib.Path(root)/'addon_info.json').read_text(encoding='utf-8-sig'))['version']
- except (OSError,KeyError,ValueError) as exc:raise UpdateError('无法读取当前插件版本') from exc
+ try:
+  version=json.loads((pathlib.Path(root)/'compatibility.json').read_text(encoding='utf-8-sig'))['version']
+  _version(version)
+  return version
+ except (OSError,KeyError,TypeError,ValueError) as exc:raise UpdateError('无法读取当前插件版本') from exc
 
 def check(root):
  current=_current(root);info=_check(current)
@@ -132,7 +137,7 @@ def _install_locked(root):
   manifest=json.loads(files['compatibility.json'].decode('utf-8-sig'))
   addon=json.loads(files['addon_info.json'].decode('utf-8-sig'))
   if manifest.get('schema')!=1 or not isinstance(manifest.get('game_files'),dict) or not manifest['game_files']:raise UpdateError('不支持的兼容性清单')
-  if _version(manifest['version'])!=_version(info['version']) or _version(addon['version'])!=_version(info['version']):raise UpdateError('发布版本与包内版本不一致')
+  if _version(manifest['version'])!=_version(info['version'],tag=True) or _version(addon['version'])!=_version(info['version'],tag=True):raise UpdateError('发布版本与包内版本不一致')
   expected=manifest['package_files']; dll=_safe_path(manifest['dll'])
   if not isinstance(expected,dict) or not expected or dll not in expected or 'scr.py' not in expected or 'addon_info.json' not in expected:raise UpdateError('安装包缺少必要文件')
   for name,h in expected.items():
@@ -170,7 +175,11 @@ def _install_locked(root):
    saved=backup.joinpath(*name.split('/'))
    if dst.exists():saved.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(dst,saved)
    dst.parent.mkdir(parents=True,exist_ok=True)
-   temp=dst.with_name(dst.name+'.update-tmp');temp.write_bytes(files[name]);os.replace(temp,dst);written.append(name)
+   with tempfile.TemporaryDirectory(dir=dst.parent,prefix='.mos-update-') as stage:
+    temp=pathlib.Path(stage)/'payload'
+    temp.write_bytes(files[name])
+    os.replace(temp,dst)
+    written.append(name)
  except Exception:
   for name in reversed(written):
    dst=root.joinpath(*name.split('/'));saved=backup.joinpath(*name.split('/'))

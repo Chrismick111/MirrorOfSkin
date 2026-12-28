@@ -81,14 +81,114 @@ def model_info(root,entry):
     from mos_data import imported_config_shape
     if not imported_config_shape(lines):return None
     owners=set()
-    for key in ([] if lines[0] == 'WBMOD3' else lines[1:3]+[lines[4]]):
-        match=re.match(r'(\d{4,8})_',key.rsplit('/',1)[-1])
+    # The dependency is the replacement target. Only the authored prefab identifies the donor.
+    if lines[0] not in ('WBMOD3', 'WBMOD4'):
+        match=re.match(r'(\d{4,8})_',lines[2].rsplit('/',1)[-1])
         if match:owners.add(match[1])
     names={family(entry.get(k,'')) for k in ('name','import_source')}
     return look,owners,names-{''},entry['name']
 
 
-def sync_bubble_text(folder, owners):
+from functools import lru_cache
+import hashlib
+
+
+def pending_identities(root):
+    from import_packages import read_index
+    return {key for pack in read_index(root)['packages'] for key in pack.get('missing_identities', [])}
+
+
+_TRACKED = '.mos-voice-manifest'
+
+
+def remember_manifest(folder):
+    # Keep a verified revision from reverting to legacy table-only behavior after file loss.
+    marker = folder / _TRACKED
+    try:
+        with marker.open('xb') as stream:
+            stream.write(folder.name.encode('ascii'))
+    except FileExistsError:
+        if not marker.is_file() or marker.resolve() != marker.absolute():
+            raise ValueError('语音包校验标记异常')
+
+
+def revision_files(folder):
+    """Return None for legacy imports, an empty map when declared integrity fails."""
+    meta = folder / 'voice.json'
+    legacy = {} if os.path.lexists(folder / _TRACKED) else None
+    if not os.path.lexists(meta):
+        return legacy
+    try:
+        if meta.resolve() != meta.absolute() or not meta.is_file():
+            return {}
+        record = json.loads(meta.read_bytes())
+        if not isinstance(record, dict) or record.get('revision') != folder.name:
+            return {}
+        if 'files' not in record:
+            return legacy
+        files = record['files']
+        if not isinstance(files, dict) or hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest() != folder.name:
+            return {}
+        return files
+    except (OSError, ValueError, RecursionError, RuntimeError):
+        return {}
+
+
+def _stamp(path):
+    info = path.stat()
+    changed = info.st_ctime_ns
+    if os.name == 'nt':
+        # st_ctime is creation time on Windows. Use the filesystem change time for display caching.
+        import ctypes
+        import msvcrt
+        with path.open('rb') as source:
+            handle = ctypes.c_void_p(msvcrt.get_osfhandle(source.fileno()))
+            basic = (ctypes.c_int64 * 5)()
+            if ctypes.windll.kernel32.GetFileInformationByHandleEx(handle, 0, ctypes.byref(basic), ctypes.sizeof(basic)):
+                changed = basic[3] or None
+            else:
+                changed = None
+    return info.st_size, info.st_mtime_ns, info.st_ino, changed
+
+
+def _digest(path, stamp):
+    total = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            total.update(chunk)
+    return total.hexdigest() if _stamp(path) == stamp else None
+
+
+_display_digest = lru_cache(maxsize=32)(_digest)
+
+
+def bank_matches(path, files, *, display=False):
+    """Only repeated display reads may use the file-identity cache. Always rehash before publishing."""
+    try:
+        if path.resolve() != path.absolute() or not path.is_file():
+            return False
+        if files is None:
+            return True
+        expected = files.get(path.name.casefold())
+        if not isinstance(expected, str) or not re.fullmatch(r'[a-f0-9]{64}', expected):
+            return False
+        stamp = _stamp(path)
+        checksum = _display_digest if display and stamp[-1] is not None else _digest
+        return checksum(path, stamp) == expected
+    except (OSError, RuntimeError):
+        return False
+
+
+def locale_bytes(path, files):
+    if path.resolve() != path.absolute() or not path.is_file() or path.stat().st_size > 16 * 1024**2:
+        return None
+    raw = path.read_bytes()
+    if files is not None and hashlib.sha256(raw).hexdigest() != files.get(path.name.casefold()):
+        return None
+    return raw
+
+
+def bubble_lines(folder, owners, files):
     """Publish only dialogue supplied by this bank for its bound wearers."""
     from appearance_dialogue import battle_dialogue, subtitle_file
 
@@ -99,24 +199,33 @@ def sync_bubble_text(folder, owners):
         if kind is None or not path.is_file():
             continue
         try:
-            data=json.loads(path.read_bytes())
+            raw=locale_bytes(path, files)
+            if raw is None:continue
+            data=json.loads(raw)
         except (OSError, ValueError, RecursionError):
             continue
         priority = 2 if path.name.casefold().startswith('voice_') else (
             1 if path.name.casefold() == 'battlespeechbubbledlg.json' else 0)
         for key, owner, line in battle_dialogue(data, path.name):
-            if owner in owners and key.startswith('battle'):
+            if (owners is None or owner in owners) and key.startswith('battle'):
                 lines.setdefault((owner, key), {}).setdefault(priority, set()).add(line)
     for key, choices in lines.items():
         preferred = choices[max(choices)]
         if len(preferred) == 1:
             by_key[key] = next(iter(preferred))
+    return by_key
+
+
+def sync_bubble_text(folder, owners):
+    by_key = bubble_lines(folder, owners, revision_files(folder))
     content=''.join(f'{owner}\t{key}\t{line}\n' for (owner,key),line in sorted(by_key.items())).encode('utf8')
     target=folder/'bubbles.tsv'
     if not target.is_file() or target.read_bytes()!=content:
         tmp=folder/'bubbles.tmp'
         tmp.write_bytes(content)
         os.replace(tmp,target)
+        return True
+    return False
 
 
 def reconcile(root):
@@ -129,17 +238,14 @@ def refresh_saved_bindings(root):
     """Re-evaluate imported banks when a workbench opens after an upgrade."""
     from file_lock import FileLock
     library = root / 'Assets/ImportedVoices'
-    if not library.is_dir() or not any(library.glob('*/voice.json')):
+    if not library.is_dir() or not (any(library.glob('*/voice.json')) or any(library.glob('*/'+_TRACKED))):
         return
     with FileLock(root/'workbench-save.lock'):
-        table = library/'bindings.tsv'
-        before = table.read_bytes() if table.is_file() else b''
-        reconcile_locked(root)
-        if table.read_bytes() != before:
-            signal_runtime(root)
+        reconcile_locked(root, notify=True)
 
 
-def reconcile_locked(root,evidence=None):
+def reconcile_locked(root,evidence=None,*,notify=False):
+    missing=pending_identities(root)
     library=root/'Assets/ImportedVoices'
     catalog=json.loads((root/'Assets/runtime/all_sinners_pools.json').read_bytes())
     models={}
@@ -244,23 +350,39 @@ def reconcile_locked(root,evidence=None):
     mapped={}
     lines=[]
     owners_by_revision={}
+    verified={}
     for look,options in sorted(choices.items()):
+        if 'story_'+look in missing:continue
         if not options:continue
         best=max(o[0] for o in options)
         matches=[o for o in options if o[0]==best]
         if len(matches)!=1:continue
         _,owner,rev,banks=matches[0]
         if not re.fullmatch(r'[1-9][0-9]{2,7}',owner):continue
+        folder=library/rev
+        valid=[]
+        for bank in banks:
+            if (rev,bank) not in verified:
+                declared_files=revision_files(folder)
+                verified[rev,bank]=bank_matches(folder/bank,declared_files)
+                if verified[rev,bank] and declared_files:remember_manifest(folder)
+            if verified[rev,bank]:valid.append(bank)
+        if not valid:continue
+        banks=valid
         mapped[look]=(rev,models[look][3])
         owners_by_revision.setdefault(rev,set()).add(owner)
         lines.extend(f'{look}\t{owner}\t{rev}\t{b}\n' for b in sorted(banks))
     if library.exists():
+        changed=False
         for revision,owners in owners_by_revision.items():
-            sync_bubble_text(library/revision,owners)
+            changed=sync_bubble_text(library/revision,owners) or changed
         target=library/'bindings.tsv'
         data=''.join(lines).encode('ascii')
         if not target.exists() or target.read_bytes()!=data:
             staging=target.with_suffix('.tmp')
             staging.write_bytes(data)
             os.replace(staging,target)
+            changed=True
+        if notify and changed:
+            signal_runtime(root)
     return mapped

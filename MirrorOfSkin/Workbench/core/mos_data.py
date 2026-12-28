@@ -15,7 +15,7 @@ BLOOD_VISIBILITY_FILE = 'appearance-blood-visibility.txt'
 
 
 def imported_config_shape(lines):
-    return bool(lines) and {'WBMOD1': 7, 'WBMOD2': 8, 'WBMOD3': 9}.get(lines[0]) == len(lines)
+    return bool(lines) and {'WBMOD1': 7, 'WBMOD2': 8, 'WBMOD3': 9, 'WBMOD4': 9}.get(lines[0]) == len(lines)
 
 # Files that live directly in MOS_data instead of the add-on directory.
 ROOT_FILES = (
@@ -270,6 +270,27 @@ def _prepare_workbench_tables(addon, data):
             _atomic_copy(table, target)
 
 
+def _seed_story_timings(data, manifest):
+    """Workbenches read DATA_ROOT. The launcher expands ROOT separately."""
+    import hashlib
+    import importlib.util
+    import json
+    key = 'Assets/runtime/motion-defaults.tar.xz'
+    if not manifest.is_file():
+        return
+    pin = json.loads(manifest.read_bytes()).get('package_files', {}).get(key)
+    if not pin:
+        return
+    archive = data / key
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != pin:
+        raise ValueError('默认动作包已变化，请修复插件文件')
+    helper = pathlib.Path(__file__).resolve().parents[1] / 'pool/story_defaults.py'
+    spec = importlib.util.spec_from_file_location('_mos_seed_story_defaults', helper)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.restore(data, stories_only=True)
+
+
 def _prepare_assets(addon, data):
     """Keep writable catalog, skins, voices and timing outside the installed package."""
     import hashlib
@@ -311,6 +332,8 @@ def _prepare_assets(addon, data):
         if staging.is_dir() and not assets.exists():
             staging.rename(assets)
         assets.mkdir(exist_ok=True)
+        if _is_junction(assets/'runtime') or _is_junction(assets/'runtime/story_native'):
+            raise ValueError('动作数据目录需要位于 MOS_data 内')
         local_catalog = data / CATALOG
         tombstone = data / 'imported-skin-deletions.json'
         deleted = json.loads(tombstone.read_bytes()) if tombstone.is_file() else []
@@ -344,6 +367,10 @@ def _prepare_assets(addon, data):
             dest = assets / rel
             if dest == local_catalog:
                 continue
+            # The launcher may already have expanded defaults in the addon.
+            # Do not overwrite a newer scan with those copies on the next update.
+            if rel.parts[:2] == ('runtime', 'story_native') and dest.is_file():
+                continue
             # Imported files are initially seeded and thereafter owned by the user.
             if dest.exists() and rel.parts[0] in ('ImportedSkins', 'ImportedVoices', 'CarraBases'):
                 continue
@@ -372,6 +399,7 @@ def _prepare_assets(addon, data):
                 os.replace(temp, local_catalog)
             else:
                 _atomic_copy(addon / CATALOG, local_catalog)
+        _seed_story_timings(data, manifest)
         temp = stamp.with_suffix('.tmp')
         temp.write_text(fingerprint, encoding='ascii')
         os.replace(temp, stamp)

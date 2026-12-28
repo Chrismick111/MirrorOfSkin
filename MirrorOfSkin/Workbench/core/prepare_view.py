@@ -65,25 +65,60 @@ def summarize(log,pid,alive,catalog):
     if not lines:return {'connected':True,'loaded':[],'shown':[],'evidence_missing':True}
     by_identity={str(e.get('identity_id','')):e for e in catalog}
     by_look={str(e.get('appearance_name','')):e for e in catalog}
-    loaded={};shown={}
+    loaded={};shown={};failed={}
+    # Both readiness and missing-target receipts use %.40s in protocol 75.
+    short_looks={}
+    for row in catalog:
+        look=str(row.get('appearance_name',''))
+        if len(look)<40 or not look.isascii():
+            continue
+        prefix=look[:40]
+        prior=short_looks.setdefault(prefix, row)
+        if prior is None or prior.get('identity_id')!=row.get('identity_id') or prior.get('appearance_name')!=look:
+            short_looks[prefix]=None
     def add(dest,key,kind):
         item=(by_identity.get(key) if kind=='identity' else by_look.get(key)) or {}
+        if kind=='look' and dest is not shown and len(key)==40:
+            item=short_looks.get(key) or {}
+            if not item:
+                key=key+'…'
         label=str(item.get('name') or '未识别名称的外观')
         canonical=str(item.get('identity_id') or key)
         if key:dest.setdefault(canonical,{'name':label})
+        if dest is shown:
+            failed.pop(canonical, None)
+            if kind == 'identity' and key.startswith('story_'):
+                failed.pop(key[6:], None)
+        elif dest is failed and not item:
+            dest[canonical]['name']=key
     for line in lines:
-        m=re.search(r'skin ready .*?look=(\S+)',line)
-        if m:add(loaded,m.group(1),'look')
-        m=re.search(r'battle start appearance .*?identity=(\S+)',line)
-        if m:add(shown,m.group(1),'identity')
-        m=re.search(r'visual event .*?selected=(\S+) shown=1',line)
-        if m:add(shown,m.group(1),'identity')
-        m=re.search(r'apply look=(\S+)',line)
-        if m:add(shown,m.group(1),'look')
-    return {'connected':True,'ready':any('hooks installed' in line for line in lines),'loaded':list(loaded.values()),'shown':list(shown.values()),'evidence_missing':False}
+        mark = _MARKERS.search(line)
+        if not mark:
+            continue
+        event = mark.group(1)
+        match = _appearance(event, line)
+        if match:
+            target = failed if event == '元数据：目标缺失 外观=' else loaded if event == 'skin ready ' else shown
+            add(target, match[1], match[0])
+    return {'connected':True,'ready':any('hooks installed' in line for line in lines),'loaded':list(loaded.values()),'shown':list(shown.values()),'missingMotion':list(failed.values()),'evidence_missing':False}
 
-_MARKERS = re.compile(r'\] (hooks installed|pool rows=|workbench draw rules applied revision=|workbench forms loaded revision=|skin ready |battle start appearance |visual event |apply look=)')
-_APPEARANCE = re.compile(r'\b(?:look|identity|selected)=(\S+)')
+_MARKERS = re.compile(r'\] (hooks installed|pool rows=|workbench draw rules applied revision=|workbench forms loaded revision=|skin ready |battle start appearance |visual event |apply look=|元数据：目标缺失 外观=)')
+# SessionEvidence and the display must agree about which field identifies an appearance.
+_APPEARANCE = {
+    '元数据：目标缺失 外观=': ('look', re.compile(r'元数据：目标缺失 外观=([A-Za-z0-9_]{1,64})$')),
+    'skin ready ': ('look', re.compile(r'\blook=(\S+)')),
+    'battle start appearance ': ('identity', re.compile(r'\bidentity=(\S+)')),
+    'visual event ': ('identity', re.compile(r'\bselected=(\S+)[ \t]+shown=1(?=[ \t]|$)')),
+    'apply look=': ('look', re.compile(r'apply look=[ \t]*(?:应用外观=)?([^\s=]+)(?=[ \t]|$)')),
+}
+_POOL_ROWS = re.compile(r'\] pool rows=[ \t]*(?:池行数=)?([0-9]{1,4})[ \t]*\r?$', re.MULTILINE)
+
+def _appearance(event, line):
+    if event not in _APPEARANCE:
+        return None
+    kind, pattern = _APPEARANCE[event]
+    match = pattern.search(line)
+    return (kind, match[1]) if match else None
 
 class SessionEvidence:
     """Keep only the most recent session's preparation events, across log polls."""
@@ -125,11 +160,13 @@ class SessionEvidence:
                         if not mark:
                             continue
                         event = mark.group(1)
-                        if event in ('skin ready ', 'battle start appearance ', 'visual event ', 'apply look='):
-                            match = _APPEARANCE.search(line)
-                            if not match or (event=='visual event ' and ' shown=1' not in line):
+                        if event in _APPEARANCE:
+                            match = _appearance(event, line)
+                            if not match:
                                 continue
-                            event = (event, match.group(1))
+                            event = (event, match[1])
+                        # Preserve the order of the latest failure and the latest positive receipt.
+                        self.events.pop(event, None)
                         self.events[event] = line
             except OSError:
                 self.key = None
@@ -141,7 +178,11 @@ def pool_status(pool, evidence, root):
     if not evidence or pool.get('config_revision') != config_digest(root):
         return '等待运行中的插件读取'
     published, applied = pool.get('published'), pool.get('applied')
-    if (isinstance(published,int) and applied == published and
-            (published > 0 or published == 0 and re.search(r'\] pool rows=\d+', evidence))):
-        return '核心已读取成员与权重'
+    if type(published) is int and type(applied) is int and applied == published:
+        if published > 0:
+            return '核心已读取成员与权重'
+        # Revision zero is the startup snapshot, before the first hot update.
+        receipt = _POOL_ROWS.search(evidence) if published == 0 else None
+        if receipt and int(receipt[1]) <= 4096:
+            return '核心已读取成员与权重'
     return '已发布，等待核心读取'

@@ -185,6 +185,8 @@ def _timeline(tree, read, kind):
         pending.append((marker_track, True))
     seen = set()
     active_hits, end_points, end_markers = [], [], []
+    # Keep the existing SST end field untouched. Include alternative spellings in copy checks.
+    copy_ends = []
     damage_count = 0
     visual = False
     while pending:
@@ -207,6 +209,9 @@ def _timeline(tree, read, kind):
                 end_points.append(time)
                 if re.search(r'(?:^|_)End (?:Cheaker|Checker)(?:\(Clone\))*$', marker.get('m_Name', ''), re.I):
                     end_markers.append(time)
+                    copy_ends.append(time)
+                elif re.search(r'(?:^|[ _])End[ _]+(?:Cheaker|Checker)(?:\((?:Clone|\d+)\))*$', marker.get('m_Name', ''), re.I):
+                    copy_ends.append(time)
             if 'ratios' in marker and 'sturnInfo' in marker:
                 damage_count += 1
                 if enabled:
@@ -229,7 +234,7 @@ def _timeline(tree, read, kind):
         return None
     active_hits.sort(key=lambda item: item[0])
     return dict(name=tree.get('m_Name', ''), duration=duration, hits=active_hits,
-                end=min(end_markers, default=-1), damage_count=damage_count, visual=visual)
+                end=min(end_markers, default=-1), ends=tuple(sorted(copy_ends)), damage_count=damage_count, visual=visual)
 
 
 def _animator_states(app, read, kind):
@@ -293,7 +298,13 @@ def stock_voice_events(root):
     return frozenset(events)
 
 
-def analyze_motion(env, root, look, asset_key, name, *, declared_roles=False, stock_voice=None, stock_only=False):
+def motion_timing(part):
+    """Immutable temporary readback evidence. Not part of the catalog or native format."""
+    return (part['name'], tuple(part['hits']), part['ends'], part['duration'])
+
+
+def analyze_motion(env, root, look, asset_key, name, *, declared_roles=False, stock_voice=None,
+                   stock_only=False, timing_evidence=None):
     """Return (pool entry, SST1 bytes, classified actions) for one root ObjectReader/PPtr."""
     app, read, kind = _appearance_reader(root)
     animator, spine = _animator_states(app, read, kind), _spine_states(app, read)
@@ -320,6 +331,8 @@ def analyze_motion(env, root, look, asset_key, name, *, declared_roles=False, st
         refs = motion.get('timelineAssets') or []
         parts = [inspect(_object_id(ref)) for ref in refs]
         if parts and all(parts):
+            if timing_evidence is not None:
+                timing_evidence[detail] = tuple(motion_timing(part) for part in parts)
             names = [p['name'] for p in parts]
             attack_slot = 7 <= detail <= 16 or 24 <= detail <= 34
             if attack_slot and all(p['hits'] and p['visual'] and

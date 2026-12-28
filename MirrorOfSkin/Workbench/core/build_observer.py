@@ -202,3 +202,52 @@ def _inspect(addon,data,game,pids,manual,now,catalogs,folder,path):
         return out
     except (OSError,ValueError,TypeError,KeyError) as exc:
         return waiting(str(exc))
+
+
+def disk_summary(addon, game):
+    """Check a complete disk build without updating launcher evidence or granting runtime access."""
+    import re
+    result = dict(state='unavailable', checked_at=time.time(), disk_only=True, matched=None, files=[])
+    def finish(state, message):
+        return dict(result, state=state, message=message)
+    if not game:
+        return finish('missing', '未找到游戏目录，请检查安装位置')
+    try:
+        root = Path(game).resolve(strict=True)
+        build, ready = steam_progress(root)
+        if not build or not ready:
+            return finish('waiting', '等待 Steam 确认游戏版本和更新状态')
+        result['build'] = build
+        source = Path(addon) / 'compatibility.json'
+        raw = source.read_bytes()
+        manifest = json.loads(raw.decode('utf-8-sig'))
+        extra = manifest.get('additional_game_builds', {})
+        if not isinstance(extra, dict):
+            raise ValueError
+        profiles = []
+        for record in (manifest['game_files'], *extra.values()):
+            if (not isinstance(record, dict) or set(record) != set(GAME) or
+                any(not isinstance(h, str) or not re.fullmatch('[0-9a-fA-F]{64}', h) for h in record.values())):
+                raise ValueError
+            profiles.append(tuple(record[k].lower() for k in GAME))
+        paths = [root / k for k in GAME]
+        before = [stamp(p) for p in paths]
+        missing = [p.name for p, s in zip(paths, before) if not s or p.resolve() != p]
+        if missing:
+            return finish('incomplete', '无法核对 ' + '、'.join(missing))
+        hashes = tuple(sha(p) for p in paths)
+        if (before != [stamp(p) for p in paths] or any(p.resolve() != p for p in paths)
+                or steam_progress(root) != (build, True) or source.read_bytes() != raw):
+            return finish('changed', '核对期间文件已变化，请重新检查')
+        flags = [any(h == row[n] for row in profiles) for n,h in enumerate(hashes)]
+        result['files'] = [dict(name=p.name, recorded=ok) for p,ok in zip(paths, flags)]
+        result['matched'] = hashes in profiles
+        if result['matched']:
+            return finish('matched', '三项文件匹配同一收录版本')
+        if all(flags):
+            return finish('mixed', '文件来自不同版本，请核对游戏更新')
+        return finish('unknown', '兼容清单未收录其中 ' + str(flags.count(False)) + ' 项文件指纹，重复核对不会更新清单')
+    except (ValueError, AttributeError, TypeError, KeyError):
+        return finish('invalid', '版本资料无效，请核对安装清单')
+    except (OSError, RuntimeError):
+        return finish('unavailable', '无法读取游戏或插件文件，请稍后重试')

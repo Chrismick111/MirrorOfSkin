@@ -127,6 +127,7 @@ def validate(root, game_dir, modules, dll_name, pointer_size=None, allow_existin
         json.loads((root / 'addon_info.json').read_text(encoding='utf-8-sig'))
         stable_files = {name: digest for name, digest in manifest['package_files'].items() if name not in ('addon_info.json','Workbench/editor_integration.py') and not name.startswith('技能演示/')}
         verify_files(root, stable_files, '插件')
+        select_game_files(game_dir, manifest)
         for path in (root / dll_name, pathlib.Path(game_dir) / 'GameAssembly.dll'):
             if pe_machine(path) != 0x8664:
                 raise CompatibilityError('需要AMD64/x64程序，已停止加载')

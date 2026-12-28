@@ -80,6 +80,9 @@ def plan(root, identity, addon=None, removing=()):
                 referenced.add(match.group(1) + '.bundle')
     shared = bundle in referenced
     files = [cfg, *timings, *(assets / name for name in sorted(candidates - referenced))]
+    materials = assets / (look + '.materials')
+    if materials.is_file():
+        files.append(materials)
     for path in files:
         if path.parent.resolve() != assets.resolve() or path.is_symlink():
             raise ValueError('外观资源路径无效')

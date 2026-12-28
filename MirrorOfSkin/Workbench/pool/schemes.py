@@ -128,37 +128,37 @@ def summary(root, doc, names=None):
         pools = rulesets.pools(root)
         _, cards = rulesets.list_rulesets(root, lambda _: False, pools)
         by_id = {card['id']:card for card in cards}
-        groups = [
-            {'label': by_id[identifier]['name'], 'active': saved['enabled'],
-             'items': _items(rulesets.entries(root, by_id[identifier], pools), names)}
-            for identifier, saved in doc['ruleset_activation'].items() if identifier in by_id
-        ]
+        groups = []
+        for identifier, saved in doc['ruleset_activation'].items():
+            card = by_id.get(identifier)
+            if card is None:
+                groups.append({'label': saved.get('name') or identifier, 'active': None,
+                               'items': [], 'missing': True})
+                continue
+            groups.append({'label': saved.get('name') or card['name'], 'active': saved['enabled'],
+                           'items': _items(rulesets.entries(root, card, pools), names)})
         return {'groups': groups, 'count': sum(len(group['items']) for group in groups)}
     groups = []
     rules = doc.get('rulesets') or {}
-    state = rules.get('state') or {}
-    active = state.get('active') or {}
+    # Old documents without a saved activation snapshot do not restore rule states.
     for sinner, profile in sorted((doc['pools'].get('characters') or {}).items()):
         items = _items((profile or {}).get('entries'), names)
-        if items:
-            groups.append({'label': _who(sinner) + ' · 罪人池', 'active': active.get(str(sinner)) == 'sinner', 'items': items})
+        groups.append({'label': _who(sinner) + ' · 罪人池', 'active': None, 'items': items})
     for name, data in sorted((rules.get('files') or {}).items()):
         if name in ('global.json', '全局.json'):
-            if isinstance(data.get('entries'), list):
-                items = _items(data['entries'], names)
-                if items:
-                    groups.append({'label': '所有角色', 'active': bool(state.get('global')), 'items': items})
+            pools = data.get('pools') or {}
+            if isinstance(data.get('entries'), list) or not pools:
+                items = _items(data.get('entries'), names)
+                groups.append({'label': '所有角色', 'active': None, 'items': items})
             else:
-                for sinner, profile in sorted((data.get('pools') or {}).items()):
+                for sinner, profile in sorted(pools.items()):
                     items = _items((profile or {}).get('entries'), names)
-                    if items:
-                        groups.append({'label': '全局 · ' + _who(sinner), 'active': bool(state.get('global')), 'items': items})
+                    groups.append({'label': '全局 · ' + _who(sinner), 'active': None, 'items': items})
         else:
             identity = str(data.get('identity', ''))
             items = _items(data.get('entries'), names)
-            if items:
-                groups.append({'label': _who(data.get('sinner')) + ' · ' + names.get(identity, identity) + ' 专属',
-                               'active': active.get(str(data.get('sinner'))) == 'identity:' + identity, 'items': items})
+            groups.append({'label': _who(data.get('sinner')) + ' · ' + names.get(identity, identity) + ' 专属',
+                           'active': None, 'items': items})
     return {'groups': groups, 'count': sum(len(g['items']) for g in groups)}
 
 

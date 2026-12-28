@@ -324,7 +324,12 @@ def _resolve_rows(items, base, catalog, aliases, include_zero=False):
         kind = item.get('entry_kind', 'appearance')
         if kind != 'appearance':
             continue
-        rows.append(dict(identity_id=str(item.get('identity_id', '')), weight=weight))
+        row = dict(identity_id=str(item.get('identity_id', '')), weight=weight)
+        if item.get('attack_playback') in ('whole_skill', 'per_coin_random'):
+            row['attack_playback'] = item['attack_playback']
+        if item.get('borrow_motion') is True:
+            row['borrow_motion'] = True
+        rows.append(row)
     for item in _chapter_nine.canonical_entries(rows, aliases):
         identity, weight = item['identity_id'], item['weight']
         if weight <= 0 and not include_zero:
@@ -332,7 +337,8 @@ def _resolve_rows(items, base, catalog, aliases, include_zero=False):
         source = catalog.get(identity)
         if not source:
             continue
-        yield dict(source, weight=weight, entry_kind='appearance', group_id='', base_identity=base)
+        yield dict(source, weight=weight, entry_kind='appearance', group_id='', base_identity=base,
+                   attack_playback=item.get('attack_playback'), borrow_motion=item.get('borrow_motion') is True)
 
 
 def _pool_row_key(sinner, row):
@@ -532,7 +538,11 @@ def _prepare_native_pools_unlocked():
             if active == 'sinner':
                 source = 'sinner:' + key
                 profile = (custom.get('characters') or {}).get(key)
-                entries = profile.get('entries', []) if isinstance(profile, dict) else pools[key].get('entries', [])
+                if isinstance(profile, dict):
+                    entries = profile.get('entries', [])
+                else:
+                    # Only saved rules carry a user choice, never the asset catalog.
+                    entries = [dict(e, borrow_motion=False) for e in pools[key].get('entries', []) if isinstance(e, dict)]
             elif active.startswith('identity:'):
                 base = active.split(':', 1)[1]
                 source = active
@@ -593,6 +603,10 @@ def _prepare_native_pools_unlocked():
         raise ValueError('Too many identities')
 
     actions = {'evade': 1, 'attack': 2, 'attack-preparation': 4, 'clash': 8, 'clash-preparation': 16}
+    stock_attacks = _pool_workbench_module('stock_attack_policy')
+    trials = set()
+    keep_attack, stock_addresses = stock_attacks.snapshot_rules(
+        ROOT, catalog, DATA_ROOT, _pool_workbench_module('catalog_index'), warn, trials=trials)
     packed = []
     for row in rows:
         sinner = int(row['sinner'])
@@ -602,6 +616,7 @@ def _prepare_native_pools_unlocked():
         raw = identity.encode('ascii')
         source = catalog.get(identity)
         asset_key = source['asset_key'] if source and source.get('appearance_name') == row['appearance_name'] else row['asset_key']
+        asset_key = stock_attacks.row_address(row, asset_key, stock_addresses)
         asset = str(asset_key).encode('ascii')
         look = str(row['appearance_name']).encode('ascii')
         weight = float(row.get('weight', 0))
@@ -626,10 +641,17 @@ def _prepare_native_pools_unlocked():
             mask = int(row['_mask'])
         else:
             mask = sum(actions[x] for x in set(excluded))
+        # Reserve two high bits for a rule entry override; older rows inherit the sinner setting.
+        mask &= ~0x30000000
+        mask |= {'whole_skill': 0x20000000, 'per_coin_random': 0x10000000}.get(row.get('attack_playback'), 0)
         if row.get('auto_discovered') and not row.get('no_attack'):
             mask |= 0x80000000
         if row.get('no_attack'):
             mask |= 0x40000000
+        # Only a selected entry in this profile may request the visual-only route.
+        # Inactive and historical rows never inherit the setting from a catalog.
+        trial = row.get('borrow_motion') is True and weight > 0 and settings.get('enabled', True)
+        mask = stock_attacks.protect(mask, row, keep_attack, actions, moving_bodies=trials if trial else ())
         imported = identity.startswith('story_WBImp_') or identity == 'story_BRolandBaseAppearance'
         story = 0 if imported else (1 if row.get('_story') or row.get('story_metadata') or row.get('no_attack') else 0)
         enabled = 1 if weight > 0 and settings.get('enabled', True) else 0
@@ -1105,8 +1127,8 @@ def _venv_python():
 
 def _local_version():
     try:
-        return json.loads((ROOT / 'addon_info.json').read_text(encoding='utf-8-sig')).get('version')
-    except (OSError, ValueError):
+        return json.loads((ROOT / 'compatibility.json').read_text(encoding='utf-8-sig')).get('version')
+    except (OSError, ValueError, AttributeError):
         return None
 
 

@@ -579,6 +579,8 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
         streams=_Streams(unity)
         stock_voice = _stock_voice_lookup(unity)
         produced=set()
+        skipped=[]
+        records=[]
         private_models = {}
         loader_models, published_models = _loader_models(z, members, bindings, unity)
         if motion_only and bindings:
@@ -587,6 +589,8 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                        if path in loader_models or appearance_package_root(path) not in motion_only]
         member_start = 10
         borrowed_proofs = {}
+        spine_by_root = {}
+        preview_budget=8*1024**2
         if declarations:
             roots = {str(declaration.package_root).casefold() for declaration in declarations}
             for info, path in members:
@@ -595,6 +599,11 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                 env = unity.load(z.read(info))
                 published_models[path] = [(*prefab, env.assets[0].objects[prefab[1]].peek_name())
                                           for prefab in _roots(env)]
+                if not published_models[path]:
+                    from mod_materials import spine_summary
+                    rigs=spine_summary(env,preview_budget=preview_budget)
+                    preview_budget-=sum(len(item.get('_scene',b'')) for item in rigs)
+                    spine_by_root.setdefault(appearance_package_root(path), []).extend(rigs)
             custom = {d for d in declarations if d.appearance.casefold().startswith('!custom_')}
             coin_owners = {d for d, _ in workflow.coin_recipes}
             private_models = select_models(declarations, published_models, keys, loader_models=loader_models,
@@ -621,7 +630,7 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                     record = build_coin_record(declaration, recipe, work, unity, name, keys, archive.stem,
                                                ids[declaration], progress=phase)
                     produced.add(record['look'])
-                    yield record
+                    records.append(record)
         choices = []
         for path, selection in private_models.items():
             selected = {root[:3] for _, root in selection}
@@ -673,6 +682,12 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
             for n,(declaration, (address,pid,index)) in enumerate(chosen):
                 if n:env=unity.load(body)
                 loader_bindings = explicit.get((address, pid, index), ())
+                # A legacy cache-replacement bundle can contain several prefabs.
+                # Some are cinematic/non-combat roots (no verified attack
+                # motions) or helpers that cannot be converted standalone; skip
+                # those roots instead of failing the whole archive, while still
+                # surfacing errors for declared/manifest-driven appearances.
+                optional_root = declaration is None and not policies and not loader_bindings
                 layout=env.assets[0].objects[pid].peek_name()
                 if declaration is not None or loader_bindings:
                     layout = base_appearance(layout)
@@ -690,7 +705,13 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                     dep = _loader_dependency(loader_bindings, layout, dep_address, keys,
                                              required=declaration is None)
                 else:
-                    dep=_dependency(layout,dep_address,keys,required=declaration is None)
+                    try:
+                        dep=_dependency(layout,dep_address,keys,required=declaration is None)
+                    except ValueError as exc:
+                        if optional_root:
+                            skipped.append(f'{path} / {address}：{exc}')
+                            continue
+                        raise
                 default_label = display_name(group, archive.stem)
                 label = name or default_label
                 shared_model = declaration is not None and addresses[key] > 1
@@ -750,11 +771,17 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                     if forms:
                         presentation_notes.append('技能另引用 ' + '、'.join(forms) +
                                                   '，当前使用已识别的主体，未绑定这些独立形态')
-                encoded,_=_convert(env,model_revision,look,address,pid,index,streams,**conversion)
+                try:
+                    encoded,_=_convert(env,model_revision,look,address,pid,index,streams,**conversion)
+                except ValueError as exc:
+                    if optional_root:
+                        skipped.append(f'{path} / {address}：{exc}')
+                        produced.discard(look)
+                        continue
+                    raise
                 if policy and 'native_layout' in policy:layout=policy['native_layout']
                 work.mkdir(parents=True,exist_ok=True)
                 dest=work/(look+'.bundle')
-                dest.write_bytes(encoded)
                 parsed=unity.load(encoded)
                 root=parsed.assets[0].objects[pid]
                 assert root.peek_name()==look and _roots(parsed)==[(output_address,pid,index)]
@@ -763,9 +790,17 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                 if declaration is not None and not layout.isascii() and valid_appearance_key(layout):
                     layout = look
                 asset_key='Imported/'+look+'.prefab'
-                entry,timing,actions=analyze_motion(parsed,root,look,asset_key,label,
-                                                    declared_roles=bool(policy and ('clash' in policy or 'defense' in policy)),
-                                                    stock_voice=lambda: stock_voice(address, pid))
+                try:
+                    entry,timing,actions=analyze_motion(
+                        parsed,root,look,asset_key,label,
+                        declared_roles=bool(policy and ('clash' in policy or 'defense' in policy)),
+                        stock_voice=lambda: stock_voice(address, pid))
+                except ValueError as exc:
+                    if optional_root:
+                        skipped.append(f'{path} / {address}：{exc}')
+                        produced.discard(look)
+                        continue
+                    raise
                 if policy is not None:
                     actions = apply_action_policy(policy, actions, entry['verified_attack_details'])
                     actions.pop('declarable_timeline_roles', None)
@@ -775,7 +810,8 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                         raise ValueError('原包缺少语音轨道的技能动作无法完整验证')
                 if declaration is not None:
                     entry['private_declaration'] = identities.owner(declaration)
-                yield dict(look=look,name=label,asset=output_address,layout=layout,dependency=dep,
+                dest.write_bytes(encoded)
+                records.append(dict(look=look,name=label,asset=output_address,layout=layout,dependency=dep,
                            bundle=dest,entry=entry,timing=timing,actions=actions,policy=policy,
                            _source_member=path, _source_address=address,
                            model_voice_evidence=actions.pop('model_voice_evidence', dict(state='unknown', count=0)),
@@ -783,9 +819,15 @@ def build_assets(archive,work,unity,*,name=None,progress=None,registered=(),sour
                            presentation_warning='；'.join(presentation_notes),
                            _uses_legacy_private_id=declaration is not None and look == legacy_look,
                            _obsolete_stock_ids=obsolete_stock_ids,
-                           private_server_appearance=declaration is not None, legacy_name=legacy_name)
+                           _spine=spine_by_root.get(appearance_package_root(path), []),
+                           private_server_appearance=declaration is not None, legacy_name=legacy_name))
         if unmatched:raise ValueError('外观配置指向包中不存在的预制体：'+min(unmatched))
-        if not produced:raise ValueError('未找到可独立克隆的已发布战斗角色')
+        warning='已跳过：'+'；'.join(skipped) if skipped else ''
+        if not produced:raise ValueError('未找到可独立克隆的已发布战斗角色。'+warning)
+        if skipped:
+            row=records[0]
+            row['presentation_warning']='；'.join(filter(None,[row.get('presentation_warning'),warning]))
+        yield from records
 
 
 def _migrated_record(archive, recipe, policies, work, unity, label):

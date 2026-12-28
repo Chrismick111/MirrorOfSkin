@@ -9,12 +9,13 @@ import tarfile
 from model_workspace import model_tempdir
 from zipfile import ZipFile, is_zipfile, ZIP_STORED
 from bundle_migration import assets, builtin_recipe
-from custom_asset_manifest import (MAX_BUNDLE, MAX_MANIFEST, UNITY_BUNDLE_MAGIC,
-                                   bundle_directory, is_manifest, read_manifest, relative_path)
+from custom_asset_manifest import (MAX_MANIFEST,
+                                   bundle_directory, is_manifest, relative_path)
 from appearance_dialogue import AUDIO_EXTENSIONS, subtitle_file
 from appearance_authors import MAX_METADATA as AUTHOR_METADATA_LIMIT, metadata_member
 from imported_portraits import member_limit as portrait_member_limit
 from framepack_manifest import skin_member_roots
+from content_discovery import can_probe, extra_resource, discovered
 
 
 def _supported_member(path, size=1):
@@ -81,7 +82,11 @@ def _directory_zip(folder, dest):
                     raise ValueError('目录中包含重复文件名：' + str(member))
                 files[key] = (path, member)
                 entry_size = path.stat().st_size
-                if _supported_member(member, entry_size):
+                keep = _supported_member(member, entry_size)
+                if not keep and can_probe(member, entry_size):
+                    with path.open('rb') as stream:
+                        keep = extra_resource(member, entry_size, stream.read(32))
+                if keep:
                     size += entry_size
                     portrait_limit = portrait_member_limit(str(member))
                     if (len(selected) >= 8192 or size > 4 * 1024**3
@@ -90,22 +95,6 @@ def _directory_zip(folder, dest):
                         raise ValueError('目录超出读取上限')
                     out.write(path, str(member))
                     selected.add(key)
-    with ZipFile(dest) as out:
-        wanted = read_manifest(out)
-    with ZipFile(dest, 'a') as out:
-        for key in wanted.keys() - selected:
-            if key not in files:
-                raise ValueError('CustomAssetLoader 清单指定的模型包不存在：' + key)
-            path, member = files[key]
-            entry_size = path.stat().st_size
-            size += entry_size
-            with path.open('rb') as stream:
-                if not 8 <= entry_size <= MAX_BUNDLE or stream.read(8) != UNITY_BUNDLE_MAGIC:
-                    raise ValueError('CustomAssetLoader 清单指定的文件不是 UnityFS 模型包：' + str(member))
-            if len(selected) >= 8192 or size > 4 * 1024**3:
-                raise ValueError('目录超出读取上限')
-            out.write(path, str(member))
-            selected.add(key)
     if not selected:
         raise ValueError('文件夹内未找到可读取的模组文件。')
 
@@ -151,6 +140,12 @@ def zip_members(archive):
 
 @contextmanager
 def normalized(archive):
+    with _container(archive) as source, discovered(source) as result:
+        yield result
+
+
+@contextmanager
+def _container(archive):
     archive = Path(archive).resolve()
     if archive.is_dir():
         candidate = archive / builtin_recipe()['source_archive']
@@ -206,44 +201,34 @@ def normalized(archive):
         seen = set()
         size = 0
 
-        def copy_members(mode, wanted=None):
-            nonlocal size
-            with _archive_stream(archive, tmp) as members, ZipFile(dest, mode) as out:
-                for entry in members:
-                    p = PurePosixPath(entry.name.replace('\\','/'))
-                    if not entry.isfile():
-                        continue
-                    if p.is_absolute() or '..' in p.parts or ':' in str(p):
-                        raise ValueError('压缩包包含无效路径')
-                    key = str(p).casefold()
-                    if not (_supported_member(p, entry.size) if wanted is None else key in wanted):
-                        continue
-                    if is_manifest(p) or wanted is not None:
-                        relative_path(entry.name, 2048)
-                    size += entry.size
-                    portrait_limit = portrait_member_limit(str(p))
-                    if (key in seen or len(seen)>=8192 or size>4*1024**3
-                            or is_manifest(p) and entry.size > MAX_MANIFEST
-                            or portrait_limit and entry.size > portrait_limit
-                            or wanted is not None and not 8 <= entry.size <= MAX_BUNDLE):
-                        raise ValueError('压缩包包含重复文件或超出读取上限')
-                    seen.add(key)
-                    with members.extractfile(entry) as src:
-                        signature = src.read(8) if wanted is not None else b''
-                        if wanted is not None and signature != UNITY_BUNDLE_MAGIC:
-                            raise ValueError('CustomAssetLoader 清单指定的文件不是 UnityFS 模型包：' + str(p))
-                        with out.open(str(p),'w',force_zip64=True) as target:
-                            target.write(signature)
-                            shutil.copyfileobj(src,target,1024*1024)
+        with _archive_stream(archive, tmp) as members, ZipFile(dest, 'w') as out:
+            for entry in members:
+                p = PurePosixPath(entry.name.replace('\\','/'))
+                if not entry.isfile():
+                    continue
+                if p.is_absolute() or '..' in p.parts or ':' in str(p):
+                    raise ValueError('压缩包包含无效路径')
+                key = str(p).casefold()
+                keep = _supported_member(p, entry.size)
+                if not keep and not can_probe(p, entry.size):
+                    continue
+                src = members.extractfile(entry)
+                signature = src.read(32)
+                if not keep and not extra_resource(p, entry.size, signature):
+                    src.close()
+                    continue
+                if is_manifest(p):
+                    relative_path(entry.name, 2048)
+                size += entry.size
+                portrait_limit = portrait_member_limit(str(p))
+                if (key in seen or len(seen)>=8192 or size>4*1024**3
+                        or is_manifest(p) and entry.size > MAX_MANIFEST
+                        or portrait_limit and entry.size > portrait_limit):
+                    raise ValueError('压缩包包含重复文件或超出读取上限')
+                seen.add(key)
+                with src:
+                    with out.open(str(p),'w',force_zip64=True) as target:
+                        target.write(signature)
+                        shutil.copyfileobj(src,target,1024*1024)
 
-        copy_members('w')
-        with ZipFile(dest) as out:
-            wanted = read_manifest(out)
-        if wanted:
-            remaining = wanted.keys() - seen
-            if remaining:
-                copy_members('a', remaining)
-            missing = wanted.keys() - seen
-            if missing:
-                raise ValueError('CustomAssetLoader 清单指定的模型包不存在：' + min(missing))
         yield dest

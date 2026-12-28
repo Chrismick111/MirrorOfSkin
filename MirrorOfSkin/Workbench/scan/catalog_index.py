@@ -274,13 +274,13 @@ def signature(paths):
     return hashlib.sha256('\n'.join(parts).encode('utf-8')).hexdigest()
 
 
-def internal_map(game_dir, cache_dir, patterns):
+def internal_map(game_dir, cache_dir, patterns, *, _paths=None):
     """{internal_id: (outer, inner)} for internal ids matching any pattern.
 
     Cached per catalog signature and pattern set, so only the first run pays for
     parsing; afterwards this is one small JSON read.
     """
-    paths = catalog_paths(game_dir)
+    paths = catalog_paths(game_dir) if _paths is None else _paths
     if not paths:
         return None
     tag = hashlib.sha256('\n'.join(patterns).encode('utf-8')).hexdigest()[:12]
@@ -350,4 +350,18 @@ def bundle_paths_for(game_dir, roots, cache_dir, patterns, prefix=None):
     pairs = {pair for internal, pair in mapping.items()
              if prefix is None or internal.startswith(prefix)}
     paths = cache_paths(roots, pairs)
+    # A stale installed catalog may shadow an exact downloaded prefab.
+    # Only unambiguous, existing replacements qualify; never guess by basename.
+    if prefix == PREFAB_PREFIX and len(paths) < len(pairs):
+        missing = {name for name,pair in mapping.items() if name.startswith(prefix)
+                   and not cache_paths(roots,[pair])}
+        alternatives = {}
+        for downloaded in catalog_paths(game_dir)[1:]:
+            try:
+                newer = internal_map(game_dir,cache_dir,patterns,_paths=(downloaded,)) or {}
+            except (OSError,ValueError):
+                continue
+            for name in missing.intersection(newer):
+                alternatives.setdefault(name,set()).update(cache_paths(roots,[newer[name]]))
+        paths = sorted(set(paths).union(*(values for values in alternatives.values() if len(values)==1)))
     return paths or None

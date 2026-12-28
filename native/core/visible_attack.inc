@@ -15,12 +15,25 @@ static int visible_position(VisibleAttack *attack,VisiblePosition *value){
  if(!position||!isfinite(position->x)||!isfinite(position->y)||!isfinite(position->z))return 0;
  *value=*position;return 1;
 }
+/* The overlay writes X and Y only. Preserve the current depth and every
+   axis changed by another animation, even on the final frame. Never feed
+   the previous frame's displacement back into an untouched coordinate. */
+static VisiblePosition visible_attack_rest(const VisibleAttack *attack,VisiblePosition now){
+ if(attack->wrote){
+  if(now.x==attack->applied.x)now.x=attack->rest.x;
+  if(now.y==attack->applied.y)now.y=attack->rest.y;
+ }
+ return now;
+}
 static void visible_attack_end(Unit *u){
  VisibleAttack *attack=&visibleAttacks[u-g_units];
  if(!attack->root)return;
  VisiblePosition now;
- if(attack->wrote&&visible_position(attack,&now)&&!memcmp(&now,&attack->applied,sizeof now)){
-  void *args[]={&attack->rest};call_exc(attack->write,attack->transform,args);
+ if(attack->wrote&&visible_position(attack,&now)){
+  VisiblePosition rest=visible_attack_rest(attack,now);
+  if(now.x!=rest.x||now.y!=rest.y){
+   void *args[]={&rest};call_exc(attack->write,attack->transform,args);
+  }
  }
  ui_unroot(attack->root);memset(attack,0,sizeof(*attack));
 }
@@ -31,21 +44,32 @@ static VisiblePosition visible_attack_pose(VisiblePosition rest,DWORD elapsed){
  float strike=phase<0.28f?0:phase<0.55f?(phase-0.28f)/0.27f:phase<1?(1-phase)/0.45f:0;
  rest.y+=lift*.19f;rest.x+=strike*.46f-lift*.12f;return rest;
 }
+/* This also runs when a watch expires after a pool change or a
+   game-owned hide. A cached application pointer alone cannot opt in. */
+static int visible_motion_allowed(Unit *u,Skin *skin){
+ if(!skin||!skin->app||skin->row<0||(uint32_t)skin->row>=g_rowCount||
+    (g_rows[skin->row].excluded&2u))return 0;
+ return !u->hiddenAppearance||(u->hiddenAppearance!=skin->app&&
+                              (!u->staticHidden||u->hiddenAppearance!=u->baseApp));
+}
 static void visible_attack_tick(Unit *u,DWORD now){
  VisibleAttack *attack=&visibleAttacks[u-g_units];
  if(!attack->root)return;
  DWORD elapsed=now-attack->start;
- if(!enabled_now()||cleanup_pending||u->dead||elapsed>=420||!held_appearance(u)||held_appearance(u)->app!=attack->app){
+ Skin *held=held_appearance(u);
+ if(!enabled_now()||cleanup_pending||u->dead||elapsed>=420||!visible_motion_allowed(u,held)||held->app!=attack->app){
   visible_attack_end(u);return;
  }
  VisiblePosition current;
  if(!visible_position(attack,&current)){visible_attack_end(u);return;}
- /* If an authored control changed the transform, preserve its new position. */
- if(attack->wrote&&memcmp(&current,&attack->applied,sizeof current))attack->rest=current;
+ attack->rest=visible_attack_rest(attack,current);
  VisiblePosition pose=visible_attack_pose(attack->rest,elapsed);
  void *args[]={&pose};if(call_exc(attack->write,attack->transform,args)){attack->applied=pose;attack->wrote=1;}
 }
+static void visible_watch_clear(Unit *u);
 static void visible_attack_begin(Unit *u,Skin *skin,int detail,int coin){
+ /* A direct strike supersedes an older delayed idle check. */
+ visible_watch_clear(u);
  visible_attack_end(u);
  VisibleAttack *attack=&visibleAttacks[u-g_units];
  void *transform=call_obj(m_getTransform,skin->go,NULL,NULL);
@@ -85,7 +109,7 @@ static void visible_watch_begin(Unit *u,Skin *skin,int detail,int coin){
 }
 static void visible_watch_tick(Unit *u,DWORD now){
  VisibleWatch *watch=&visibleWatches[u-g_units];Skin *skin=held_appearance(u);
- if(!enabled_now()||cleanup_pending||u->dead||!skin||skin->app!=watch->app){
+ if(!enabled_now()||cleanup_pending||u->dead||!visible_motion_allowed(u,skin)||skin->app!=watch->app){
   visible_watch_clear(u);return;
  }
  if(watch->getSprite&&call_obj(watch->getSprite,watch->renderer,NULL,NULL)!=watch->firstSprite){
@@ -99,5 +123,4 @@ static void visible_watch_tick(Unit *u,DWORD now){
  }
  if(now-watch->start<180)return;
  visible_attack_begin(u,skin,watch->detail,watch->coin);
- visible_watch_clear(u);
 }

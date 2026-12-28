@@ -1,0 +1,48 @@
+{
+ "90001_GCorp_Enhanced_BaldAppearance": {
+  "identity": "story_90001_GCorp_Enhanced_BaldAppearance",
+  "asset": "SD_Enemy/90001_GCorp_Enhanced_BaldAppearance.prefab",
+  "slots": {
+   "7": [
+    "S1_Timeline 1",
+    "S1_Timeline 2"
+   ],
+   "8": [
+    "S2_Timeline"
+   ],
+   "9": [
+    "S3_Timeline",
+    "S3_Timeline"
+   ]
+  },
+  "binary": "f7d9a572ab0fc2cbc6370b56cd4b991c95dae5ec8e0a059624909b31a54accb7",
+  "model_revision": "b5320368d516a0d0aa00a5e2629e1fd4",
+  "bundle": "4987d04ca95350e50c4ae7b978917ac7cf52d6d99ce15aced9a7f8686345a1a9"
+ },
+ "8001_SnowWhite_Subspecies_Appearance": {
+  "identity": "story_8001_SnowWhite_Subspecies_Appearance",
+  "asset": "SD_Abnormality/8001_SnowWhite_Subspecies_Appearance.prefab",
+  "binary": "e511747257f0d38ecd2beb572e1b3c1c2aecfed5a07efad65c4384dd64022c2c",
+  "slots": {
+   "7": [
+    "SnowWhite_Subspecies_S1_S2_TimeLine",
+    "SnowWhite_Subspecies_S1_TimeLine 2"
+   ],
+   "8": [
+    "SnowWhite_Subspecies_S1_S2_TimeLine"
+   ],
+   "9": [
+    "SnowWhite_Subspecies_S3_TimeLine"
+   ],
+   "10": [
+    "SnowWhite_Subspecies_S4_TimeLine"
+   ],
+   "11": [
+    "SnowWhite_Subspecies_S5_1"
+   ]
+  },
+  "metadata_sha256": "63d1c86918f9dd84bc7d0615ee3e5eedfebb569543cd3ff27efb3dbf3c83b3be",
+  "model_revision": "371af224f2b845a3b03abd9bb99e2f2c",
+  "bundle": "527e3133f374888e90cffabef6cbcc68fd1e84a4a47e63eb766e46c5eb667b78"
+ }
+}

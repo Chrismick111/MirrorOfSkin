@@ -1,0 +1,11 @@
+/* Whole group exclusion, never renumber sparse parts. */
+ {"8001_SnowWhite_Subspecies_Appearance","story_8001_SnowWhite_Subspecies_Appearance",7,2,UINT32_C(0)},
+ {"8001_SnowWhite_Subspecies_Appearance","story_8001_SnowWhite_Subspecies_Appearance",8,1,UINT32_C(0)},
+ {"8001_SnowWhite_Subspecies_Appearance","story_8001_SnowWhite_Subspecies_Appearance",9,1,UINT32_C(0)},
+ {"8001_SnowWhite_Subspecies_Appearance","story_8001_SnowWhite_Subspecies_Appearance",10,1,UINT32_C(0)},
+ {"8001_SnowWhite_Subspecies_Appearance","story_8001_SnowWhite_Subspecies_Appearance",11,1,UINT32_C(0)},
+ {"400003_QueenOfHatred","story_400003_QueenOfHatred",10,1,UINT32_C(0)},
+ {"400003_QueenOfHatred","story_400003_QueenOfHatred",11,1,UINT32_C(0)},
+ {"400003_QueenOfHatred","story_400003_QueenOfHatred",12,1,UINT32_C(0)},
+ {"8633_FourHundredRosesAppearance","story_8633_FourHundredRosesAppearance",7,2,UINT32_C(0)},
+ {"8633_FourHundredRosesAppearance","story_8633_FourHundredRosesAppearance",12,3,UINT32_C(0)},

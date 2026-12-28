@@ -1,6 +1,6 @@
 import hashlib, json, pathlib
 from file_lock import FileLock
-from chapter_nine import families, phase_aliases
+from chapter_nine import canonical_entries, families, phase_aliases
 import group_entries
 
 SINNER_NAMES = ['李箱', '浮士德', '堂吉诃德', '良秀', '默尔索', '鸿璐', '希斯克利夫', '以实玛利', '罗佳', '辛克莱', '奥提斯', '格里高尔']
@@ -197,6 +197,11 @@ def selected_rule(root):
 
 
 def entries(root, rule, pool_data=None):
+    rows = _stored_entries(root, rule)
+    return canonical_entries(rows, phase_aliases(families(root))) if rows else rows
+
+
+def _stored_entries(root, rule):
     root = pathlib.Path(root)
     if not rule:
         return []
@@ -284,7 +289,11 @@ def save_entries(root, rule, entries, expected_revision, known, validate, lock=N
     if not isinstance(entries,list) or len(entries)>MAX_ENTRIES: raise ValueError('规则池格式无效')
     with (lock or FileLock(root / 'workbench-save.lock')):
         catalog_map = {str(key): {} for key in known}
-        entries = group_entries.validate_entries(entries, catalog_map, {})
+        aliases = {alias:target for alias,target in phase_aliases(families(root)).items() if target in catalog_map}
+        # Older windows can still submit a phase resource. Validate original
+        # IDs and duplicate rows before merging a legacy alias with its parent.
+        entries = group_entries.validate_entries(entries, {**catalog_map, **aliases}, {})
+        entries = canonical_entries(entries, aliases)
         validate(str(rule.get('sinner') or '101'), {'enabled': True, 'entries': entries}, known)
         if revision(root, rule) != expected_revision:
             raise ValueError('规则集已在其他窗口更改，请重新载入')

@@ -1,0 +1,2252 @@
+{
+ "bundles": {
+  "10316_Donquixote_WedgeAppearance": "2a515efdfc17644700f96a09bae1f805b76dd842b71aec850bf39734fa5c06cf",
+  "11017_Sinclair_WedgeAppearance": "3eb3880b9e0f8eac0b7147e7988c7dd8053b553f383c324242d4cc5adab5caf1",
+  "11116_Outis_Wedge_OscarAppearance": "aa1dc2138ddac52a00f1772adc683f7abd12a602e722209ddd5fcb5da7d13638",
+  "1583_OscarAppearance": "a96ceb0cc2b4cdaa8c1915896cf6e5bba4efc31157341370e834c87fb0558de6",
+  "1584_PamelyAppearance": "a96ceb0cc2b4cdaa8c1915896cf6e5bba4efc31157341370e834c87fb0558de6",
+  "1585_PamelaAppearance": "a96ceb0cc2b4cdaa8c1915896cf6e5bba4efc31157341370e834c87fb0558de6"
+ },
+ "pins": {
+  "Master.assets.bank": "51c3b9c3ec3295f302379bec5e2df927dbd9dfed71767ef12ef86df9ce8f3c2b",
+  "Master.bank": "af5536244c83759f6d5d5f58b6508b062879197069b9bd9329a3a681e96c1d97",
+  "Master.strings.bank": "8c85a70719c13d765ecdf6b960cd3b6bbed2a9a3bf7d8012762a415c934fed06",
+  "Voice_Default_S7_4.assets.bank": "b9e91a52deb812e6f0a226584585eb4b936e9e2ed192072de8c97c0beaa83bc4",
+  "Voice_Default_S7_4.bank": "23a6f6fa74efe15c41ef9a5d8c1ad1c5e99b4ec448f3064b5f0c04753c92938c",
+  "Voice_Default_S8_3.assets.bank": "8d3bd7699977865e3b3aa4720192ee4a312307097ce1cb5c8afcc09f2b867c10",
+  "Voice_Default_S8_3.bank": "92233e73d0d0306c8655479f2b9b551585117bfa12b99e5e4fc9caaff854f960"
+ },
+ "unit_tracks": {
+  "10316_Donquixote_WedgeAppearance": {
+   "digest": "2a515efdfc17644700f96a09bae1f805b76dd842b71aec850bf39734fa5c06cf",
+   "rows": [
+    {
+     "asset": 5444432100899522408,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": 4317546458307463016,
+     "guid": [
+      3206894257,
+      1127386729,
+      56070582,
+      383393252
+     ],
+     "key": "battle_special_10316_2_3",
+     "part": 0,
+     "playable": -5749339373217413272,
+     "start": 33333,
+     "timeline": "10316_S1_Link_01 1",
+     "track": 6286252708923082600,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 4846060307872280967,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": 8089500497371853191,
+     "guid": [
+      2473378687,
+      1336001021,
+      366938026,
+      1855590162
+     ],
+     "key": "battle_special_11017_2",
+     "part": 1,
+     "playable": 2583560616931881351,
+     "start": 200000,
+     "timeline": "10316_S1_Link_02 1",
+     "track": -1603427746996293241,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 2392937149183104609,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -4726425326995958175,
+     "guid": [
+      1257150103,
+      1215957451,
+      2397362060,
+      3204629483
+     ],
+     "key": "battle_special_11017_3_1",
+     "part": 0,
+     "playable": 5291040583132714593,
+     "start": 1783333,
+     "timeline": "10316_S3_Link_01 1",
+     "track": 4081077885929002593,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 2392937149183104609,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -4726425326995958175,
+     "guid": [
+      1846656916,
+      1247992694,
+      3494249652,
+      523006461
+     ],
+     "key": "battle_s2_11017_1_1-01",
+     "part": 0,
+     "playable": 7292737877419562593,
+     "start": 850000,
+     "timeline": "10316_S3_Link_01 1",
+     "track": 4081077885929002593,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 2392937149183104609,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5392358027544958561,
+     "guid": [
+      166645499,
+      1339223249,
+      1458315952,
+      3015242861
+     ],
+     "key": "battle_special_10316_4_1",
+     "part": 0,
+     "playable": -1521866311282387359,
+     "start": 1783333,
+     "timeline": "10316_S3_Link_01 1",
+     "track": 3924930368665491041,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 2392937149183104609,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5392358027544958561,
+     "guid": [
+      1202428999,
+      1312323814,
+      4276701837,
+      2989827101
+     ],
+     "key": "battle_s2_10316_1_1-01",
+     "part": 0,
+     "playable": 2828788561636038241,
+     "start": 850000,
+     "timeline": "10316_S3_Link_01 1",
+     "track": 3924930368665491041,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -2606755504078283282,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -4938450220516991506,
+     "guid": [
+      383491597,
+      1278672069,
+      2650449084,
+      2604305386
+     ],
+     "key": "battle_special_11017_3_2-01",
+     "part": 1,
+     "playable": -4695156618751468050,
+     "start": 633333,
+     "timeline": "10316_S3_Link_02 1",
+     "track": 4558757278531362286,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -2606755504078283282,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -4938450220516991506,
+     "guid": [
+      3018517734,
+      1283728113,
+      2980377272,
+      857095857
+     ],
+     "key": "battle_special_11017_3_1-01",
+     "part": 1,
+     "playable": 1186299742790852078,
+     "start": 283333,
+     "timeline": "10316_S3_Link_02 1",
+     "track": 4558757278531362286,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -2606755504078283282,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5372476587671330286,
+     "guid": [
+      3538611756,
+      1286985638,
+      1776465053,
+      2315150454
+     ],
+     "key": "battle_special_10316_4_1-01",
+     "part": 1,
+     "playable": 5838622501927099886,
+     "start": 83333,
+     "timeline": "10316_S3_Link_02 1",
+     "track": -5042402195682648594,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -2606755504078283282,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5372476587671330286,
+     "guid": [
+      1038641751,
+      1103673585,
+      3395389113,
+      3028678124
+     ],
+     "key": "battle_special_10316_4_2-01",
+     "part": 1,
+     "playable": 5842917587402268142,
+     "start": 450000,
+     "timeline": "10316_S3_Link_02 1",
+     "track": -5042402195682648594,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -7764367440870648432,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -6119369568160787056,
+     "guid": [
+      3477893640,
+      1233496585,
+      4191904436,
+      3118634289
+     ],
+     "key": "battle_special_11017_4",
+     "part": 2,
+     "playable": -5367997813866703472,
+     "start": 1500000,
+     "timeline": "10316_S3_Link_03 1",
+     "track": 7070892854905460112,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -7764367440870648432,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -6119369568160787056,
+     "guid": [
+      2364618857,
+      1105223825,
+      1948243843,
+      2038083418
+     ],
+     "key": "battle_special_11017_3_4",
+     "part": 2,
+     "playable": -2786639664715016816,
+     "start": 2766667,
+     "timeline": "10316_S3_Link_03 1",
+     "track": 7070892854905460112,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -7764367440870648432,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -77689495120194160,
+     "guid": [
+      3693665013,
+      1187741674,
+      2476122264,
+      150193376
+     ],
+     "key": "battle_special_10316_4_5",
+     "part": 2,
+     "playable": -8676907094539184752,
+     "start": 2766667,
+     "timeline": "10316_S3_Link_03 1",
+     "track": -8235403018748504688,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -7764367440870648432,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -77689495120194160,
+     "guid": [
+      3276729401,
+      1316588666,
+      778536639,
+      2295334356
+     ],
+     "key": "battle_special_10316_4_6",
+     "part": 2,
+     "playable": 5372567827619566992,
+     "start": 0,
+     "timeline": "10316_S3_Link_03 1",
+     "track": -8235403018748504688,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 8363513796371017479,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -5540373002601369849,
+     "guid": [
+      747801051,
+      1276175155,
+      110147742,
+      297453722
+     ],
+     "key": "battle_special_10316_6_4",
+     "part": 0,
+     "playable": 942976112637308679,
+     "start": 0,
+     "timeline": "10316_S4_Link_01",
+     "track": -3578930457824334073,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 2081106313611940717,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": 8200642376492028781,
+     "guid": [
+      1661582699,
+      1338051188,
+      2432182433,
+      2922978339
+     ],
+     "key": "battle_special_11017_6",
+     "part": 1,
+     "playable": 802655745138856813,
+     "start": 750000,
+     "timeline": "10316_S4_Link_03",
+     "track": -1538154010339601555,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -43780397818351559,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -3547171163125223367,
+     "guid": [
+      2089804180,
+      1195082047,
+      2973236105,
+      652736396
+     ],
+     "key": "battle_special_11017_5_8",
+     "part": 2,
+     "playable": -8121474254352256967,
+     "start": 1383333,
+     "timeline": "10316_S4_Link_04",
+     "track": 7492391315326595129,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -43780397818351559,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": 4417180488512270393,
+     "guid": [
+      770019908,
+      1255958341,
+      3377458614,
+      2098323811
+     ],
+     "key": "battle_special_10316_6_3",
+     "part": 2,
+     "playable": -4559391567086260167,
+     "start": 1383333,
+     "timeline": "10316_S4_Link_04",
+     "track": -3721230066276929479,
+     "unitTrack": "UnitID_10316"
+    }
+   ]
+  },
+  "11017_Sinclair_WedgeAppearance": {
+   "digest": "3eb3880b9e0f8eac0b7147e7988c7dd8053b553f383c324242d4cc5adab5caf1",
+   "rows": [
+    {
+     "asset": -498203793867426187,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": 2417093340018226805,
+     "guid": [
+      2685839413,
+      1156324550,
+      87981749,
+      2706777862
+     ],
+     "key": "battle_special_11017_1_1",
+     "part": 0,
+     "playable": 6008444911576659573,
+     "start": 250000,
+     "timeline": "11017_S1_Link_01 1",
+     "track": 216925889402549877,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 2584000452621133407,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -6034366277577054625,
+     "guid": [
+      773997237,
+      1314129259,
+      875524270,
+      73981541
+     ],
+     "key": "battle_special_11017_1_3",
+     "part": 1,
+     "playable": 334886632645158495,
+     "start": 216667,
+     "timeline": "11017_S1_Link_01 2",
+     "track": 5253735533310535263,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 1891173085589698714,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -2478030820705929062,
+     "guid": [
+      1252259222,
+      1220356419,
+      479344803,
+      1004641268
+     ],
+     "key": "battle_special_10316_1",
+     "part": 2,
+     "playable": 1062249432593627290,
+     "start": 0,
+     "timeline": "11017_S1_Link_01 3",
+     "track": 1926928353620621466,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 1891173085589698714,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": 6522201483215337626,
+     "guid": [
+      2326698415,
+      1298609043,
+      3013943486,
+      4245973240
+     ],
+     "key": "battle_special_11017_5_3",
+     "part": 2,
+     "playable": 3091511299542710426,
+     "start": 866667,
+     "timeline": "11017_S1_Link_01 3",
+     "track": 657999016747956378,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 2329788067419733906,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -266291771949105262,
+     "guid": [
+      1202428999,
+      1312323814,
+      4276701837,
+      2989827101
+     ],
+     "key": "battle_s2_10316_1_1-01",
+     "part": 0,
+     "playable": 131562018109734802,
+     "start": 850000,
+     "timeline": "11017_S3_Link_01 1",
+     "track": -7393527665351180398,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 2329788067419733906,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -266291771949105262,
+     "guid": [
+      166645499,
+      1339223249,
+      1458315952,
+      3015242861
+     ],
+     "key": "battle_special_10316_4_1",
+     "part": 0,
+     "playable": -6184531639475552366,
+     "start": 1783333,
+     "timeline": "11017_S3_Link_01 1",
+     "track": -7393527665351180398,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 2329788067419733906,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -6765653901799899246,
+     "guid": [
+      1846656916,
+      1247992694,
+      3494249652,
+      523006461
+     ],
+     "key": "battle_s2_11017_1_1-01",
+     "part": 0,
+     "playable": -8400000376725487726,
+     "start": 850000,
+     "timeline": "11017_S3_Link_01 1",
+     "track": 918135678779932562,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 2329788067419733906,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -6765653901799899246,
+     "guid": [
+      3774135644,
+      1303867520,
+      857503931,
+      2164358177
+     ],
+     "key": "battle_s2_11017_1_2-01",
+     "part": 0,
+     "playable": -8949839858148163694,
+     "start": 1783333,
+     "timeline": "11017_S3_Link_01 1",
+     "track": 918135678779932562,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 8465568408342468067,
+     "channel": "FMOD Custom Track_Voice (1)",
+     "detail": 11,
+     "group": 5465739473163949539,
+     "guid": [
+      3538611756,
+      1286985638,
+      1776465053,
+      2315150454
+     ],
+     "key": "battle_special_10316_4_1-01",
+     "part": 1,
+     "playable": 3150347682285196771,
+     "start": 83333,
+     "timeline": "11017_S3_Link_02 1",
+     "track": 177707763367843299,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 8465568408342468067,
+     "channel": "FMOD Custom Track_Voice (1)",
+     "detail": 11,
+     "group": 5465739473163949539,
+     "guid": [
+      1038641751,
+      1103673585,
+      3395389113,
+      3028678124
+     ],
+     "key": "battle_special_10316_4_2-01",
+     "part": 1,
+     "playable": -1060729857519348253,
+     "start": 450000,
+     "timeline": "11017_S3_Link_02 1",
+     "track": 177707763367843299,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 8465568408342468067,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -2511600949903845917,
+     "guid": [
+      3018517734,
+      1283728113,
+      2980377272,
+      857095857
+     ],
+     "key": "battle_special_11017_3_1-01",
+     "part": 1,
+     "playable": -746972457196808733,
+     "start": 283333,
+     "timeline": "11017_S3_Link_02 1",
+     "track": -7534095046272444957,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 8465568408342468067,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -2511600949903845917,
+     "guid": [
+      383491597,
+      1278672069,
+      2650449084,
+      2604305386
+     ],
+     "key": "battle_special_11017_3_2-01",
+     "part": 1,
+     "playable": 7522354918493820387,
+     "start": 633333,
+     "timeline": "11017_S3_Link_02 1",
+     "track": -7534095046272444957,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 5137777592670370298,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -3406615218312627718,
+     "guid": [
+      1594238073,
+      1336701666,
+      1793710753,
+      2973153091
+     ],
+     "key": "battle_special_10316_4_4-01",
+     "part": 2,
+     "playable": -2179347192545396230,
+     "start": 866667,
+     "timeline": "11017_S3_Link_03 1",
+     "track": -1290710208431375878,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 5137777592670370298,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5163391253080259066,
+     "guid": [
+      1190189722,
+      1147357442,
+      2002102919,
+      1462962266
+     ],
+     "key": "battle_special_11017_3_5",
+     "part": 2,
+     "playable": -7768972138202908166,
+     "start": 50000,
+     "timeline": "11017_S3_Link_03 1",
+     "track": -2735135585961821702,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -1200117203036344705,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 7989658639854726783,
+     "guid": [
+      2655741845,
+      1321949313,
+      769215910,
+      3946148547
+     ],
+     "key": "battle_special_10316_3",
+     "part": 3,
+     "playable": -1132339179983999361,
+     "start": 833333,
+     "timeline": "11017_S3_Link_04 1",
+     "track": 3853308132827590271,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -1200117203036344705,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 7989658639854726783,
+     "guid": [
+      3693665013,
+      1187741674,
+      2476122264,
+      150193376
+     ],
+     "key": "battle_special_10316_4_5",
+     "part": 3,
+     "playable": 3879326212628213375,
+     "start": 2650000,
+     "timeline": "11017_S3_Link_04 1",
+     "track": 3853308132827590271,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -1200117203036344705,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5423675150005047681,
+     "guid": [
+      2364618857,
+      1105223825,
+      1948243843,
+      2038083418
+     ],
+     "key": "battle_special_11017_3_4",
+     "part": 3,
+     "playable": -1214426342266704257,
+     "start": 2650000,
+     "timeline": "11017_S3_Link_04 1",
+     "track": -910529393978642817,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -1200117203036344705,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5423675150005047681,
+     "guid": [
+      1371510861,
+      1326052139,
+      591304597,
+      3503376059
+     ],
+     "key": "battle_special_11017_3_9",
+     "part": 3,
+     "playable": -3104782520124117377,
+     "start": 0,
+     "timeline": "11017_S3_Link_04 1",
+     "track": -910529393978642817,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 5872979311957387545,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -8632010436265039591,
+     "guid": [
+      861877232,
+      1157842357,
+      2920650919,
+      3273089841
+     ],
+     "key": "battle_special_11017_5_9",
+     "part": 0,
+     "playable": -6126777647109953255,
+     "start": 0,
+     "timeline": "11017_S4_Link_01",
+     "track": -7001588194549159655,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 544552784070536306,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -8774016719791821710,
+     "guid": [
+      2310472166,
+      1245928495,
+      595241628,
+      2939863665
+     ],
+     "key": "battle_special_10316_5",
+     "part": 2,
+     "playable": 3005741821092654194,
+     "start": 1266667,
+     "timeline": "11017_S4_Link_03_1",
+     "track": -6503154887926584206,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 5363031933915575305,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -6972986517162544119,
+     "guid": [
+      2089804180,
+      1195082047,
+      2973236105,
+      652736396
+     ],
+     "key": "battle_special_11017_5_8",
+     "part": 3,
+     "playable": 1783192341918921737,
+     "start": 1350000,
+     "timeline": "11017_S4_Link_04_1",
+     "track": -3978638428731395063,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 5363031933915575305,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -1889969892976086007,
+     "guid": [
+      770019908,
+      1255958341,
+      3377458614,
+      2098323811
+     ],
+     "key": "battle_special_10316_6_3",
+     "part": 3,
+     "playable": 3570787863320278025,
+     "start": 1350000,
+     "timeline": "11017_S4_Link_04_1",
+     "track": -6741293480093797367,
+     "unitTrack": "UnitID_10316"
+    }
+   ]
+  },
+  "11116_Outis_Wedge_OscarAppearance": {
+   "digest": "aa1dc2138ddac52a00f1772adc683f7abd12a602e722209ddd5fcb5da7d13638",
+   "rows": [
+    {
+     "asset": -9140161090870068988,
+     "channel": "RandomVoice_0",
+     "detail": 11,
+     "group": 7927150829267171588,
+     "guid": [
+      2753540581,
+      1293496273,
+      1268145287,
+      1493258243
+     ],
+     "key": "battle_special_10316_6_2",
+     "part": 0,
+     "playable": 2611846047641614596,
+     "start": 66667,
+     "timeline": "11116_S5_Link_01",
+     "track": 763970630186940676,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -3301763995660886820,
+     "channel": "RandomVoice_0",
+     "detail": 11,
+     "group": 3872600221759331548,
+     "guid": [
+      2690402823,
+      1150529343,
+      3078582154,
+      1939040125
+     ],
+     "key": "battle_special_11017_5_6",
+     "part": 1,
+     "playable": 5690251399686020316,
+     "start": 133333,
+     "timeline": "11116_S5_Link_02",
+     "track": -6489379443737994020,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -3821446913317776276,
+     "channel": "RandomVoice_0",
+     "detail": 11,
+     "group": -8463700388092554132,
+     "guid": [
+      254593589,
+      1089365184,
+      1382356870,
+      1659721717
+     ],
+     "key": "battle_special_10316_9",
+     "part": 2,
+     "playable": 6673793098351596652,
+     "start": 0,
+     "timeline": "11116_S5_Link_03",
+     "track": -7364710078042188692,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": -3821446913317776276,
+     "channel": "RandomVoice_0",
+     "detail": 11,
+     "group": -7779668169625611156,
+     "guid": [
+      3602361152,
+      1266732285,
+      3587068551,
+      4237083618
+     ],
+     "key": "battle_special_11017_9",
+     "part": 2,
+     "playable": -6242830000243977108,
+     "start": 0,
+     "timeline": "11116_S5_Link_03",
+     "track": -3512887995460725652,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": -3821446913317776276,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -6252107330459577236,
+     "guid": [
+      2667329021,
+      1320369140,
+      3760803006,
+      518571305
+     ],
+     "key": "battle_special_11116_3_2",
+     "part": 2,
+     "playable": -5510223286702812052,
+     "start": 1216667,
+     "timeline": "11116_S5_Link_03",
+     "track": 4022741250461815916,
+     "unitTrack": "UnitID_11116"
+    },
+    {
+     "asset": -502076312731939398,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 15,
+     "group": -6310782963800437318,
+     "guid": [
+      3808067964,
+      1232862133,
+      3899309999,
+      2121024666
+     ],
+     "key": "battle_s3_11216_1_4",
+     "part": 0,
+     "playable": -3723563387858874950,
+     "start": 5416667,
+     "timeline": "11116_S9_Link",
+     "track": 8255007082333507002,
+     "unitTrack": "UnitID_11216"
+    },
+    {
+     "asset": -502076312731939398,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 15,
+     "group": -6310782963800437318,
+     "guid": [
+      4255302217,
+      1105927444,
+      3863448510,
+      392840915
+     ],
+     "key": "battle_special_11216_4_2",
+     "part": 0,
+     "playable": 5955807235032583610,
+     "start": 1700000,
+     "timeline": "11116_S9_Link",
+     "track": -4182239983566156358,
+     "unitTrack": "UnitID_11216"
+    },
+    {
+     "asset": -502076312731939398,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 15,
+     "group": 1817198688063557050,
+     "guid": [
+      1820520257,
+      1176802827,
+      268771490,
+      718671675
+     ],
+     "key": "battle_s3_11116_1_2",
+     "part": 0,
+     "playable": -6912916970280415814,
+     "start": 2516667,
+     "timeline": "11116_S9_Link",
+     "track": -8375222574631645766,
+     "unitTrack": "UnitID_11116"
+    },
+    {
+     "asset": -502076312731939398,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 15,
+     "group": 1817198688063557050,
+     "guid": [
+      2334820496,
+      1117052255,
+      3302180249,
+      2994146460
+     ],
+     "key": "battle_s3_11116_1_1-02",
+     "part": 0,
+     "playable": -9035330838847844934,
+     "start": 500000,
+     "timeline": "11116_S9_Link",
+     "track": -8375222574631645766,
+     "unitTrack": "UnitID_11116"
+    },
+    {
+     "asset": -502076312731939398,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 15,
+     "group": 1817198688063557050,
+     "guid": [
+      654960256,
+      1245185128,
+      682855585,
+      2895352652
+     ],
+     "key": "battle_s3_11116_1_1",
+     "part": 0,
+     "playable": -716083443784184390,
+     "start": 5366667,
+     "timeline": "11116_S9_Link",
+     "track": -8375222574631645766,
+     "unitTrack": "UnitID_11116"
+    },
+    {
+     "asset": -840701755976206452,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 16,
+     "group": 2722893497048741772,
+     "guid": [
+      3544507726,
+      1307447570,
+      3374290322,
+      2651879412
+     ],
+     "key": "battle_endcommand_10216_1",
+     "part": 0,
+     "playable": -1263671398178244724,
+     "start": 1200000,
+     "timeline": "11116_S10_Link_01",
+     "track": -1214523630766016628,
+     "unitTrack": "UnitID_10216"
+    },
+    {
+     "asset": -840701755976206452,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 16,
+     "group": -7670659765031290996,
+     "guid": [
+      1732437503,
+      1298083329,
+      860037527,
+      3626919990
+     ],
+     "key": "formation_11216_1",
+     "part": 0,
+     "playable": 2063880569795688332,
+     "start": 0,
+     "timeline": "11116_S10_Link_01",
+     "track": 7429171560078423948,
+     "unitTrack": "UnitID_11216"
+    },
+    {
+     "asset": 5144879644341184911,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 16,
+     "group": 3248327494555085199,
+     "guid": [
+      226461131,
+      1092127797,
+      2766758331,
+      3926302295
+     ],
+     "key": "battle_special_11017_10",
+     "part": 1,
+     "playable": -4514970234679252593,
+     "start": 900000,
+     "timeline": "11116_S10_Link_02",
+     "track": -7940820401012397681,
+     "unitTrack": "UnitID_11017"
+    },
+    {
+     "asset": 5144879644341184911,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 16,
+     "group": -1622831789841503857,
+     "guid": [
+      463638767,
+      1202776304,
+      596805807,
+      558780782
+     ],
+     "key": "battle_special_10316_10",
+     "part": 1,
+     "playable": 4064106810684811663,
+     "start": 900000,
+     "timeline": "11116_S10_Link_02",
+     "track": -7662353303246001777,
+     "unitTrack": "UnitID_10316"
+    },
+    {
+     "asset": 2312696856244410767,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 16,
+     "group": 4863821407470639503,
+     "guid": [
+      3398190724,
+      1172966694,
+      1509815997,
+      3752720975
+     ],
+     "key": "battle_s3_11116_1_1-01",
+     "part": 2,
+     "playable": -7337727649993827953,
+     "start": 4319022,
+     "timeline": "11116_S10_Link_03",
+     "track": -3277684717861774961,
+     "unitTrack": "UnitID_11116"
+    },
+    {
+     "asset": 2312696856244410767,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 16,
+     "group": 4863821407470639503,
+     "guid": [
+      2447525727,
+      1082157557,
+      228044207,
+      2007755270
+     ],
+     "key": "85SV-065_1",
+     "part": 2,
+     "playable": 9187170348472949135,
+     "start": 2098800,
+     "timeline": "11116_S10_Link_03",
+     "track": -3277684717861774961,
+     "unitTrack": "UnitID_11116"
+    }
+   ]
+  },
+  "1583_OscarAppearance": {
+   "digest": "a96ceb0cc2b4cdaa8c1915896cf6e5bba4efc31157341370e834c87fb0558de6",
+   "rows": [
+    {
+     "asset": 4852070206338920391,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -7279423092282855481,
+     "guid": [
+      1755326473,
+      1141424722,
+      3851953793,
+      402614510
+     ],
+     "key": "85SV-048_3-01",
+     "part": 0,
+     "playable": -5980959139776860217,
+     "start": 16667,
+     "timeline": "Oscar_S5_Link_01",
+     "track": -7265246243956691001,
+     "unitTrack": "UnitID_1583"
+    },
+    {
+     "asset": 4852070206338920391,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -2985814242500841529,
+     "guid": [
+      523469900,
+      1146897193,
+      1965229204,
+      34678405
+     ],
+     "key": "85SV-063_1_2-01",
+     "part": 0,
+     "playable": -6953589103981269049,
+     "start": 316667,
+     "timeline": "Oscar_S5_Link_01",
+     "track": -8484830725688823865,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -2445357247041407208,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -1215080789989558504,
+     "guid": [
+      1520839359,
+      1205701499,
+      3927427753,
+      2638896375
+     ],
+     "key": "85SV-054_1_1-01",
+     "part": 1,
+     "playable": 8674260223863387928,
+     "start": 183333,
+     "timeline": "Oscar_S5_Link_02",
+     "track": 6420060972877838104,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 7377445784585060978,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 925033117326983794,
+     "guid": [
+      3878889020,
+      1184115180,
+      823429790,
+      241751618
+     ],
+     "key": "85SV-048_6",
+     "part": 2,
+     "playable": 55721611724014194,
+     "start": 1866667,
+     "timeline": "Oscar_S5_Link_03",
+     "track": 8796467617335951986,
+     "unitTrack": "UnitID_1583"
+    }
+   ]
+  },
+  "1584_PamelyAppearance": {
+   "digest": "a96ceb0cc2b4cdaa8c1915896cf6e5bba4efc31157341370e834c87fb0558de6",
+   "rows": [
+    {
+     "asset": 4231236872056650,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": 1915670122802589514,
+     "guid": [
+      63317477,
+      1234076964,
+      1194167431,
+      2681760412
+     ],
+     "key": "85SV-055",
+     "part": 0,
+     "playable": -501645649163309238,
+     "start": 0,
+     "timeline": "Pamely_S1_Link_01",
+     "track": -7695330125856428214,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 9212276525346742353,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -6574940139074723759,
+     "guid": [
+      1879243238,
+      1243263894,
+      481269941,
+      1083604689
+     ],
+     "key": "85SV-063_1_2",
+     "part": 1,
+     "playable": -1325829534241234863,
+     "start": 183333,
+     "timeline": "Pamely_S1_Link_02",
+     "track": 8136673357783720017,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -3643617864324732558,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -3838219086914770574,
+     "guid": [
+      1674115570,
+      1206904833,
+      252718723,
+      3857842705
+     ],
+     "key": "85SV-063_2_3-02",
+     "part": 2,
+     "playable": 3469162716147755378,
+     "start": 166667,
+     "timeline": "Pamely_S1_Link_03",
+     "track": -3117561829875504782,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -5746336505002044625,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -8814106255003397329,
+     "guid": [
+      1674115570,
+      1206904833,
+      252718723,
+      3857842705
+     ],
+     "key": "85SV-063_2_3-02",
+     "part": 0,
+     "playable": -6802467513374715089,
+     "start": 816667,
+     "timeline": "Pamely_S3_Link_01",
+     "track": 4435206586184389423,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -5746336505002044625,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -8814106255003397329,
+     "guid": [
+      2984016100,
+      1335326559,
+      497739146,
+      3890362759
+     ],
+     "key": "85SV-063_2_2-02",
+     "part": 0,
+     "playable": -7593896487643294929,
+     "start": 1833333,
+     "timeline": "Pamely_S3_Link_01",
+     "track": 4435206586184389423,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -5746336505002044625,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 1067248632937599791,
+     "guid": [
+      3744451981,
+      1277003439,
+      2223561884,
+      2801949119
+     ],
+     "key": "85SV-054_2_2",
+     "part": 0,
+     "playable": -6731683784222682321,
+     "start": 816667,
+     "timeline": "Pamely_S3_Link_01",
+     "track": 5324464493572150063,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -5746336505002044625,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 1067248632937599791,
+     "guid": [
+      668185522,
+      1274566942,
+      232749756,
+      3315034182
+     ],
+     "key": "85SV-054_1_2-02",
+     "part": 0,
+     "playable": -5490417423389535441,
+     "start": 1833333,
+     "timeline": "Pamely_S3_Link_01",
+     "track": 5324464493572150063,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -2652707397468687458,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5148448814425568158,
+     "guid": [
+      582788341,
+      1196187333,
+      1448744888,
+      3152590093
+     ],
+     "key": "85SV-063_1_1-02",
+     "part": 1,
+     "playable": 3236747106705077150,
+     "start": 66667,
+     "timeline": "Pamely_S3_Link_02",
+     "track": 7339532663466750878,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -2652707397468687458,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 5148448814425568158,
+     "guid": [
+      3363134107,
+      1264319746,
+      1949538736,
+      3385393163
+     ],
+     "key": "85SV-063_1_2-02",
+     "part": 1,
+     "playable": 4678956216131777438,
+     "start": 450000,
+     "timeline": "Pamely_S3_Link_02",
+     "track": 7339532663466750878,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -2652707397468687458,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 3136454786356867998,
+     "guid": [
+      1520839359,
+      1205701499,
+      3927427753,
+      2638896375
+     ],
+     "key": "85SV-054_1_1-01",
+     "part": 1,
+     "playable": -8980421387473849442,
+     "start": 266667,
+     "timeline": "Pamely_S3_Link_02",
+     "track": -4894046087515868258,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -2652707397468687458,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 3136454786356867998,
+     "guid": [
+      3211635324,
+      1229629090,
+      3955366295,
+      1766867422
+     ],
+     "key": "85SV-054_1_2-01",
+     "part": 1,
+     "playable": 2589507241405772702,
+     "start": 666667,
+     "timeline": "Pamely_S3_Link_02",
+     "track": -4894046087515868258,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -6668052073280725997,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -180229568214819821,
+     "guid": [
+      3032253076,
+      1130296473,
+      2099022261,
+      3821846630
+     ],
+     "key": "85SV-063_2_2-01",
+     "part": 2,
+     "playable": 2732111082710408211,
+     "start": 900000,
+     "timeline": "Pamely_S3_Link_03",
+     "track": -2104986803630400493,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -6668052073280725997,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 3429036626054716435,
+     "guid": [
+      732466179,
+      1246053671,
+      83975842,
+      1788710463
+     ],
+     "key": "85SV-054_2_3-02",
+     "part": 2,
+     "playable": 7489954711830699027,
+     "start": 216667,
+     "timeline": "Pamely_S3_Link_03",
+     "track": 7139815540748229651,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -9092281031282223675,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 839416180684133829,
+     "guid": [
+      1708057330,
+      1109130803,
+      174441133,
+      830466279
+     ],
+     "key": "85SV-065_2",
+     "part": 3,
+     "playable": -109152978192722491,
+     "start": 2597000,
+     "timeline": "Pamely_S3_Link_04",
+     "track": 4484172835036370373,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -9092281031282223675,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 839416180684133829,
+     "guid": [
+      2291598692,
+      1272794867,
+      1746655400,
+      1638693092
+     ],
+     "key": "85SV-063_1_1-01",
+     "part": 3,
+     "playable": 469235844158756293,
+     "start": 1266667,
+     "timeline": "Pamely_S3_Link_04",
+     "track": 4484172835036370373,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -9092281031282223675,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -1970962370557995579,
+     "guid": [
+      1884016411,
+      1088256457,
+      2681084313,
+      125822482
+     ],
+     "key": "85SV-054_2_4-02",
+     "part": 3,
+     "playable": -9164621387740179003,
+     "start": 1900000,
+     "timeline": "Pamely_S3_Link_04",
+     "track": 6596585899105162693,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -9092281031282223675,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -1970962370557995579,
+     "guid": [
+      3674434344,
+      1238419970,
+      550826159,
+      2960022764
+     ],
+     "key": "85SV-056",
+     "part": 3,
+     "playable": 7779088027688146373,
+     "start": 2597000,
+     "timeline": "Pamely_S3_Link_04",
+     "track": 6596585899105162693,
+     "unitTrack": "UnitID_1584"
+    }
+   ]
+  },
+  "1585_PamelaAppearance": {
+   "digest": "a96ceb0cc2b4cdaa8c1915896cf6e5bba4efc31157341370e834c87fb0558de6",
+   "rows": [
+    {
+     "asset": 3467475978948506510,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -6452270129507077234,
+     "guid": [
+      1338702773,
+      1131345470,
+      4260993727,
+      2010979222
+     ],
+     "key": "85SV-054_2_2-02",
+     "part": 0,
+     "playable": 1824161983706362766,
+     "start": 500000,
+     "timeline": "Pamela_S1_Link_01",
+     "track": 2521287395089576846,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 3467475978948506510,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -2210188559077280882,
+     "guid": [
+      361579078,
+      1077774137,
+      2396441519,
+      1999497251
+     ],
+     "key": "85SV-064",
+     "part": 0,
+     "playable": 8458931374046638990,
+     "start": 0,
+     "timeline": "Pamela_S1_Link_01",
+     "track": 7693404221606654862,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": 5532649188824735508,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 10,
+     "group": -7768227023923749100,
+     "guid": [
+      2865313208,
+      1142489933,
+      3877479309,
+      2371311221
+     ],
+     "key": "85SV-054_1_2",
+     "part": 1,
+     "playable": 2286370964508139284,
+     "start": 683333,
+     "timeline": "Pamela_S1_Link_02",
+     "track": 2684997601359847188,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 1908889802622857821,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -3759715501748882851,
+     "guid": [
+      1520839359,
+      1205701499,
+      3927427753,
+      2638896375
+     ],
+     "key": "85SV-054_1_1-01",
+     "part": 0,
+     "playable": -8203504309813611939,
+     "start": 1833333,
+     "timeline": "Pamela_S3_Link_01",
+     "track": -5839743176211402147,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 1908889802622857821,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -3759715501748882851,
+     "guid": [
+      3163584050,
+      1295520849,
+      4093644206,
+      1396997580
+     ],
+     "key": "85SV-054_2_1",
+     "part": 0,
+     "playable": 6912683388400333405,
+     "start": 783333,
+     "timeline": "Pamela_S3_Link_01",
+     "track": -5839743176211402147,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 1908889802622857821,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 3720295739054387805,
+     "guid": [
+      2984016100,
+      1335326559,
+      497739146,
+      3890362759
+     ],
+     "key": "85SV-063_2_2-02",
+     "part": 0,
+     "playable": -5218107710350396835,
+     "start": 783333,
+     "timeline": "Pamela_S3_Link_01",
+     "track": 7910600678553842269,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": 1908889802622857821,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 3720295739054387805,
+     "guid": [
+      523469900,
+      1146897193,
+      1965229204,
+      34678405
+     ],
+     "key": "85SV-063_1_2-01",
+     "part": 0,
+     "playable": 2876443234275783261,
+     "start": 1833333,
+     "timeline": "Pamela_S3_Link_01",
+     "track": 7910600678553842269,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -5453618429584683531,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5678889765246939659,
+     "guid": [
+      2890635166,
+      1330726836,
+      2188383374,
+      2918422078
+     ],
+     "key": "85SV-054_2_4",
+     "part": 1,
+     "playable": 9208280668008271349,
+     "start": 266667,
+     "timeline": "Pamela_S3_Link_02",
+     "track": 7930023124765822453,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -5453618429584683531,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5678889765246939659,
+     "guid": [
+      2564512836,
+      1112105784,
+      7977877,
+      1105984815
+     ],
+     "key": "85SV-054_2_4-01",
+     "part": 1,
+     "playable": 7295599056792702453,
+     "start": 666667,
+     "timeline": "Pamela_S3_Link_02",
+     "track": 7930023124765822453,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -5453618429584683531,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 4049878760569687541,
+     "guid": [
+      1750544814,
+      1317964373,
+      175629483,
+      3532869884
+     ],
+     "key": "85SV-063_2_1-02",
+     "part": 1,
+     "playable": 1322950816245599733,
+     "start": 66667,
+     "timeline": "Pamela_S3_Link_02",
+     "track": 7089454751177231861,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -5453618429584683531,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": 4049878760569687541,
+     "guid": [
+      1879243238,
+      1243263894,
+      481269941,
+      1083604689
+     ],
+     "key": "85SV-063_1_2",
+     "part": 1,
+     "playable": -2231010691323867659,
+     "start": 450000,
+     "timeline": "Pamela_S3_Link_02",
+     "track": 7089454751177231861,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -1580888437924569396,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5197656750811128116,
+     "guid": [
+      3211635324,
+      1229629090,
+      3955366295,
+      1766867422
+     ],
+     "key": "85SV-054_1_2-01",
+     "part": 2,
+     "playable": -4182089521712734516,
+     "start": 1900000,
+     "timeline": "Pamela_S3_Link_03",
+     "track": -9171240081864794420,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -1580888437924569396,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5197656750811128116,
+     "guid": [
+      3674434344,
+      1238419970,
+      550826159,
+      2960022764
+     ],
+     "key": "85SV-056",
+     "part": 2,
+     "playable": -2973335713228529972,
+     "start": 2616667,
+     "timeline": "Pamela_S3_Link_03",
+     "track": -9171240081864794420,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -1580888437924569396,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5594931495014703412,
+     "guid": [
+      3363134107,
+      1264319746,
+      1949538736,
+      3385393163
+     ],
+     "key": "85SV-063_1_2-02",
+     "part": 2,
+     "playable": -4921251975998480692,
+     "start": 1266667,
+     "timeline": "Pamela_S3_Link_03",
+     "track": -8892192418737561908,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": -1580888437924569396,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 11,
+     "group": -5594931495014703412,
+     "guid": [
+      1708057330,
+      1109130803,
+      174441133,
+      830466279
+     ],
+     "key": "85SV-065_2",
+     "part": 2,
+     "playable": 4549235400610668236,
+     "start": 2616667,
+     "timeline": "Pamela_S3_Link_03",
+     "track": -8892192418737561908,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": 6039134305317655786,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -8283387714267998998,
+     "guid": [
+      3211635324,
+      1229629090,
+      3955366295,
+      1766867422
+     ],
+     "key": "85SV-054_1_2-01",
+     "part": 0,
+     "playable": 8363255344727954666,
+     "start": 66667,
+     "timeline": "Pamela_S4_Link_01",
+     "track": -5331734792942218006,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 6039134305317655786,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -8283387714267998998,
+     "guid": [
+      732466179,
+      1246053671,
+      83975842,
+      1788710463
+     ],
+     "key": "85SV-054_2_3-02",
+     "part": 0,
+     "playable": 1825088299680175338,
+     "start": 466667,
+     "timeline": "Pamela_S4_Link_01",
+     "track": -5331734792942218006,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": 6039134305317655786,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": 5761540691182982378,
+     "guid": [
+      3094593124,
+      1274856488,
+      1177691804,
+      4150159458
+     ],
+     "key": "85SV-066",
+     "part": 0,
+     "playable": -6315604912379882262,
+     "start": 0,
+     "timeline": "Pamela_S4_Link_01",
+     "track": 2764868062560949482,
+     "unitTrack": "UnitID_1585"
+    },
+    {
+     "asset": 8098945736219734399,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -5603885470543728257,
+     "guid": [
+      3744451981,
+      1277003439,
+      2223561884,
+      2801949119
+     ],
+     "key": "85SV-054_2_2",
+     "part": 1,
+     "playable": -1525446163293490817,
+     "start": 433333,
+     "timeline": "Pamela_S4_Link_03",
+     "track": -6405277181860925057,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -4564026106324083191,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": 7047783604279811593,
+     "guid": [
+      1884016411,
+      1088256457,
+      2681084313,
+      125822482
+     ],
+     "key": "85SV-054_2_4-02",
+     "part": 2,
+     "playable": -6507673300542579191,
+     "start": 1050000,
+     "timeline": "Pamela_S4_Link_04",
+     "track": -1972353746551071223,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -4564026106324083191,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": 7047783604279811593,
+     "guid": [
+      1611404729,
+      1336492249,
+      4022697372,
+      1383153511
+     ],
+     "key": "85SV-054_2_1-01",
+     "part": 2,
+     "playable": 654823351183056393,
+     "start": 83333,
+     "timeline": "Pamela_S4_Link_04",
+     "track": -1972353746551071223,
+     "unitTrack": "UnitID_1584"
+    },
+    {
+     "asset": -4564026106324083191,
+     "channel": "FMOD Custom Track_Voice",
+     "detail": 12,
+     "group": -6281491610079027703,
+     "guid": [
+      3494053169,
+      1262515118,
+      1398098066,
+      2770777059
+     ],
+     "key": "85SV-063_2_2",
+     "part": 2,
+     "playable": -890908403666346487,
+     "start": 1050000,
+     "timeline": "Pamela_S4_Link_04",
+     "track": -6554636665053687,
+     "unitTrack": "UnitID_1585"
+    }
+   ]
+  }
+ },
+ "verified": {
+  "85SV-045_1_1": [
+   292503826,
+   1094259398,
+   2127118505,
+   1622210744
+  ],
+  "85SV-045_1_1-02": [
+   263352935,
+   1152449401,
+   3552884622,
+   917170706
+  ],
+  "85SV-045_1_2": [
+   2797645872,
+   1290403229,
+   1916895914,
+   2395289392
+  ],
+  "85SV-045_2_1": [
+   4129344708,
+   1300092666,
+   2539815065,
+   1916051741
+  ],
+  "85SV-045_2_1-01": [
+   814939040,
+   1260010805,
+   2569458596,
+   1432319015
+  ],
+  "85SV-045_2_2-01": [
+   3138319926,
+   1165075073,
+   1766531243,
+   820105037
+  ],
+  "85SV-045_2_3-01": [
+   2568946278,
+   1333520050,
+   2351670915,
+   2604274972
+  ],
+  "85SV-046_5": [
+   1026157277,
+   1114238745,
+   2040658842,
+   1317286213
+  ],
+  "85SV-046_5-01": [
+   1410510616,
+   1100340097,
+   1422648718,
+   3689416385
+  ],
+  "85SV-046_6": [
+   2913302732,
+   1224456896,
+   19511710,
+   3858581295
+  ],
+  "85SV-048_3-01": [
+   1755326473,
+   1141424722,
+   3851953793,
+   402614510
+  ],
+  "85SV-048_6": [
+   3878889020,
+   1184115180,
+   823429790,
+   241751618
+  ],
+  "85SV-054_1_1": [
+   240315526,
+   1112187296,
+   3821721486,
+   3551580170
+  ],
+  "85SV-054_1_1-01": [
+   1520839359,
+   1205701499,
+   3927427753,
+   2638896375
+  ],
+  "85SV-054_1_1-02": [
+   3072079139,
+   1107148435,
+   3109846960,
+   2283192797
+  ],
+  "85SV-054_1_2": [
+   2865313208,
+   1142489933,
+   3877479309,
+   2371311221
+  ],
+  "85SV-054_1_2-01": [
+   3211635324,
+   1229629090,
+   3955366295,
+   1766867422
+  ],
+  "85SV-054_1_2-02": [
+   668185522,
+   1274566942,
+   232749756,
+   3315034182
+  ],
+  "85SV-054_2_1": [
+   3163584050,
+   1295520849,
+   4093644206,
+   1396997580
+  ],
+  "85SV-054_2_1-01": [
+   1611404729,
+   1336492249,
+   4022697372,
+   1383153511
+  ],
+  "85SV-054_2_1-02": [
+   911831049,
+   1212361643,
+   1951011474,
+   1178076991
+  ],
+  "85SV-054_2_2": [
+   3744451981,
+   1277003439,
+   2223561884,
+   2801949119
+  ],
+  "85SV-054_2_2-01": [
+   503647714,
+   1296867812,
+   1560741006,
+   1060789001
+  ],
+  "85SV-054_2_2-02": [
+   1338702773,
+   1131345470,
+   4260993727,
+   2010979222
+  ],
+  "85SV-054_2_3": [
+   463436821,
+   1245619802,
+   3233883533,
+   1160244311
+  ],
+  "85SV-054_2_3-01": [
+   2564263349,
+   1075541962,
+   1023031181,
+   1577586669
+  ],
+  "85SV-054_2_3-02": [
+   732466179,
+   1246053671,
+   83975842,
+   1788710463
+  ],
+  "85SV-054_2_4": [
+   2890635166,
+   1330726836,
+   2188383374,
+   2918422078
+  ],
+  "85SV-054_2_4-01": [
+   2564512836,
+   1112105784,
+   7977877,
+   1105984815
+  ],
+  "85SV-054_2_4-02": [
+   1884016411,
+   1088256457,
+   2681084313,
+   125822482
+  ],
+  "85SV-055": [
+   63317477,
+   1234076964,
+   1194167431,
+   2681760412
+  ],
+  "85SV-056": [
+   3674434344,
+   1238419970,
+   550826159,
+   2960022764
+  ],
+  "85SV-063_1_1-01": [
+   2291598692,
+   1272794867,
+   1746655400,
+   1638693092
+  ],
+  "85SV-063_1_1-02": [
+   582788341,
+   1196187333,
+   1448744888,
+   3152590093
+  ],
+  "85SV-063_1_2": [
+   1879243238,
+   1243263894,
+   481269941,
+   1083604689
+  ],
+  "85SV-063_1_2-01": [
+   523469900,
+   1146897193,
+   1965229204,
+   34678405
+  ],
+  "85SV-063_1_2-02": [
+   3363134107,
+   1264319746,
+   1949538736,
+   3385393163
+  ],
+  "85SV-063_2_1": [
+   3762885375,
+   1311141722,
+   262895029,
+   1669651237
+  ],
+  "85SV-063_2_1-01": [
+   447371043,
+   1121623077,
+   1629696656,
+   3662815488
+  ],
+  "85SV-063_2_1-02": [
+   1750544814,
+   1317964373,
+   175629483,
+   3532869884
+  ],
+  "85SV-063_2_2": [
+   3494053169,
+   1262515118,
+   1398098066,
+   2770777059
+  ],
+  "85SV-063_2_2-01": [
+   3032253076,
+   1130296473,
+   2099022261,
+   3821846630
+  ],
+  "85SV-063_2_2-02": [
+   2984016100,
+   1335326559,
+   497739146,
+   3890362759
+  ],
+  "85SV-063_2_3-02": [
+   1674115570,
+   1206904833,
+   252718723,
+   3857842705
+  ],
+  "85SV-064": [
+   361579078,
+   1077774137,
+   2396441519,
+   1999497251
+  ],
+  "85SV-065_1": [
+   2447525727,
+   1082157557,
+   228044207,
+   2007755270
+  ],
+  "85SV-065_2": [
+   1708057330,
+   1109130803,
+   174441133,
+   830466279
+  ],
+  "85SV-066": [
+   3094593124,
+   1274856488,
+   1177691804,
+   4150159458
+  ],
+  "battle_s3_11216_1_4": [
+   3808067964,
+   1232862133,
+   3899309999,
+   2121024666
+  ],
+  "battle_special_10316_4_4-01": [
+   1594238073,
+   1336701666,
+   1793710753,
+   2973153091
+  ],
+  "battle_special_10316_6_2": [
+   2753540581,
+   1293496273,
+   1268145287,
+   1493258243
+  ],
+  "battle_special_11017_5_6": [
+   2690402823,
+   1150529343,
+   3078582154,
+   1939040125
+  ],
+  "battle_special_11216_4_2": [
+   4255302217,
+   1105927444,
+   3863448510,
+   392840915
+  ]
+ }
+}

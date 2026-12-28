@@ -93,6 +93,19 @@ static int motion_capture(void *self,int detail,uint8_t a1,int index,uint8_t a3,
  if(u->motionCount==SR_MOTION_QUEUE){motion_release(&m);bootlog("币分发队列已满；转发原始动作");return 0;}
  u->motions[u->motionCount++]=m;u->wanted=-1;return 1;
 }
+/* Static donors can share a timing receiver, never a transform. A queued
+   strike may follow the current body only after the queue validated its
+   action, viewer and coin. A direct or unscoped request cannot do so. */
+static void static_strike_visual(Unit *u,Skin *requested,int detail,int coin,int verifiedCoin){
+ if(!enabled_now()||cleanup_pending||u->switching||!u->view||u->coinDefense||
+    !u->baseApp||introUnit==u)return;
+ Skin *body=held_appearance(u);
+ if(!visible_motion_allowed(u,body)||!body->go||(!verifiedCoin&&requested!=body)||
+    !(g_rows[body->row].excluded&SR_STATIC_APPEARANCE_FLAG))return;
+ void *current=rfield(u->view,"_curAppearance");
+ if(current!=body->app&&!(u->staticHidden&&current==u->baseApp))return;
+ visible_attack_begin(u,body,detail,coin);
+}
 static void motion_dispatch(Unit *u,int original_only){
  if(g_quitting||!u||!u->motionCount||g_timelineEndDepth||g_motionDispatchDepth||u->switching)return;
  if(u->dead||!u->view||!rfield(u->view,"m_CachedPtr")){motion_clear(u);return;}
@@ -143,7 +156,7 @@ static void motion_dispatch(Unit *u,int original_only){
  if(!original_only&&enabled_now()&&target==u->baseApp&&shownDonor&&!(g_rows[shownDonor->row].excluded&2))target=shownDonor->app;
  Skin *playing=skin_for_app(u,target);
  if(playing&&(g_rows[playing->row].excluded&SR_STATIC_APPEARANCE_FLAG)){
-  visible_attack_begin(u,playing,m.detail,m.coin);
+  if(!original_only)static_strike_visual(u,playing,m.detail,m.coin,m.scoped);
   target=u->baseApp;detail=m.detail;index=m.index;playing=NULL;
  }
  if(playing&&playing->imported&&!playing->chapterActor){

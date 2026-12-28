@@ -57,10 +57,36 @@ int main(int argc,char **argv){
  PoolRow rows[3];memcpy(rows,g_rows,sizeof(PoolRow)*2);rows[2]=g_rows[1];rows[2].sinner=101;rows[2].weight=7;
  assert(hot_pool_compatible(rows,3));rows[2].asset_key[0]='x';assert(!hot_pool_compatible(rows,3));rows[2]=g_rows[1];rows[2].sinner=101;
  assert(!hot_pool_compatible(rows,1));rows[2].identity[0]='x';assert(!hot_pool_compatible(rows,3));
+ /* A direct entry can be created while the game is running. Its scope
+    must be a complete ID for the receiving sinner. */
+ rows[2]=g_rows[1];rows[2].sinner=101;rows[2].enabled=1;rows[2].weight=1;
+ strcpy(rows[2].base_identity,"10101");rows[2].excluded=0x20000000u;
+ assert(hot_pool_compatible(rows,3));
+ rows[2].excluded=0x10000000u;assert(hot_pool_compatible(rows,3));
+ rows[2].excluded=0x30000000u;assert(!hot_pool_compatible(rows,3));
+ rows[2].excluded=2;assert(!hot_pool_compatible(rows,3));
+ rows[2].excluded=0;assert(hot_pool_compatible(rows,3));
+ strcpy(rows[2].base_identity,"10201");assert(!hot_pool_compatible(rows,3));
+ strcpy(rows[2].base_identity,"1010");assert(!hot_pool_compatible(rows,3));
+ strcpy(rows[2].base_identity,"1010a");assert(!hot_pool_compatible(rows,3));
+ strcpy(rows[2].base_identity,"10101");rows[2].kind=1;strcpy(rows[2].group_id,"arm");
+ assert(hot_pool_compatible(rows,3));
+ rows[2].excluded=0x10000000u;assert(!hot_pool_compatible(rows,3));
+ rows[2].kind=0;rows[2].group_id[0]=0;
+ g_rows[1].excluded=6;rows[2].excluded=SR_STATIC_APPEARANCE_FLAG|4;
+ assert(!hot_pool_compatible(rows,3));
+ g_rows[1].excluded=0;
  rows[2]=imported_fixture();
  assert(hot_pool_compatible(rows,3));
  rows[2].enabled=0;rows[2].weight=0;assert(hot_pool_compatible(rows,3));
  rows[2]=imported_fixture();strcpy(rows[2].base_identity,"10115");assert(hot_pool_compatible(rows,3));
+ rows[2].excluded=SR_PLAYBACK_WHOLE;assert(hot_pool_compatible(rows,3));
+ rows[2].excluded=SR_PLAYBACK_PER_COIN;assert(hot_pool_compatible(rows,3));
+ rows[2].excluded=SR_PLAYBACK_MASK;assert(!hot_pool_compatible(rows,3));
+ rows[2].excluded=SR_PLAYBACK_WHOLE|SR_AUTO_FLAG;assert(!hot_pool_compatible(rows,3));
+ rows[2].excluded=SR_PLAYBACK_WHOLE;strcpy(rows[2].base_identity,"10215");
+ assert(!hot_pool_compatible(rows,3));
+ rows[2].excluded=0;
  strcpy(rows[2].base_identity,"../10115");assert(!hot_pool_compatible(rows,3));
  rows[2]=imported_fixture();rows[2].story=1;assert(!hot_pool_compatible(rows,3));
  rows[2]=imported_fixture();rows[2].excluded=SR_AUTO_FLAG;assert(!hot_pool_compatible(rows,3));
@@ -69,6 +95,17 @@ int main(int argc,char **argv){
  rows[2]=imported_fixture();rows[2].identity[35]='8';assert(!hot_pool_compatible(rows,3));
  rows[2]=imported_fixture();rows[2].appearance_name[16]='A';assert(!hot_pool_compatible(rows,3));
  rows[2]=imported_fixture();rows[2].appearance_name[29]=0;assert(!hot_pool_compatible(rows,3));
+ /* The first reload can change just the order. Interleaving a second
+    sinner must not mark them changed or delay another unit's update. */
+ g_rowCount=3;candidateOrderCount=0;
+ g_rows[2]=g_rows[0];strcpy(g_rows[2].identity,"10102");
+ for(int i=0;i<3;i++){g_rows[i].weight=1;g_rows[i].enabled=1;}
+ rows[0]=g_rows[2];rows[1]=g_rows[1];rows[2]=g_rows[0];
+ assert(reload_changed_sinners(rows,3)==1);
+ candidateOrderCount=3;candidateOrder[0]=2;candidateOrder[1]=1;candidateOrder[2]=0;
+ rows[1]=g_rows[0];rows[2]=g_rows[1];
+ assert(reload_changed_sinners(rows,3)==0);
+ rows[2].weight=2;assert(reload_changed_sinners(rows,3)==2);
  puts("PASS cross-role Boss addition, retained row identity, canonical imported membership and unknown resource rejection");
  return 0;
 }

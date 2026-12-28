@@ -43,6 +43,15 @@ static Unit *voice_unit_for_async_id(int id){
  }
  return found;
 }
+typedef struct {
+ int owner,source;
+ void *key;
+ Unit *unit;
+ void *app,*original;
+ const char *reply;
+ int accepted;
+} VoiceRegistration;
+static _Thread_local VoiceRegistration voiceRegistration;
 #include "kira_voice_runtime.inc"
 static void kira_voice_view_instance_hook(void *view,uintptr_t instance,void *mi){
  Unit *u=view?voice_unit(0,view):NULL;
@@ -276,42 +285,10 @@ typedef struct {Unit *unit;Skin *skin;uintptr_t instance;const SrChapterCue *aut
 static _Thread_local VoiceSegment voiceSegment;
 typedef struct {Unit *unit;void *app;const char *key;int shown;} LotusDialogueDispatch;
 static _Thread_local LotusDialogueDispatch lotusDialogue;
-static uintptr_t kira_voice_donor_instance(Unit *u,Skin *skin,uint8_t variant,void *mi,uintptr_t original){
- if(!u||!skin||skin->imported||!voice_takeover_enabled()||!original||!kiraDescription||!kiraPath)return 0;
- /* Kira and lotus appearances own dedicated voice banks and cues. */
- if(kira_voice_skin(u)||lotus_voice_variant(u,skin)!=LotusNone)return 0;
- void *desc=NULL;char full[192];int used=0;
- if(kiraDescription((void *)original,&desc)||!desc||kiraPath(desc,full,sizeof(full),&used)||
-    strncmp(full,"event:/Voice/",13))return 0;
- const char *key=full+13;
- unsigned source=voice_source_id(u),donor=voice_skin_owner(skin);
- if(!source||!donor||donor==source||!battle_voice_speaker(key,source)||battle_voice_speaker(key,donor))return 0;
- /* Combat triggers such as select, break, kill and endcommand are resolved by
-    the engine through the wearer's own personality, so the instance points at
-    the wearer's recording. Recreate the appearance's own event so the skin
-    speaks instead of the original sinner; without a matching event nothing is
-    played (the old takeover policy). */
- const char *mapped=sr_voice_catalog_event_key(source,donor,key);
- if(!mapped||!sr_voice_catalog_audio(donor,mapped))return 0;
- char mappedPath[256];
- if(snprintf(mappedPath,sizeof(mappedPath),"event:/Voice/%s",mapped)>=(int)sizeof(mappedPath))return 0;
- void *str=make_string(mappedPath);uintptr_t root=str?ui_root(str):0;
- uintptr_t instance=root?((uintptr_t (*)(void *,uint8_t,void *))orig_kiraCreate)(str,variant,mi):0;
- if(root)ui_unroot(root);
- if(!instance){
-  char line[384];snprintf(line,sizeof(line),"Appearance voice remap failed source=%u donor=%u event=%s -> %s",source,donor,key,mapped);bootlog(line);
-  return 0;
- }
- kira_voice_track(u,skin,(void *)instance,"create-donor");
- char line[384];snprintf(line,sizeof(line),"Appearance voice remap source=%u donor=%u event=%s -> %s instance=%p",source,donor,key,mapped,(void *)instance);bootlog(line);
- return instance;
-}
 static uintptr_t kira_voice_create_hook(void *path,uint8_t variant,void *mi){
+ uintptr_t instance=((uintptr_t (*)(void *,uint8_t,void *))orig_kiraCreate)(path,variant,mi);
  Unit *u=multiHasView?multiRequestView:(voiceHasView||voiceView)?voiceView:voiceSegment.unit;
  Skin *skin=voice_worn_skin(u);
- uintptr_t instance=((uintptr_t (*)(void *,uint8_t,void *))orig_kiraCreate)(path,variant,mi);
- uintptr_t donor=kira_voice_donor_instance(u,skin,variant,mi,instance);
- if(donor)return donor;
  if(skin)kira_voice_track(u,skin,(void *)instance,"create");
  return instance;
 }
@@ -455,7 +432,17 @@ static void print_bubble_hook(int32_t id,void *key,float length,uint8_t custom,v
    if(!skin->chapterActor&&sr_voice_member_index((unsigned)id,literal)>=0)return;
   }
  }
- if(sourceBubble)return;
+ if(sourceBubble){
+  char literal[192];
+  if(!sr_voice_string_text(key,literal,sizeof(literal)))return;
+  if(!chapter_script_reply(u,skin,literal)){
+   /* The donor callback may arrive with the source view's ID. A failed
+      caption lookup must not discard its original caption in this call. */
+   if(voiceRegistration.unit!=u||voiceRegistration.app!=skin->app||
+      !voiceRegistration.original||voiceRegistration.key!=key)return;
+   key=voiceRegistration.original;
+  }
+ }
  ((void (*)(int,void *,float,uint8_t,void *))orig_printBubble)(id,key,length,custom,mi);
 }
 static int voice_common_event(const char *name){
@@ -505,8 +492,6 @@ static int voice_index_hook(void *path,int id,int index,void **voiceId,void **ou
  }
  return result;
 }
-typedef struct {int owner,source;void *key;} VoiceRegistration;
-static _Thread_local VoiceRegistration voiceRegistration;
 static PrivateVoiceEvent *voice_track_bank(Unit *unit,Skin *skin,void *original,ImportedWavEvent *wav,int blocked){
  if(wav&&*wav->path)return NULL;
  int mapped=0;
@@ -614,7 +599,8 @@ static uint8_t voice_timeline_hook(void *mixer,void *app,uintptr_t instance,void
 static void *voice_add_hook(uintptr_t instance,int id,int type,float volume,uint8_t custom,float length,
                             void *alternate,uint8_t blocked,void *subtitle,uint8_t duck,uint8_t interrupt,void *mi){
  typedef void *(*Add)(uintptr_t,int,int,float,uint8_t,float,void *,uint8_t,void *,uint8_t,uint8_t,void *);
- if(voiceRegistration.owner==id&&voiceRegistration.key&&alternate==voiceRegistration.key)id=voiceRegistration.source;
+ int remapped=voiceRegistration.owner==id&&voiceRegistration.key&&alternate==voiceRegistration.key;
+ if(remapped)id=voiceRegistration.source;
  Unit *u=voiceSegment.unit;Skin *skin=voiceSegment.skin;
  if(voice_takeover_enabled()&&u&&skin&&!skin->imported&&instance&&voiceSegment.instance==instance){
   unsigned owner=voice_skin_owner(skin),source=voice_source_id(u);
@@ -643,9 +629,7 @@ static void *voice_add_hook(uintptr_t instance,int id,int type,float volume,uint
  Unit *speaker=voiceSegment.instance==instance&&voiceSegment.unit?voiceSegment.unit:requester;
  Skin *paired=voice_worn_skin(speaker);
  if(paired||(!speaker&&instance)){
-  /* Only zero the stock volume when this line is actually taken over. A plain
-     appearance with nothing to replace keeps the game's own recording. */
-  if(kira_voice_track(speaker,paired,(void *)instance,"add")&&kira_voice_will_mute((void *)instance))volume=0;
+  if(kira_voice_track(speaker,paired,(void *)instance,"add"))volume=0;
  }
  PrivateVoiceEvent *previousEvent=registeringVoice;
  ImportedWavEvent *previousWav=registeringWav;
@@ -655,6 +639,13 @@ static void *voice_add_hook(uintptr_t instance,int id,int type,float volume,uint
  registeringVoice=voice_takeover_enabled()&&requester?voice_track_bank(requester,worn,(void*)instance,registeringWav,blocked):NULL;
  if(registeringWav)registeringWav->captionBlocked=blocked;
  void *result=((Add)orig_addMultiVoice)(instance,id,type,volume,custom,length,alternate,blocked,subtitle,duck,interrupt,mi);
+ if(result&&voiceRegistration.original&&speaker==voiceRegistration.unit&&
+    paired&&paired->app==voiceRegistration.app){
+  KiraVoiceEvent event;
+  if(remapped||(kira_voice_snapshot((void*)instance,&event)&&event.view==speaker->view&&
+     event.app==paired->app&&voiceRegistration.reply&&
+     !strcmp(event.key,voiceRegistration.reply)))voiceRegistration.accepted=1;
+ }
  if(!result&&registeringVoice&&registeringVoice!=previousEvent)private_voice_end(registeringVoice);
  if(!result&&registeringWav&&registeringWav!=previousWav)imported_wav_end(registeringWav);
  registeringVoice=previousEvent;
@@ -682,7 +673,10 @@ static void *voice_multi_dispatch(int id,void *key,void *view,uint8_t special,ui
  }
  if(!skin||skin->imported||owner==source||!source||((unsigned)id!=source&&(unsigned)id!=owner)||!sr_voice_string_text(key,literal,sizeof(literal)))
   return ((Multi)orig_multiVoice)(id,key,view,special,custom,length,mi);
- const char *mapped=sr_voice_catalog_event_key(source,owner,literal);
+ const char *reply=(unsigned)id==source?chapter_script_reply(u,skin,literal):NULL;
+ if(reply&&(!*reply||!sr_voice_catalog_audio(owner,reply)))
+  return ((Multi)orig_multiVoice)(id,key,view,special,custom,length,mi);
+ const char *mapped=reply?reply:sr_voice_catalog_event_key(source,owner,literal);
  /* A donor's own explicit request is authoritative even for newly released lines. */
  if(!mapped&&(unsigned)id==owner)mapped=literal;
  if(!mapped){
@@ -691,11 +685,22 @@ static void *voice_multi_dispatch(int id,void *key,void *view,uint8_t special,ui
   return ((Multi)orig_multiVoice)(id,key,view,special,custom,length,mi);
  }
  void *str=strcmp(mapped,literal)?make_string(mapped):key;
- uintptr_t root=ui_root(str);if(!root)return NULL;
+ uintptr_t root=ui_root(str);
+ if(!root)return reply?((Multi)orig_multiVoice)(id,key,view,special,custom,length,mi):NULL;
  VoiceRegistration previous=voiceRegistration;
- voiceRegistration=(VoiceRegistration){(int)owner,(int)source,str};
+ voiceRegistration=(VoiceRegistration){(int)owner,(int)source,str,u,skin->app,reply?key:NULL,reply,0};
  void *result=((Multi)orig_multiVoice)((int)owner,str,view,special,custom,length,mi);
+ int accepted=voiceRegistration.accepted;
  voiceRegistration=previous;
+ if(reply){
+  char line[220];snprintf(line,sizeof(line),"chapter script voice owner=%u donor=%u source=%s reply=%s registered=%d result=%d",
+                         source,owner,literal,reply,accepted,result!=NULL);bootlog(line);
+  ui_unroot(root);
+  if(!result&&!accepted&&voice_unit(id,view)==u&&voice_worn_skin(u)==skin&&
+     chapter_script_reply(u,skin,literal))
+   return ((Multi)orig_multiVoice)(id,key,view,special,custom,length,mi);
+  return result;
+ }
  if(!result)voice_show(view,(int)owner,str,mapped,length,custom,1);
  ui_unroot(root);return result;
 }

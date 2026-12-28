@@ -150,3 +150,28 @@ static int prepare_stock_donor_body(Skin *skin,void *prefab){
  sync_donor_body(skin);
  return 1;
 }
+
+/* Player-hosted AbnormalityAppearance prefabs are cloned through the base
+   CharacterAppearance.Initialize path. Give their serialized AbnormalityParts
+   the same init/reset sequence the enemy Initialize would run, without the
+   enemy view callbacks. Exceptions are contained so one optional part setup
+   cannot reject an otherwise valid player skin. */
+static void initialize_abnormality_parts(Skin *skin){
+ if(!skin||!skin->app)return;
+ void *parts=rfield(skin->app,"parts");
+ if(!parts)return;
+ const char *partsClass=((const char *(*)(void *))api[API_CLASS_NAME])(ui_class(parts));
+ if(!partsClass||strcmp(partsClass,"AbnormalityParts"))return;
+ void *init=find_method(ui_class(parts),"Init",1);
+ void *reset=find_method(ui_class(parts),"ResetParts",0);
+ void *initArgs[]={skin->app};
+ if(!init||!call_exc(init,parts,initArgs)){
+  bootlog("abnormality parts: Init failed on player view");
+  return;
+ }
+ if(reset&&!call_exc(reset,parts,NULL)){
+  bootlog("abnormality parts: ResetParts failed on player view");
+  return;
+ }
+ bootlog("abnormality parts: player-hosted parts initialized");
+}

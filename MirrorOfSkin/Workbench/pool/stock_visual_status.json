@@ -1,0 +1,29 @@
+{
+ "8002_Aztec_CircleAppearance": {
+  "binary": "455378352602fc60264109a195fa7ebfc7b23f38eddbb918adb57ea6362043ed",
+  "bundle": "527e3133f374888e90cffabef6cbcc68fd1e84a4a47e63eb766e46c5eb667b78",
+  "covered": 0,
+  "idle": 0,
+  "missing": 0,
+  "phase_slots": 4,
+  "segments": 0
+ },
+ "8505_RedBuddhaAppearance": {
+  "binary": "6e67bd420d9d6a5ef0693ed017843d04ca967414eb9940057d01cb68ea8ac24e",
+  "bundle": "527e3133f374888e90cffabef6cbcc68fd1e84a4a47e63eb766e46c5eb667b78",
+  "covered": 2,
+  "idle": 3,
+  "missing": 0,
+  "phase_slots": 0,
+  "segments": 6
+ },
+ "9572_Yinglong2pAppearance": {
+  "binary": "ad47ac26e17c9ce4669494d59c7ab1fdf78c91ae594120e1b38299e9397ffccb",
+  "bundle": "0bbcf5d7b6fe5a22afc1302f185387d10eed09fb736c641e4379889e5b8ec49e",
+  "covered": 0,
+  "idle": 0,
+  "missing": 4,
+  "phase_slots": 0,
+  "segments": 0
+ }
+}

@@ -108,7 +108,8 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
       if (!node) {
         node = document.createElement('div');
         node.className = 'run-log-row';
-        node.innerHTML = '<span data-log-text></span>';
+        node.innerHTML = '<span data-log-time></span><span data-log-level></span>' +
+          '<span data-log-source></span><span data-log-event></span><span data-log-text></span>';
       }
       const record = rows[index];
       node.record = record;
@@ -117,7 +118,17 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
       node.toggleAttribute('data-has-record', !!record.stream);
       node.toggleAttribute('data-alternate', index % 2 === 1);
       const text = record.text || record.summary || '';
-      record.markup ??= color(text, controls.Search.value.trim());
+      record.message ??= record.summary || text.replace(/^\[MOS\]\s*\[[^\]]*\]\s*/, '');
+      record.markup ??= color(record.message, controls.Search.value.trim());
+      const stamp = record.time || '';
+      const timeCell = node.querySelector('[data-log-time]');
+      timeCell.textContent = stamp.replace(/^\d{4}-\d\d-\d\d[ T]/, '');
+      timeCell.title = stamp;
+      const levelCell = node.querySelector('[data-log-level]');
+      levelCell.textContent = LEVEL[record.level] || record.level || '';
+      levelCell.className = record.level || '';
+      node.querySelector('[data-log-source]').textContent = record.source || '';
+      node.querySelector('[data-log-event]').textContent = record.event || '';
       const cell = node.querySelector('[data-log-text]');
       cell.innerHTML = record.markup;
       cell.title = text;
@@ -145,11 +156,16 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
     historyNotice.hidden = following;
     follow.disabled = following;
   }
+  function syncSourceTitle() {
+    const option = controls.Source.selectedOptions && controls.Source.selectedOptions[0];
+    controls.Source.title = option ? option.textContent : '';
+  }
   function updateSources(items) {
     if (!items) return;
     const selected = controls.Source.value;
     controls.Source.replaceChildren(...items.map(item=>new Option(item.label,item.id)));
     if (items.some(item=>item.id===selected)) controls.Source.value = selected;
+    syncSourceTitle();
   }
   const historyOf = page => ({before:page.before,before_anchor:page.before_anchor,stream:page.stream});
   const tailOf = page => ({after:page.after,anchor:page.anchor,stream:page.stream});
@@ -257,7 +273,8 @@ window.createRunLog = function createRunLog(root, api, endpoints = {}) {
   follow.onclick=()=>{ box.scrollTop=box.scrollHeight; updateFollow(); };
   controls.Search.oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{if(active)reset();},280);};
   for (const control of [controls.Source,controls.Level,controls.Since,controls.Until,controls.Limit])
-    control.onchange=()=>{if(active)reset();};
+    control.onchange=()=>{if(control===controls.Source)syncSourceTitle();if(active)reset();};
+  syncSourceTitle();
   function markSelected(node) {
     node.toggleAttribute('data-selected', node.record === selected);
   }
