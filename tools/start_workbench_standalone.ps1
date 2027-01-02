@@ -2,7 +2,9 @@ param([string]$Addon)
 $ErrorActionPreference = 'Stop'
 
 function Find-Python([IO.DirectoryInfo]$directory, [bool]$sourceCheckout) {
-    $embedded = 'resources\mod_loader\_internal\venv\Bins\python.exe'
+    $embeddedCandidates = @(
+        'venv\Scripts\python.exe'
+    )
     function Test-Python([string]$path) {
         if (-not $path -or -not [IO.File]::Exists($path)) { return $false }
         try {
@@ -11,13 +13,18 @@ function Find-Python([IO.DirectoryInfo]$directory, [bool]$sourceCheckout) {
             return ($LASTEXITCODE -eq 0 -and $reply -ceq 'MOS_PYTHON_OK')
         } catch { return $false }
     }
+    if ($env:FAUST_MOS_PYTHON -and (Test-Python $env:FAUST_MOS_PYTHON)) { return $env:FAUST_MOS_PYTHON }
     for ($parent = $directory; $parent; $parent = $parent.Parent) {
-        $candidate = Join-Path $parent.FullName $embedded
-        if (Test-Python $candidate) { return $candidate }
+        foreach ($embedded in $embeddedCandidates) {
+            $candidate = Join-Path $parent.FullName $embedded
+            if (Test-Python $candidate) { return $candidate }
+        }
     }
     if ($env:FAUST_LAUNCHER_ROOT) {
-        $candidate = Join-Path $env:FAUST_LAUNCHER_ROOT $embedded
-        if (Test-Python $candidate) { return $candidate }
+        foreach ($embedded in $embeddedCandidates) {
+            $candidate = Join-Path $env:FAUST_LAUNCHER_ROOT $embedded
+            if (Test-Python $candidate) { return $candidate }
+        }
     }
     $userPythons = Join-Path $env:LOCALAPPDATA 'Programs\Python'
     foreach ($install in (Get-ChildItem -LiteralPath $userPythons -Directory -Filter 'Python3*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)) {
@@ -41,8 +48,10 @@ function Find-Python([IO.DirectoryInfo]$directory, [bool]$sourceCheckout) {
             if ($drive.DriveType -ne 'Fixed' -or -not $drive.IsReady) { continue }
             foreach ($folder in (Get-ChildItem -LiteralPath $drive.RootDirectory.FullName -Directory -Filter 'FaustLauncher*' -ErrorAction SilentlyContinue)) {
                 foreach ($root in $folder.FullName, (Join-Path $folder.FullName 'FaustLauncher')) {
-                    $candidate = Join-Path $root $embedded
-                    if ([IO.File]::Exists((Join-Path $root 'FaustLauncher.exe')) -and (Test-Python $candidate)) { return $candidate }
+                    foreach ($embedded in $embeddedCandidates) {
+                        $candidate = Join-Path $root $embedded
+                        if ([IO.File]::Exists((Join-Path $root 'FaustLauncher.exe')) -and (Test-Python $candidate)) { return $candidate }
+                    }
                 }
             }
         }

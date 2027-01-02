@@ -1,16 +1,45 @@
 ﻿param([switch]$OpenWorkbench,[switch]$PickOnly,[Parameter(Position=0,ValueFromRemainingArguments=$true)][string[]]$Archives)
 $ErrorActionPreference='Stop'
 $addon=Split-Path $PSScriptRoot -Parent
-$launcher=Split-Path (Split-Path $addon -Parent) -Parent
-$relative='resources\mod_loader\_internal\venv\Bins\python.exe'
-if (-not $PickOnly) {
-    $python=Join-Path $launcher $relative
-    if (-not (Test-Path -LiteralPath $python)) {
-        $python=(Get-Command python.exe -ErrorAction Stop).Source
+function Get-MosRuntime {
+    $raw=$env:FAUST_MOS_LAUNCHER_COMMAND
+    if ($raw) {
+        try {
+            $parts=@(ConvertFrom-Json -InputObject $raw)
+            if ($parts.Count -ge 1 -and $parts[0]) { return @{Prefix=$parts;Python=$null} }
+        } catch {}
     }
+    if ($env:FAUST_MOS_PYTHON -and (Test-Path -LiteralPath $env:FAUST_MOS_PYTHON)) {
+        return @{Prefix=@($env:FAUST_MOS_PYTHON);Python=$env:FAUST_MOS_PYTHON}
+    }
+    $dataRoot=if ($env:FAUST_MOS_DATA_ROOT) { $env:FAUST_MOS_DATA_ROOT } else { Join-Path $env:APPDATA 'FaustLauncher/MOS_data' }
+    $config=Join-Path $dataRoot 'launcher_runtime.json'
+    if (Test-Path -LiteralPath $config) {
+        try {
+            $info=Get-Content -LiteralPath $config -Raw -Encoding UTF8 | ConvertFrom-Json
+            $prefix=@($info.command_prefix | ForEach-Object { [string]$_ })
+            if ($prefix.Count -ge 1 -and $prefix[0]) {
+                $python=$null
+                if ($info.python) { $python=[string]$info.python }
+                return @{Prefix=$prefix;Python=$python}
+            }
+        } catch {}
+    }
+    throw '未找到启动器内联运行时；请先通过启动器打开一次镜像幻化，或设置 FAUST_MOS_LAUNCHER_COMMAND'
+}
+function Get-MosCommand([string]$script,[string[]]$scriptArgs,[string[]]$pythonArgs=@()) {
+    $rt=Get-MosRuntime
+    $command=New-Object System.Collections.Generic.List[string]
+    foreach ($part in @($rt.Prefix)) { $command.Add([string]$part) }
+    if ($rt.Python -and $pythonArgs) { foreach ($arg in $pythonArgs) { $command.Add([string]$arg) } }
+    $command.Add($script)
+    foreach ($arg in $scriptArgs) { $command.Add([string]$arg) }
+    return ,$command.ToArray()
 }
 if ($OpenWorkbench) {
-    & $python (Join-Path $PSScriptRoot 'workbench.py') --addon $addon --host-pid $PID
+    $command=@(Get-MosCommand (Join-Path $PSScriptRoot 'workbench.py') @('--addon',$addon,'--host-pid',[string]$PID))
+    $exe=$command[0];$rest=@($command[1..($command.Length-1)])
+    & $exe @rest
     exit $LASTEXITCODE
 }
 if (-not $Archives) {
@@ -79,7 +108,9 @@ if ($PickOnly) {
 $failures=0
 foreach ($archive in $Archives) {
     Write-Host ('正在读取 '+[IO.Path]::GetFileName($archive)+'，较大的模型可能需要几分钟。')
-    & $python -B -X utf8 (Join-Path $PSScriptRoot 'skin_import.py') --addon $addon --owner-pid $PID $archive
+    $command=@(Get-MosCommand (Join-Path $PSScriptRoot 'skin_import.py') @('--addon',$addon,'--owner-pid',[string]$PID,$archive) @('-B','-X','utf8'))
+    $exe=$command[0];$rest=@($command[1..($command.Length-1)])
+    & $exe @rest
     if ($LASTEXITCODE -ne 0) { $failures++ }
 }
 if ($failures) { exit 1 }

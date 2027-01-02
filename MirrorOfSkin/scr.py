@@ -6,7 +6,7 @@ DLL status into native.log. No Frida, no bundled Python.
 """
 import ctypes as C
 from ctypes import wintypes as W
-import json, mmap, os, pathlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request, webbrowser
+import json, mmap, os, pathlib, re, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.request, webbrowser
 
 ROOT = pathlib.Path(__file__).resolve().parent if '__file__' in globals() else (pathlib.Path('addons') / ADDON_ARG['AddonName']).resolve()
 MANAGER = ADDON_ARG['AddonManager']; NAME = ADDON_ARG['AddonName']
@@ -130,7 +130,12 @@ def _load_core_module(filename, name):
 
 _DATA_MODULE = _load_data_module()
 _FEATURE_MODULE = _load_core_module('feature_settings.py', '_sinners_feature_settings')
+_RUNTIME_MODULE = _load_core_module('launcher_runtime.py', '_sinners_launcher_runtime')
 DATA_ROOT = pathlib.Path(_DATA_MODULE.prepare(ROOT))
+try:
+    _RUNTIME_MODULE.write_config(ROOT, DATA_ROOT)
+except Exception:
+    pass
 
 
 def log(message):
@@ -1090,19 +1095,6 @@ def on_unload(*unused):
 disabled = deleted = on_unload
 
 
-def _venv_python():
-    """The launcher's bundled CPython, the only interpreter that carries UnityPy."""
-    override = os.environ.get('FAUST_MOS_PYTHON')
-    if override and pathlib.Path(override).is_file():
-        return override
-    candidate = ROOT.parent.parent / 'resources/mod_loader/_internal/venv/Bins/python.exe'
-    if candidate.is_file():
-        return str(candidate)
-    if not getattr(sys, 'frozen', False):
-        return sys.executable
-    return shutil.which('python')
-
-
 def _local_version():
     try:
         return json.loads((ROOT / 'addon_info.json').read_text(encoding='utf-8-sig')).get('version')
@@ -1126,16 +1118,15 @@ def _published_server():
 
 
 def _start_workbench_server(game_pid):
-    """Run workbench.py with the launcher's own Python.
+    """Run workbench.py with the launcher's embedded Python/UnityPy runtime.
 
-    The service must live in a separate interpreter: the frozen launcher is
-    CPython 3.14 while UnityPy only exists as a cp39 extension inside the
-    mod-loader venv.
+    New launchers ship UnityPy inside ``_internal`` and expose an inline
+    script entry, so the service is started as a child of the launcher host
+    (or with the current Python in a source checkout).
     """
-    python = _venv_python()
-    if not python:
-        warn('未找到工作台 Python')
-        return None
+    workbench_args = ['--addon', str(ROOT), '--no-browser', '--host-pid', str(os.getpid())]
+    if game_pid:
+        workbench_args.extend(['--game-pid', str(game_pid)])
 
     # Reuse a server an earlier launch left running, but never one built from a
     # different plugin version.
@@ -1157,10 +1148,11 @@ def _start_workbench_server(game_pid):
             warn('上一个工作台尚在收尾，请稍后打开')
             return None
 
-    args = [python, str(ROOT / 'Workbench' / 'workbench.py'), '--addon', str(ROOT),
-            '--no-browser', '--host-pid', str(os.getpid())]
-    if game_pid:
-        args.extend(['--game-pid', str(game_pid)])
+    try:
+        args = _RUNTIME_MODULE.command(ROOT, ROOT / 'Workbench' / 'workbench.py', *workbench_args)
+    except Exception as exc:
+        warn('未找到工作台 Python：' + str(exc))
+        return None
     from python_process_manager import PythonProcessManager
     processes = getattr(MANAGER, '_mos_workbench_processes', None)
     if processes is None:
@@ -1169,11 +1161,11 @@ def _start_workbench_server(game_pid):
     ready = False
     try:
         deadline = time.monotonic() + 60
+        env = _RUNTIME_MODULE.child_env(ROOT, dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT)))
         with tempfile.TemporaryFile() as output:
             child = processes.spawn(args, role='LONG_RUNNING_SERVICE', task_id='workbench',
                                     cwd=str(ROOT), stdout=output, stderr=subprocess.STDOUT,
-                                    env=dict(os.environ, FAUST_MOS_DATA_ROOT=str(DATA_ROOT),
-                                             PYTHONIOENCODING='utf-8', PYTHONUTF8='1'),
+                                    env=env,
                                     creationflags=subprocess.CREATE_NO_WINDOW)
             url = None
             while time.monotonic() < deadline:

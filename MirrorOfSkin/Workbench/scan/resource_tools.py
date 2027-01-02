@@ -1,9 +1,10 @@
-"""UnityPy is part of the launcher's mod-loader interpreter; import it directly.
+"""UnityPy is part of the launcher host runtime; import it directly.
 
-The bundled CPython already carries UnityPy, Pillow and the native texture and
-audio decoders, so nothing is downloaded, verified or probed here. A caller that
-reaches this module in an interpreter without UnityPy gets one clear message
-instead of a bare ModuleNotFoundError from a deep call site.
+New launchers embed UnityPy, Pillow and the native texture/audio decoders in
+``_internal``, so scripts running in the launcher host (or its inline script
+entry) can import UnityPy directly. A caller that reaches this module in an
+interpreter without UnityPy gets one clear message instead of a bare
+ModuleNotFoundError from a deep call site.
 """
 import importlib
 import sys
@@ -27,7 +28,7 @@ def unity():
                 _unity = importlib.import_module('UnityPy')
             except ImportError as exc:
                 raise ImportError(
-                    '资源读取组件 UnityPy 不可用；请使用启动器自带的 Python 运行工作台'
+                    '资源读取组件 UnityPy 不可用；请通过启动器宿主运行工作台'
                 ) from exc
             _unity.config.FALLBACK_UNITY_VERSION = UNITY_FALLBACK
         return _unity

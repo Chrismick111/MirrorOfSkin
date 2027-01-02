@@ -8,6 +8,13 @@ def _mos_data():
 
 mos_data=_mos_data()
 
+def _runtime_module():
+    path=pathlib.Path(__file__).resolve().parents[1]/'core'/'launcher_runtime.py'
+    spec=importlib.util.spec_from_file_location('_fx_launcher_runtime',path)
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+
+runtime=_runtime_module()
+
 def _process_manager(data):
     path=pathlib.Path(__file__).resolve().parents[1]/'core'/'python_process_manager.py'
     spec=importlib.util.spec_from_file_location('_fx_python_process_manager',path)
@@ -15,11 +22,9 @@ def _process_manager(data):
     return module.PythonProcessManager(data)
 
 def launcher_python(root):
-    base=pathlib.Path(root).parent.parent/'resources/mod_loader/_internal/venv'
-    for relative in ('Bins/python.exe','Scripts/python.exe'):
-        path=base/relative
-        if path.is_file():return path
-    raise RuntimeError('找不到启动器 Python，请检查启动器安装')
+    python=runtime.find_python(root)
+    if not python:raise RuntimeError('找不到启动器 Python，请检查启动器安装')
+    return pathlib.Path(python)
 
 def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
     addon=pathlib.Path(root);data=mos_data.data_dir();active=mos_data.path(addon,'fx-active.bin')
@@ -33,12 +38,14 @@ def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
         if not isinstance(state,dict) or type(state.get('enabled')) is not bool or not isinstance(state.get('name'),str):raise ValueError('特效启用状态无效')
         if not state['enabled']:log('特效方案未启用');return False
         if cancelled and cancelled():raise RuntimeError('特效准备已取消')
-        exe=pathlib.Path(python_exe) if python_exe else launcher_python(addon)
+        if python_exe:command=[str(python_exe),'-B',str(runner),str(data),str(game_dir)]
+        else:command=runtime.command(addon,runner,str(data),str(game_dir),python_flags=('-B',))
         log('正在读取游戏资源并准备特效方案，首次建立索引可能需要几分钟')
         manager=_process_manager(data)
-        process=manager.spawn([str(exe),'-B',str(runner),str(data),str(game_dir)],cwd=str(addon),task_id='prepare-effect-snapshot',
+        env=runtime.child_env(addon,dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
+        process=manager.spawn(command,cwd=str(addon),task_id='prepare-effect-snapshot',
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',errors='replace',
-            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),env=env)
         deadline=time.monotonic()+timeout
         try:
             while True:

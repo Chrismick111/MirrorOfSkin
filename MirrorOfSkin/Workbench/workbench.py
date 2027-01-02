@@ -4,6 +4,7 @@ from pathlib import Path
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
 import _module_paths
+import launcher_runtime
 import prepare_view
 import mos_data
 import feature_settings
@@ -99,8 +100,9 @@ def _portrait_run(root):
  try:
   script=_workbench_script('resource_scan.py')
   flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
-  env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
-  proc=_spawn_child([sys.executable,str(script),'--addon',str(root)],cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='portrait-scan')
+  env=launcher_runtime.child_env(root,dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
+  command=launcher_runtime.command(root,script,'--addon',str(root))
+  proc=_spawn_child(command,cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='portrait-scan')
   timer=threading.Timer(3600,_CHILDREN.cancel,args=(proc,'portrait scan timeout'))
   timer.daemon=True
   timer.start()
@@ -626,7 +628,9 @@ def start_scan(root):
    flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
    env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
    env['FAUST_SCAN_RUN']=str(SCAN['started'])
-   proc=_spawn_child([sys.executable,str(script),'--addon',str(root)],cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='unit-scan')
+   env=launcher_runtime.child_env(root,env)
+   command=launcher_runtime.command(root,script,'--addon',str(root))
+   proc=_spawn_child(command,cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='unit-scan')
    try:stdout,stderr=proc.communicate(timeout=3600)
    except BaseException:
     _CHILDREN.cancel(proc, reason='unit scan interrupted or timed out');proc.communicate();raise
@@ -696,6 +700,8 @@ class WorkbenchServer(ThreadingHTTPServer):
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--addon',required=True);ap.add_argument('--no-browser',action='store_true');ap.add_argument('--host-pid',type=int);ap.add_argument('--game-pid',type=int);ap.add_argument('--startup-pid',type=int);args=ap.parse_args()
  data_root=mos_data.data_dir()
+ try:launcher_runtime.write_config(args.addon,data_root)
+ except Exception:pass
  instance=instance_control.Instance(data_root)
  if not instance.acquire():
   try:

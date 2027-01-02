@@ -17,6 +17,10 @@ def _data_module():
     path=pathlib.Path(__file__).resolve().parent/'Workbench'/'core'/'mos_data.py'
     spec=_ilu.spec_from_file_location('_weekly_mos_data',path);module=_ilu.module_from_spec(spec);spec.loader.exec_module(module);return module
 
+def _runtime_module():
+    path=pathlib.Path(__file__).resolve().parent/'Workbench'/'core'/'launcher_runtime.py'
+    spec=_ilu.spec_from_file_location('_weekly_launcher_runtime',path);module=_ilu.module_from_spec(spec);spec.loader.exec_module(module);return module
+
 _DATA=_data_module()
 _DATA_ROOT=_DATA.prepare(pathlib.Path(__file__).resolve().parent)
 
@@ -99,19 +103,19 @@ def _run_owned(root,stop,log):
     if stop.is_set():
         finish(root,slot,-1,'插件关闭，自动检测未执行')
         return
-    python=root.parent.parent/'resources/mod_loader/_internal/venv/Bins/python.exe'
     try:
         from python_process_manager import PythonProcessManager
-        if not python.is_file():raise FileNotFoundError('启动器自带 Python 不存在: '+str(python))
+        runtime=_runtime_module()
         flags=getattr(subprocess,'CREATE_NO_WINDOW',0)|getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0)
-        env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
+        env=runtime.child_env(root,dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
         # Redirect to temporary files: a verbose scanner must not block on a full pipe.
         with tempfile.TemporaryFile() as out:
             base=root/'Workbench';scan_script=base/'scan'/'scan_units.py'
             if not scan_script.is_file():scan_script=next((p for p in base.rglob('scan_units.py') if p.is_file()),base/'scan_units.py')
             processes = PythonProcessManager(_DATA_ROOT)
-            proc = processes.spawn([str(python), str(scan_script), '--addon', str(_DATA_ROOT), '--weekly',
-                                    '--owner-pid', str(os.getpid())],
+            command=runtime.command(root,scan_script,'--addon',str(_DATA_ROOT),'--weekly',
+                                    '--owner-pid',str(os.getpid()))
+            proc = processes.spawn(command,
                                    role='BACKGROUND_TASK', task_id='weekly-scan',
                                    cwd=str(root), stdout=out, stderr=subprocess.STDOUT, creationflags=flags, env=env)
             deadline=time.monotonic()+3600
