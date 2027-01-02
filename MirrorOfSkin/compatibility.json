@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "version": "1.5.25",
+ "version": "1.5.26",
  "dll": "SinnersNative-v64.dll",
  "protocol": 75,
  "platform": "windows-amd64",
  "cpu": "x86-64 baseline",
  "tested_launcher": "0.8.9-release.fix.4",
  "package_files": {
-  "addon_info.json": "8035b154fe3624bf120f56596c743ee929a3984fec634a394efcef2c516a3d75",
+  "addon_info.json": "519c95e03877d503833e6e4f8f2080dd3b618e9e12702d83a8ead27503663ba5",
   "Assets/Migrations/roland-v1.json": "0ec88a1318fcb540e56c32fde77fccee2efdd45658cec2226169c48793c9e675",
   "Assets/Roland/appearance.json": "601769881b787a8359cc8cdf0c309503143b6935fe33db065188b280ffb5d6f5",
   "Assets/Roland/author-notice.txt": "c6db59fbd9018f2034cd9450803064f152f1b6c8381cb95df9b798e56d80c9c8",
@@ -49,7 +49,7 @@
   "icon.png": "8cad80e3ab75f2e41cbe9417bcc99fafc9f47128d6f39843c8f4ff969bef1d30",
   "import-appearance.cmd": "60bc30b0d2e3d9502d62895e4dcc4495daeab553db29e5a20eef091b0e0c99e0",
   "release_compatibility.py": "c58552366ec295d09a0152e564107a1914487f4725f5eb5e595f6358ecb5f995",
-  "scr.py": "6cf2d7101a330a75c71348ee9fd62d245b25ab2b01e2a57cc9396e2bb854fc25",
+  "scr.py": "c899e98c7b9f9e631facedefed69c15ac0e145e049f50b97d04dcf6442e70adc",
   "settings.example.json": "22e68c371bf7588a466d9722ad631325ba8652786dcc6ae79abbdd7a13d47fde",
   "Settings.ps1": "c0b7171432f2394c729993a9cfe93110924ec993987d001633140f3d107bcf8a",
   "SinnersNative-v64.dll": "ed83e844e1f6fc1bdfce50f3b958237b79cd26fa6b0b5688c7646d9ccf5797ad",
@@ -250,7 +250,7 @@
   "api-ms-win-crt-heap-l1-1-0.dll",
   "api-ms-win-crt-math-l1-1-0.dll"
  ],
- "validation_note": "1.5.25 适配新版启动器宿主内联运行时：打包版启动器不再依赖独立 Python 进程，工作台服务与扫描任务在启动器进程内运行，修复部分用户面板无法打开的问题。",
+ "validation_note": "1.5.26 修复源码版启动器经 venv 重定向器启动工作台时被误判为启动失败、面板无法打开的问题；WarpHook 导出解析失效时回退到启动器内置解析器，修复面板设置无法作用到游戏的问题。",
  "local_skin_import": 1,
  "import_package_folders": 1,
  "framepack_dialogue": 1

@@ -842,7 +842,7 @@ def worker():
                     continue
                 # WarpHook owns the export mapping cache and its refresh policy.
                 import warphook
-                result = {'mapping': warphook.resolve_exports()}
+                result = {'mapping': _resolve_il2cpp_mapping(warphook, mods)}
                 result['ok'] = bool(result['mapping'])
                 if not result.get('ok'):
                     raise RuntimeError(result.get('reason', 'il2cpp API mapping failed'))
@@ -1103,6 +1103,59 @@ def _local_version():
         return None
 
 
+_EXPORT_FALLBACK = {'key': None, 'mapping': None, 'retry_at': 0.0}
+
+
+def _resolve_il2cpp_mapping(warphook, mods):
+    """Return the obfuscated il2cpp export mapping for the running game.
+
+    WarpHook is the normal source.  Some WarpHook builds shipped with older
+    launchers import ``functions.base.il2cpp_exports`` which no longer exists
+    after the launcher moved its modules, so ``resolve_exports`` returns an
+    empty dict without raising.  Fall back to the launcher's current module
+    path instead of leaving native injection permanently disabled.
+    """
+    mapping = {}
+    try:
+        mapping = dict(warphook.resolve_exports() or {})
+    except Exception:
+        mapping = {}
+    if mapping:
+        return mapping
+    try:
+        gameassembly = pathlib.Path(mods['gameassembly.dll'].path)
+        game_dir = gameassembly.parent
+        info = gameassembly.stat()
+        key = (str(game_dir).lower(), info.st_size, info.st_mtime_ns)
+    except (KeyError, OSError, AttributeError):
+        return {}
+    now = time.monotonic()
+    cache = _EXPORT_FALLBACK
+    if cache['key'] == key:
+        if cache['mapping']:
+            return dict(cache['mapping'])
+        if now < cache['retry_at']:
+            return {}
+    names = ''
+    try:
+        names = warphook.names_table() or ''
+    except Exception:
+        pass
+    import importlib
+    for module_name in ('functions.base.runtime.il2cpp_exports', 'functions.base.il2cpp_exports'):
+        try:
+            module = importlib.import_module(module_name)
+            resolved = module.resolve(str(game_dir), refresh=False, names_path=names)
+        except Exception:
+            continue
+        candidate = dict(resolved.get('mapping') or {}) if isinstance(resolved, dict) else {}
+        if candidate:
+            cache.update(key=key, mapping=candidate, retry_at=0.0)
+            return dict(candidate)
+    cache.update(key=key, mapping=None, retry_at=now + 15.0)
+    return {}
+
+
 def _published_server():
     """URL and ping of a live workbench server published by an earlier launch."""
     try:
@@ -1116,6 +1169,37 @@ def _published_server():
     if not ping.get('workbench'):
         return None
     return url, ping
+
+
+def _same_process_family(pid, ancestor):
+    """Whether ``pid`` is ``ancestor`` or one of its descendants.
+
+    ``venv/Scripts/python.exe`` on Windows is a redirector that spawns the
+    real base interpreter as a child, so the workbench PID published by the
+    server differs from the Popen PID returned for the redirector.
+    """
+    try:
+        pid, ancestor = int(pid), int(ancestor)
+    except (TypeError, ValueError):
+        return False
+    if not pid or not ancestor:
+        return False
+    if pid == ancestor:
+        return True
+    try:
+        parents = {int(row.pid): int(row.parent)
+                   for row in snapshot(0x2, 0, Process, 'Process32')}
+    except OSError:
+        return False
+    current = pid
+    for _ in range(8):
+        parent = parents.get(current)
+        if not parent or parent == current:
+            return False
+        if parent == ancestor:
+            return True
+        current = parent
+    return False
 
 
 def _start_embedded_workbench_server(game_pid):
@@ -1220,7 +1304,7 @@ def _start_workbench_server(game_pid):
                 if STOP.is_set() or _GAME_STATE[0] != _PANEL_EPOCH or child.poll() is not None:
                     break
                 published = _published_server()
-                if published and published[1].get('pid') == child.pid:
+                if published and _same_process_family(published[1].get('pid'), child.pid):
                     url = published[0]
                     break
                 if published and published[1].get('processLifecycle') == 1:
