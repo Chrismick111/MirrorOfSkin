@@ -53,6 +53,7 @@ try:
 except Exception:
  pass
 _BUILD_FILE='Workbench/server_build.json'
+_INLINE_STOPPED=None
 
 _PORTRAIT_LOCK=threading.Lock()
 _PORTRAIT_THREAD=None
@@ -70,6 +71,9 @@ def _workbench_script(name):
  for path in base.rglob(name):
   if path.is_file():return path
  return base/name
+def _load_script_module(script,name):
+ spec=importlib.util.spec_from_file_location(name,script)
+ module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
 def _stop_children():
  _CHILDREN.close()
 
@@ -99,23 +103,27 @@ def _portrait_run(root):
  timer=None
  try:
   script=_workbench_script('resource_scan.py')
-  flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
-  env=launcher_runtime.child_env(root,dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
-  command=launcher_runtime.command(root,script,'--addon',str(root))
-  proc=_spawn_child(command,cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='portrait-scan')
-  timer=threading.Timer(3600,_CHILDREN.cancel,args=(proc,'portrait scan timeout'))
-  timer.daemon=True
-  timer.start()
   details=[];result={}
-  for line in proc.stdout:
-   try:
-    event=json.loads(line)
-    extra={k:v for k,v in event.items() if k not in ('stage','done','total','message')}
-    if event.get('stage')=='done':result=event
-    elif event.get('stage')=='error':details.append(event.get('message','资源读取失败'))
-    else:_portrait_update('download',event.get('done',0),event.get('total',0),event.get('message','正在检索本地游戏资源'),**extra)
-   except (ValueError,TypeError):details.append(line.strip())
-  code=proc.wait()
+  def apply_event(event):
+   extra={k:v for k,v in event.items() if k not in ('stage','done','total','message')}
+   if event.get('stage')=='done':result.update(event)
+   elif event.get('stage')=='error':details.append(event.get('message','资源读取失败'))
+   else:_portrait_update('download',event.get('done',0),event.get('total',0),event.get('message','正在检索本地游戏资源'),**extra)
+  if launcher_runtime.is_host_mode(root):
+   module=_load_script_module(script,'_mos_resource_scan_inline')
+   code=module.main(['--addon',str(root)],emit_hook=apply_event)
+  else:
+   flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
+   env=launcher_runtime.child_env(root,dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
+   command=launcher_runtime.command(root,script,'--addon',str(root))
+   proc=_spawn_child(command,cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='portrait-scan')
+   timer=threading.Timer(3600,_CHILDREN.cancel,args=(proc,'portrait scan timeout'))
+   timer.daemon=True
+   timer.start()
+   for line in proc.stdout:
+    try:apply_event(json.loads(line))
+    except (ValueError,TypeError):details.append(line.strip())
+   code=proc.wait()
   if code:raise RuntimeError((details[-1] if details else '本地资源检索失败，请确认游戏已安装并运行过')[:400])
   with _PORTRAIT_LOCK:_PORTRAIT_JOB['result']=result
   _portrait_update('done',1,1,result.get('message','本地资源检索完成'))
@@ -625,20 +633,28 @@ def start_scan(root):
  def work():
   try:
    script=_workbench_script('scan_units.py')
-   flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
-   env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
-   env['FAUST_SCAN_RUN']=str(SCAN['started'])
-   env=launcher_runtime.child_env(root,env)
-   command=launcher_runtime.command(root,script,'--addon',str(root))
-   proc=_spawn_child(command,cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='unit-scan')
-   try:stdout,stderr=proc.communicate(timeout=3600)
-   except BaseException:
-    _CHILDREN.cancel(proc, reason='unit scan interrupted or timed out');proc.communicate();raise
-   finally:_forget_child(proc)
+   if launcher_runtime.is_host_mode(root):
+    import io
+    module=_load_script_module(script,'_mos_scan_units_inline')
+    out=io.StringIO();err=io.StringIO()
+    code=module.main(['--addon',str(root)],stdout=out,stderr=err)
+    stdout=out.getvalue();stderr=err.getvalue()
+   else:
+    flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
+    env=dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1')
+    env['FAUST_SCAN_RUN']=str(SCAN['started'])
+    env=launcher_runtime.child_env(root,env)
+    command=launcher_runtime.command(root,script,'--addon',str(root))
+    proc=_spawn_child(command,cwd=str(root),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',errors='replace',creationflags=flags,env=env,role='BACKGROUND_TASK',task_id='unit-scan')
+    try:stdout,stderr=proc.communicate(timeout=3600)
+    except BaseException:
+     _CHILDREN.cancel(proc, reason='unit scan interrupted or timed out');proc.communicate();raise
+    finally:_forget_child(proc)
+    code=proc.returncode
    SCAN['log']=(stdout or '')[-4000:]
-   if proc.returncode!=0:
-    detail=((stderr or stdout or '').strip()[-4000:] or '扫描退出码 %d'%proc.returncode)
-    SCAN['error']=scan_error_text(proc.returncode)
+   if code!=0:
+    detail=((stderr or stdout or '').strip()[-4000:] or '扫描退出码 %d'%code)
+    SCAN['error']=scan_error_text(code)
     # 页面只说一句能用的话，真正的 traceback 落到插件目录里，排查时能拿到。
     try:(pathlib.Path(root)/'Workbench/scan_last_error.txt').write_text(detail,encoding='utf-8')
     except OSError:pass
@@ -697,8 +713,20 @@ class WorkbenchServer(ThreadingHTTPServer):
   self.stopping=threading.Event()
   super().__init__(*args)
 
-def main():
- ap=argparse.ArgumentParser();ap.add_argument('--addon',required=True);ap.add_argument('--no-browser',action='store_true');ap.add_argument('--host-pid',type=int);ap.add_argument('--game-pid',type=int);ap.add_argument('--startup-pid',type=int);args=ap.parse_args()
+def main(argv=None):
+ ap=argparse.ArgumentParser();ap.add_argument('--addon',required=True);ap.add_argument('--no-browser',action='store_true');ap.add_argument('--host-pid',type=int);ap.add_argument('--game-pid',type=int);ap.add_argument('--startup-pid',type=int);args=ap.parse_args(argv)
+ return _serve(args,inline=False,stop_event=None)
+
+def serve_inline(addon_root,host_pid=None,game_pid=None,stop_event=None):
+ """Start the workbench server in the current launcher host process."""
+ global _INLINE_STOPPED
+ _INLINE_STOPPED=threading.Event()
+ args=argparse.Namespace(addon=str(addon_root),no_browser=True,
+                         host_pid=int(host_pid if host_pid is not None else os.getpid()),
+                         game_pid=int(game_pid) if game_pid else None,startup_pid=None)
+ return _serve(args,inline=True,stop_event=stop_event)
+
+def _serve(args,*,inline=False,stop_event=None):
  data_root=mos_data.data_dir()
  try:launcher_runtime.write_config(args.addon,data_root)
  except Exception:pass
@@ -707,10 +735,12 @@ def main():
   try:
    url=instance.existing()
    if not args.startup_pid:instance.attach(url,args.host_pid,args.game_pid)
-   print(url,flush=True)
-   if not args.no_browser:webbrowser.open(url)
+   if not inline:
+    print(url,flush=True)
+    if not args.no_browser:webbrowser.open(url)
+   elif _INLINE_STOPPED is not None:_INLINE_STOPPED.set()
+   return url
   finally:instance.close()
-  return
  lifetime=host_lifetime.Lifetime()
  if args.startup_pid:lifetime.register(args.startup_pid)
  else:lifetime.register(args.host_pid if args.host_pid or args.no_browser else os.getpid(),args.game_pid)
@@ -1029,19 +1059,8 @@ def main():
   build_path.write_text(json.dumps({'version':_STARTUP_VERSION,'pid':os.getpid()}),encoding='utf-8')
  except OSError:
   pass
- server.daemon_threads=False;url=f'http://127.0.0.1:{server.server_port}/{token}/';instance.publish(url);print(url,flush=True)
- if not args.no_browser:
-  ticket=lifetime.browser_open(args.startup_pid or args.host_pid or os.getpid())
-  if not webbrowser.open(url+'#mos-window='+ticket):
-   lifetime.release(args.startup_pid or args.host_pid or os.getpid())
- contained=host_lifetime.contain_descendants()
- if contained is False:
-  print('MOS: 外层 Job 不允许嵌套工作台 Job，逐任务 Job 继续验证归属',flush=True)
- resource_catalog.resource_tools.prepare_in_background()
- lifetime.watch(server)
- try:server.serve_forever(poll_interval=.1)
- except KeyboardInterrupt:pass
- finally:
+ server.daemon_threads=False;url=f'http://127.0.0.1:{server.server_port}/{token}/';instance.publish(url)
+ def cleanup():
   try:(data_root/_BUILD_FILE).unlink(missing_ok=True)
   except OSError:pass
   server.stopping.set()
@@ -1060,5 +1079,39 @@ def main():
    finally:
     lifetime.close()
     instance.close()
+    if inline and _INLINE_STOPPED is not None:_INLINE_STOPPED.set()
+ if inline:
+  if stop_event is not None:
+   def _watch_stop():
+    while not lifetime.closed.is_set():
+     if stop_event.wait(.2):
+      try:server.shutdown()
+      except Exception:pass
+      return
+   threading.Thread(target=_watch_stop,name='MOS-WorkbenchInlineStop',daemon=True).start()
+  resource_catalog.resource_tools.prepare_in_background()
+  started=threading.Event()
+  def _run_inline():
+   started.set()
+   try:server.serve_forever(poll_interval=.1)
+   except KeyboardInterrupt:pass
+   finally:cleanup()
+  threading.Thread(target=_run_inline,name='MOS-WorkbenchInline',daemon=True).start()
+  started.wait(2)
+  lifetime.watch(server)
+  return url
+ print(url,flush=True)
+ if not args.no_browser:
+  ticket=lifetime.browser_open(args.startup_pid or args.host_pid or os.getpid())
+  if not webbrowser.open(url+'#mos-window='+ticket):
+   lifetime.release(args.startup_pid or args.host_pid or os.getpid())
+ contained=host_lifetime.contain_descendants()
+ if contained is False:
+  print('MOS: 外层 Job 不允许嵌套工作台 Job，逐任务 Job 继续验证归属',flush=True)
+ resource_catalog.resource_tools.prepare_in_background()
+ lifetime.watch(server)
+ try:server.serve_forever(poll_interval=.1)
+ except KeyboardInterrupt:pass
+ finally:cleanup()
 if __name__=='__main__':main()
 

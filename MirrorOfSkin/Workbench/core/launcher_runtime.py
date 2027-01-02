@@ -323,15 +323,33 @@ def resolve(addon_root=None):
     python = find_python(addon_root)
     if python:
         return {'prefix': [python], 'python': python, 'inline': False, 'source': 'configured-python'}
+    if is_frozen_launcher():
+        # The packaged launcher embeds Python and UnityPy in ``_internal`` but
+        # exposes no standalone interpreter or generic script CLI.  Addon code
+        # already runs inside that host, so helper work must be executed
+        # inline in the launcher process instead of spawning another process.
+        return {'prefix': None, 'python': None, 'inline': True, 'host': True,
+                'source': 'launcher-host'}
     raise RuntimeError(
-        '未找到启动器内联脚本入口；请使用包含 UnityPy 内嵌运行时的 FaustLauncher，'
+        '未找到可用的 Python 运行时；请通过 FaustLauncher 运行，'
         '或通过 FAUST_MOS_PYTHON 指定带 UnityPy 的 Python'
     )
+
+
+def is_host_mode(addon_root=None):
+    """Whether helper work must run inside the current launcher host process."""
+    try:
+        info = resolve(addon_root)
+    except RuntimeError:
+        return False
+    return bool(info.get('host'))
 
 
 def command(addon_root, script, *args, python_flags=()):
     """Build the command line that runs ``script`` with ``args``."""
     info = resolve(addon_root)
+    if info.get('host') or not info.get('prefix'):
+        raise RuntimeError('当前启动器宿主没有独立脚本进程，请在宿主进程内联运行脚本')
     cmd = list(info['prefix'])
     if not info['inline'] and python_flags:
         cmd.extend(str(flag) for flag in python_flags)
@@ -362,7 +380,7 @@ def child_env(addon_root=None, base=None):
             env[_ENV_PYTHON] = info['python']
         else:
             env.pop(_ENV_PYTHON, None)
-        if info.get('inline'):
+        if info.get('inline') and info.get('prefix'):
             env[_ENV_COMMAND] = json.dumps(info['prefix'], ensure_ascii=False)
         else:
             env.pop(_ENV_COMMAND, None)
@@ -375,8 +393,9 @@ def runtime_config(addon_root, data_root=None):
         'schema': 1,
         'source': info['source'],
         'inline': bool(info['inline']),
+        'host': bool(info.get('host')),
         'python': info.get('python'),
-        'command_prefix': info['prefix'],
+        'command_prefix': info.get('prefix') or [],
         'updated': int(time.time()),
     }
 

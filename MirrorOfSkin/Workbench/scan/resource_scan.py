@@ -9,8 +9,14 @@ from file_lock import FileLock
 # 外观 prefab 的容器路径前缀；catalog_index.PREFAB_PREFIX 与之相同。
 _PREFAB_PREFIX='Assets/Resources_moved/Prefab/SD/'
 
+_EMIT_HOOK = None
+
 def emit(stage,done=0,total=0,message='',**extra):
-    print(json.dumps(dict(stage=stage,done=done,total=total,message=message,**extra),ensure_ascii=False),flush=True)
+    data=dict(stage=stage,done=done,total=total,message=message,**extra)
+    if _EMIT_HOOK is not None:
+        _EMIT_HOOK(data)
+        return
+    print(json.dumps(data,ensure_ascii=False),flush=True)
 
 def read(path):
     try:
@@ -315,12 +321,14 @@ def targeted(root,cache,unity,ids,*,max_newest=400,game=None):
          (len(added),len(wanted),scanned,len(bundles)),count=len(added),missing=len(unresolved))
     return dict(artwork,scanned=scanned,total_bundles=len(bundles),unresolved_targets=unresolved)
 
-def main():
+def main(argv=None, emit_hook=None):
+    global _EMIT_HOOK
+    _EMIT_HOOK = emit_hook
     parser=argparse.ArgumentParser();parser.add_argument('--addon',required=True);parser.add_argument('--cache');parser.add_argument('--game')
     parser.add_argument('--targeted',action='store_true',help='only restore portraits for --ids')
     parser.add_argument('--ids',default='',help='comma-separated identity ids for targeted restore')
     parser.add_argument('--max-newest',type=int,default=400,help='index at most this many newest bundles first')
-    args=parser.parse_args();root=pathlib.Path(args.addon)
+    args=parser.parse_args(argv);root=pathlib.Path(args.addon)
     try:
         import scan_units
         from resource_tools import unity

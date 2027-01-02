@@ -960,6 +960,7 @@ _GAME_STATE = (0, None)
 _PANEL_EPOCH = 0
 _WORKBENCH_URL = None
 _WORKBENCH_WINDOW = None
+_INLINE_WORKBENCH = None
 _WEEKLY_STOP = threading.Event()
 _weekly = None
 _weekly_thread = None
@@ -1117,12 +1118,52 @@ def _published_server():
     return url, ping
 
 
+def _start_embedded_workbench_server(game_pid):
+    """Run the workbench HTTP service inside the launcher host process.
+
+    Packaged launchers keep Python and UnityPy inside ``_internal`` and run
+    addon scripts in-process, but do not expose a standalone interpreter or a
+    generic script CLI.  Starting the server in a daemon thread lets the panel
+    open without spawning another executable.
+    """
+    global _INLINE_WORKBENCH
+    import importlib.util
+    previous = _INLINE_WORKBENCH
+    stopped = getattr(previous, '_INLINE_STOPPED', None) if previous is not None else None
+    if stopped is not None and not stopped.is_set():
+        stopped.wait(8)
+    script = ROOT / 'Workbench' / 'workbench.py'
+    try:
+        name = '_sinners_workbench_inline_' + str(int(time.time() * 1000))
+        spec = importlib.util.spec_from_file_location(name, script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        url = module.serve_inline(ROOT, host_pid=os.getpid(), game_pid=game_pid, stop_event=STOP)
+    except Exception:
+        warn('工作台服务内联启动失败：' + traceback.format_exc())
+        return None
+    _INLINE_WORKBENCH = module
+    if not isinstance(url, str) or not re.fullmatch(_URL_PATTERN, url):
+        warn('工作台服务未返回地址')
+        return None
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if STOP.is_set():
+            return None
+        ping = _panel_request(url, 'instance-ping')
+        if ping.get('workbench') and ping.get('version') == _local_version():
+            return url
+        time.sleep(.1)
+    warn('工作台服务内联启动后未响应')
+    return None
+
+
 def _start_workbench_server(game_pid):
     """Run workbench.py with the launcher's embedded Python/UnityPy runtime.
 
-    New launchers ship UnityPy inside ``_internal`` and expose an inline
-    script entry, so the service is started as a child of the launcher host
-    (or with the current Python in a source checkout).
+    New launchers ship UnityPy inside ``_internal``.  In a packaged launcher
+    the workbench service is embedded in the current host process; source
+    checkouts and launchers with an inline script entry spawn a helper process.
     """
     workbench_args = ['--addon', str(ROOT), '--no-browser', '--host-pid', str(os.getpid())]
     if game_pid:
@@ -1148,6 +1189,13 @@ def _start_workbench_server(game_pid):
             warn('上一个工作台尚在收尾，请稍后打开')
             return None
 
+    try:
+        runtime = _RUNTIME_MODULE.resolve(ROOT)
+    except Exception as exc:
+        warn('未找到工作台运行时：' + str(exc))
+        return None
+    if runtime.get('host') or not runtime.get('prefix'):
+        return _start_embedded_workbench_server(game_pid)
     try:
         args = _RUNTIME_MODULE.command(ROOT, ROOT / 'Workbench' / 'workbench.py', *workbench_args)
     except Exception as exc:

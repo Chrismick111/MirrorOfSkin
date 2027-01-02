@@ -22,6 +22,16 @@ import time
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 import _module_paths
 
+_OUT = None
+_ERR = None
+
+def _emit(*args, **kwargs):
+    kwargs.setdefault('file', _OUT if _OUT is not None else sys.stdout)
+    print(*args, **kwargs)
+
+def _emit_err(*args, **kwargs):
+    print(*args, file=_ERR if _ERR is not None else sys.stderr, **kwargs)
+
 PRE = 'Assets/Resources_moved/Prefab/'
 # 外观名不只「10101_XxxAppearance」一种：还有 Fools_9999_VergiliusAppearance、
 # 8375A_...（编号后带字母）、1450_...Appearance2p（尾部变体）。早期只认第一种，
@@ -474,7 +484,10 @@ def scan_bundle(path, unity_py, art_keys=None, known_aliases=()):
             for name in rel_paths}, skipped
 
 
-def main(argv=None):
+def main(argv=None, stdout=None, stderr=None):
+    global _OUT, _ERR
+    _OUT = stdout if stdout is not None else sys.stdout
+    _ERR = stderr if stderr is not None else sys.stderr
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--addon', required=True, help='addon root (contains Assets/runtime)')
     ap.add_argument('--game', default=None, help='Limbus Company install dir')
@@ -493,7 +506,7 @@ def main(argv=None):
         from resource_tools import unity
         UnityPy = unity()
     except ImportError as exc:
-        print(str(exc), file=sys.stderr)
+        _emit_err(str(exc))
         return 2
     UnityPy.config.FALLBACK_UNITY_VERSION = '6000.3.0f1'
 
@@ -502,11 +515,11 @@ def main(argv=None):
     root = cache_root(game, args.cache)
     if root is None:
         if args.cache:
-            print('--cache 指向的目录不可用：%s' % args.cache, file=sys.stderr)
+            _emit_err('--cache 指向的目录不可用：%s' % args.cache)
         else:
             tried = pathlib.Path(os.environ.get('USERPROFILE', '')) / 'AppData/LocalLow/Unity'
-            print('Addressables cache not found under %s; launch the game once first, '
-                  'or pass --cache <dir>.' % tried, file=sys.stderr)
+            _emit_err('Addressables cache not found under %s; launch the game once first, '
+                  'or pass --cache <dir>.' % tried)
         return 3
 
     # 两个工作台同时扫会互相覆盖状态，跨进程用锁文件挡住；抢不到就明说，
@@ -519,7 +532,7 @@ def main(argv=None):
             lock_handle.seek(0)
         except OSError as exc:
             # 只读插件目录、scan.lock 被建成目录之类的问题，不能报成「已有扫描」。
-            print('无法在插件目录创建锁文件 %s：%s' % (lock_path, exc), file=sys.stderr)
+            _emit_err('无法在插件目录创建锁文件 %s：%s' % (lock_path, exc))
             return 5
         try:
             if os.name == 'nt':
@@ -531,7 +544,7 @@ def main(argv=None):
         except OSError:
             try: lock_handle.close()
             except OSError: pass
-            print('另一个扫描正在进行，稍后再试。', file=sys.stderr)
+            _emit_err('另一个扫描正在进行，稍后再试。')
             return 4
 
     def release_lock():
@@ -585,7 +598,7 @@ def main(argv=None):
     try:
         pool = pool_entries(addon)
     except PoolError as exc:
-        print(str(exc), file=sys.stderr)
+        _emit_err(str(exc))
         return 6
     known_aliases = sorted(name for name in pool if not APPEARANCE.match(name))
     state_path = addon / 'Workbench' / STATE_NAME
@@ -605,14 +618,14 @@ def main(argv=None):
     # each got real entries wrong.
     catalog_map = catalog_groups(game)
     if catalog_map:
-        print('catalog groups: %d prefabs decoded' % len(catalog_map))
+        _emit('catalog groups: %d prefabs decoded' % len(catalog_map))
     hash_now = catalog_hash(game)
     hash_before = state.get('__catalog__') if isinstance(state, dict) else None
     if hash_now:
-        print('game: %s' % game)
+        _emit('game: %s' % game)
         if hash_before and hash_now != hash_before:
-            print('catalog changed since the last scan: %s -> %s' % (hash_before, hash_now))
-        print('catalog.hash: %s' % hash_now)
+            _emit('catalog changed since the last scan: %s -> %s' % (hash_before, hash_now))
+        _emit('catalog.hash: %s' % hash_now)
     # Catalog-first discovery. The Addressables catalog lists every prefab and its
     # group without opening a single bundle, so "did the game add a prefab the pool
     # has never seen" is answerable from one file read. When the answer is no, the
@@ -622,7 +635,7 @@ def main(argv=None):
     if catalog_map and not args.full:
         pending = catalog_pending(catalog_map, pool)
         if not pending:
-            print('catalog lists no new prefab; skipping the bundle pass')
+            _emit('catalog lists no new prefab; skipping the bundle pass')
             progress('finish', 0, 0, '目录无新增外观，跳过资源包扫描')
             if not args.no_write:
                 report = {
@@ -653,7 +666,7 @@ def main(argv=None):
                 try:
                     atomic_write(state_path, state_text(merged))
                 except OSError as exc:
-                    print('state write skipped: %s' % exc)
+                    _emit('state write skipped: %s' % exc)
                 try:
                     (addon / 'Workbench/scan_last_error.txt').unlink()
                 except OSError:
@@ -663,9 +676,9 @@ def main(argv=None):
     bundles = _targeted_bundles(game, root)
     if bundles is None:
         bundles = bundle_paths(root)
-        print('bundles: %d (full walk)' % len(bundles))
+        _emit('bundles: %d (full walk)' % len(bundles))
     else:
-        print('bundles: %d (catalog)' % len(bundles))
+        _emit('bundles: %d (catalog)' % len(bundles))
     started = time.time()
     seen = {}
     changed = 0
@@ -695,7 +708,7 @@ def main(argv=None):
         unmatched_total += skipped
         seen[key] = {'fingerprint': mark, 'entries': found, 'skipped': skipped, 'art_keys': art_keys}
         if index % 100 == 0:
-            print('  scanned %d/%d (%.0fs)' % (index, len(bundles), time.time() - started))
+            _emit('  scanned %d/%d (%.0fs)' % (index, len(bundles), time.time() - started))
         # A full pass takes minutes on a big cache; checkpoint so a timeout or a
         # killed process does not throw away everything scanned so far. The
         # catalog marker is deliberately not written here: only a complete pass
@@ -711,7 +724,7 @@ def main(argv=None):
                 merged['__known_aliases__'] = known_aliases
                 atomic_write(state_path, state_text(merged))
             except OSError as exc:
-                print('  checkpoint skipped: %s' % exc)
+                _emit('  checkpoint skipped: %s' % exc)
 
     progress("bundles", len(bundles), len(bundles))
     name_dir, by_combo, by_family = build_group_lookup(pool, seen)
@@ -773,23 +786,23 @@ def main(argv=None):
         'units': dict(sorted(discovered.items())),
     }
 
-    print('')
-    print('rescanned %d/%d bundles in %.0fs' % (changed, len(bundles), time.time() - started))
-    print('pool entries: %d   known prefabs seen in bundles: %d' % (len(pool), known_hits))
-    print('new prefabs: %d' % len(discovered))
+    _emit('')
+    _emit('rescanned %d/%d bundles in %.0fs' % (changed, len(bundles), time.time() - started))
+    _emit('pool entries: %d   known prefabs seen in bundles: %d' % (len(pool), known_hits))
+    _emit('new prefabs: %d' % len(discovered))
     by_dir = {}
     for name, payload in discovered.items():
         by_dir.setdefault(payload['prefab_path'][len(PRE):].rsplit('/', 1)[0], []).append(name)
     for directory, names in sorted(by_dir.items()):
-        print('  %-26s %3d' % (directory, len(names)))
+        _emit('  %-26s %3d' % (directory, len(names)))
     if unmatched:
-        print('names outside the appearance pattern: %d' % unmatched)
-    print('')
-    print('group confidence:')
+        _emit('names outside the appearance pattern: %d' % unmatched)
+    _emit('')
+    _emit('group confidence:')
     for confidence in ('catalog', 'combo', 'family', 'guess', 'unknown'):
         names = report['new_by_confidence'].get(confidence)
         if names:
-            print('  %-8s %3d' % (confidence, len(names)))
+            _emit('  %-8s %3d' % (confidence, len(names)))
 
     out = addon / 'Workbench' / REPORT_NAME
     # 「扫完了」= 真的有包、且认得游戏目录；只缺 catalog.hash 时也算扫完，
@@ -797,7 +810,7 @@ def main(argv=None):
     complete = bool(seen)
     if failed:
         first = next(iter(failed))
-        print('读取失败的资源包：%d；下次重试。%s: %s' % (len(failed), first, failed[first]), file=sys.stderr)
+        _emit_err('读取失败的资源包：%d；下次重试。%s: %s' % (len(failed), first, failed[first]))
     if not args.no_write:
         # 一次没扫到任何包的运行不能覆盖上一份有效报告，也不能把「缓存已最新」
         # 记下来：缓存为空或 --cache 指错目录时，那会让自动扫描此后永不重试。
@@ -913,16 +926,16 @@ def main(argv=None):
             try:
                 atomic_write(state_path, state_text(seen))
             except OSError as exc:
-                print('state 写入失败（报告已更新）：%s' % exc)
+                _emit('state 写入失败（报告已更新）：%s' % exc)
             # 这一轮成功了，上一轮的报错文件留着会冒充当前故障。
             try:
                 (addon / 'Workbench/scan_last_error.txt').unlink()
             except OSError:
                 pass
-            print('')
-            print('wrote %s' % out.name)
+            _emit('')
+            _emit('wrote %s' % out.name)
         else:
-            print('缓存为空，未写入报告，稍后重试。')
+            _emit('缓存为空，未写入报告，稍后重试。')
     release_lock()
     return 7 if failed else (0 if complete else 3)
 

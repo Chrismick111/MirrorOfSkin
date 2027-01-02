@@ -106,12 +106,21 @@ def _run_owned(root,stop,log):
     try:
         from python_process_manager import PythonProcessManager
         runtime=_runtime_module()
+        base=root/'Workbench';scan_script=base/'scan'/'scan_units.py'
+        if not scan_script.is_file():scan_script=next((p for p in base.rglob('scan_units.py') if p.is_file()),base/'scan_units.py')
+        if runtime.is_host_mode(root):
+            import io
+            spec=importlib.util.spec_from_file_location('_weekly_scan_units_inline',scan_script)
+            module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+            out=io.StringIO();err=io.StringIO()
+            code=module.main(['--addon',str(_DATA_ROOT),'--weekly'],stdout=out,stderr=err)
+            detail=(out.getvalue()+err.getvalue())[-4000:]
+            finish(root,slot,code,detail);log('每周自动检测 %s：%s'%(slot,'完成' if code==0 else '未完成，见检测状态'))
+            return
         flags=getattr(subprocess,'CREATE_NO_WINDOW',0)|getattr(subprocess,'BELOW_NORMAL_PRIORITY_CLASS',0)
         env=runtime.child_env(root,dict(os.environ,PYTHONIOENCODING='utf-8',PYTHONUTF8='1'))
         # Redirect to temporary files: a verbose scanner must not block on a full pipe.
         with tempfile.TemporaryFile() as out:
-            base=root/'Workbench';scan_script=base/'scan'/'scan_units.py'
-            if not scan_script.is_file():scan_script=next((p for p in base.rglob('scan_units.py') if p.is_file()),base/'scan_units.py')
             processes = PythonProcessManager(_DATA_ROOT)
             command=runtime.command(root,scan_script,'--addon',str(_DATA_ROOT),'--weekly',
                                     '--owner-pid',str(os.getpid()))

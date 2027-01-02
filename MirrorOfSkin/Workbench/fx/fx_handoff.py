@@ -1,5 +1,5 @@
 """Prepare fresh effect snapshot in a separate interpreter before injection."""
-import json,os,pathlib,subprocess,time,importlib.util
+import json,os,pathlib,subprocess,sys,time,importlib.util
 
 def _mos_data():
     path=pathlib.Path(__file__).resolve().parents[1]/"core"/"mos_data.py"
@@ -38,6 +38,19 @@ def prepare(root,game_dir,log,python_exe=None,timeout=600,cancelled=None):
         if not isinstance(state,dict) or type(state.get('enabled')) is not bool or not isinstance(state.get('name'),str):raise ValueError('特效启用状态无效')
         if not state['enabled']:log('特效方案未启用');return False
         if cancelled and cancelled():raise RuntimeError('特效准备已取消')
+        if runtime.is_host_mode(addon):
+            workbench=addon/'Workbench'
+            for folder in ('', 'fx', 'core', 'pool', 'scan', 'tools'):
+                path=str(workbench/folder) if folder else str(workbench)
+                if path not in sys.path:sys.path.insert(0,path)
+            import fx_activation
+            if cancelled and cancelled():raise RuntimeError('特效准备已取消')
+            log('正在读取游戏资源并准备特效方案，首次建立索引可能需要几分钟')
+            ok=fx_activation.prepare_start(data,game_dir,log)
+            if cancelled and cancelled():raise RuntimeError('特效准备已取消')
+            if ok and active.is_file():
+                log('特效方案快照已准备');return True
+            raise RuntimeError('特效方案准备失败')
         if python_exe:command=[str(python_exe),'-B',str(runner),str(data),str(game_dir)]
         else:command=runtime.command(addon,runner,str(data),str(game_dir),python_flags=('-B',))
         log('正在读取游戏资源并准备特效方案，首次建立索引可能需要几分钟')

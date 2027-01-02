@@ -84,18 +84,27 @@ class LauncherRuntimeTests(unittest.TestCase):
                              [str(exe), '--inline-script'])
             self.assertNotIn('FAUST_MOS_PYTHON', env)
 
-    def test_frozen_launcher_requires_inline_entry(self):
+    def test_frozen_launcher_falls_back_to_host_inline(self):
         exe = touch(self.root / 'FaustLauncher.exe')
         script = self.root / 'Workbench' / 'workbench.py'
         touch(script)
         with mock.patch.object(self.runtime, 'is_frozen_launcher', return_value=True), \
                 mock.patch.object(sys, 'executable', str(exe)):
+            info = self.runtime.resolve(self.addon)
+            self.assertTrue(info['inline'])
+            self.assertTrue(info['host'])
+            self.assertIsNone(info['prefix'])
+            self.assertEqual(info['source'], 'launcher-host')
             with self.assertRaises(RuntimeError):
-                self.runtime.resolve(self.addon)
+                self.runtime.command(self.addon, script)
+            env = self.runtime.child_env(self.addon)
+            self.assertNotIn('FAUST_MOS_LAUNCHER_COMMAND', env)
+            self.assertNotIn('FAUST_MOS_PYTHON', env)
             python = touch(self.root / 'custom-python/python.exe')
             os.environ['FAUST_MOS_PYTHON'] = str(python)
             self.assertEqual(self.runtime.command(self.addon, script, python_flags=('-B',)),
                              [str(python), '-B', str(script)])
+            self.assertFalse(self.runtime.is_host_mode(self.addon))
 
     def test_env_command_takes_precedence(self):
         prefix = [str(self.root / 'FaustLauncher.exe'), '--addon-script']
@@ -122,6 +131,18 @@ class LauncherRuntimeTests(unittest.TestCase):
         self.assertEqual(saved['schema'], 1)
         self.assertEqual(saved['command_prefix'], config['command_prefix'])
         self.assertEqual(saved['python'], sys.executable)
+        self.assertFalse(saved['host'])
+
+    def test_write_config_in_host_mode(self):
+        data_root = self.root / 'MOS_data'
+        exe = touch(self.root / 'FaustLauncher.exe')
+        with mock.patch.object(self.runtime, 'is_frozen_launcher', return_value=True), \
+                mock.patch.object(sys, 'executable', str(exe)):
+            config = self.runtime.write_config(self.addon, data_root)
+        saved = json.loads((data_root / 'launcher_runtime.json').read_text(encoding='utf-8'))
+        self.assertTrue(saved['host'])
+        self.assertEqual(saved['command_prefix'], [])
+        self.assertIsNone(saved['python'])
 
 
 if __name__ == '__main__':
